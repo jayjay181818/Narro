@@ -4,6 +4,14 @@ What changed in each version of this fork of [Narro](https://github.com/swrdfish
 to 1.3.1 are the original project's; see its releases for those. [FORK_CHANGES.md](FORK_CHANGES.md)
 explains the fork's changes in more depth.
 
+## 2.0.0 (3 December 2026)
+
+- Follow each spoken word and choose colours for the word, sentence and paragraph. Use a reading ruler or dim the surrounding text. Word timing uses the voice's timing data where available and estimates it for other recorded speech.
+- Open articles and text-based PDFs in reader view. Adjust the typeface, text size, line length and spacing. Atkinson Hyperlegible and OpenDyslexic are included. Open a PDF from a website or choose a file on your computer. Scans without a text layer and password-protected documents need a readable copy.
+- Add pages to the reading queue, reorder them and play them in sequence. The queue stays on this device between browser sessions. You can grant site access for a skipped page and try it again.
+- Choose **Save as audio…** in the popup to make an MP3. Review the quote before synthesis. Paid and unknown-cost voices ask for agreement. Each new clip is checked against the spending limit. If an export stops partway, you can save the finished portion and request a fresh quote for the rest.
+- Backups and optional Chrome sync now include reading display preferences. Queue entries, documents, quotes and MP3s stay outside preference backups and sync.
+
 ## 1.9.0 (3 December 2026)
 
 - The player names the fallback voice that is reading, including when fallback notices are turned off.

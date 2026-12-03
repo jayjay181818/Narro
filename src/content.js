@@ -1,6 +1,7 @@
 // Content script: builds the reading list, drives sentence-by-sentence playback,
 // highlights the current sentence and shows the floating player.
-import { buildSentences, findContentRoot, sentenceAt, sentencesIn } from './text.js';
+import { buildSentences, extractBlocks, findContentRoot, sentenceAt, sentencesIn } from './text.js';
+import { readerBlocks } from './reader-doc.js';
 import { getSettings, speechFields, GEMINI_VOICES, KITTEN_VOICES, KOKORO_VOICES, OPENAI_VOICES, SUPERTONIC_VOICES } from './settings.js';
 import { createKindleReader, isKindleUrl, visualSentenceAt } from './kindle.js';
 import { chunkBounds, chunkEnd, chunkLimits, chunkText, sentenceAtFraction, sentenceEndFraction, startsNewBlock } from './chunks.js';
@@ -10,6 +11,10 @@ import { charOffsets, paragraphStart, paragraphsOf, readingPosition } from './pa
 import { browserFacts, classifyError, diagnosticFacts, diagnosticsText, httpStatus } from './diagnostics.js';
 import { createPlayer } from './player.js';
 import { fallbackPrefs, fallbackCard, fallbackQuestion } from './fallback.js';
+import { locateInChunk, wordAt } from './word-timing.js';
+import { wordRange } from './word-ranges.js';
+import { displayOf, pageCss, paragraphFill, FORCED_COLOURS } from './reading-display.js';
+import { createRuler, fadeColours } from './display-page.js';
 import { serverCost } from './local-profiles.js';
 import MODELS from './models.json';
 
@@ -46,6 +51,8 @@ function main() {
     fallback: null, // { engine, options, notice, sticky }: a backup voice reading on (background.js)
     decision: null, // { ask, card }: a question about a backup that may cost money, waiting for the reader
     toMain: false, // the next clip goes back to the main voice (fallback.js fallbackPrefs goBack)
+    words: null, // the clip's word timings (word-timing.js): { source, words }
+    word: null, // the word a system voice last said it started: { start, end } in the clip's text
   };
   // The reading list as paragraphs (paragraphs.js), worked out again only when the list changes.
   let layoutCache = { sentences: null, paragraphs: [], offsets: [0] };
@@ -86,33 +93,245 @@ function main() {
 
   // --- Highlighting -----------------------------------------------------------------------------
 
+  // How the marks look (settings.display, see reading-display.js): the defaults until the settings
+  // are read, then whatever they say, followed as they change.
   const style = document.createElement('style');
-  style.textContent = `
-    ::highlight(ai-reader-sentence) { background-color: #ffe066; color: #111; }
-    ::highlight(ai-reader-block) { background-color: rgba(255, 224, 102, 0.22); }
-    ::highlight(ai-reader-pick) { background-color: rgba(96, 165, 250, 0.35); }
-    html.ai-reader-picking, html.ai-reader-picking * { cursor: crosshair !important; }
-  `;
+  let display = displayOf();
+  let showWords = false; // settings.highlightWords: the word being spoken is marked too
+  // The other sentences, faded (display.dim): grouped by the colours they're faded from, one
+  // highlight 'ai-reader-dim-N' a group; the sentence being read is taken out of its group.
+  let fade = null; // { sentences, groups: [Highlight], groupOf: [group by sentence], colours, shown }
+  let ruler = null; // the reading ruler (display.ruler; display-page.js), made when first shown
+  // A contrast theme: Chrome paints every highlight in the system's colours, so the paragraph's
+  // tint and the fading would look just like the sentence. They're left out while one is on.
+  const forcedColours = globalThis.matchMedia?.(FORCED_COLOURS);
+  const reading = () => !kindle && !!globalThis.CSS?.highlights?.has('ai-reader-sentence');
+
+  function writeCss() {
+    const css = pageCss(display, { fade: fade?.colours, words: showWords });
+    if (style.textContent !== css) style.textContent = css;
+  }
+
+  function applyDisplay(settings) {
+    const before = display;
+    display = displayOf(settings?.display);
+    const words = !!settings?.highlightWords && !kindle;
+    if (!display.dim || before.dim !== display.dim) clearFade();
+    if (!display.ruler) ruler?.hide();
+    ruler?.style(display);
+    if (showWords !== words) {
+      showWords = words;
+      if (words) {
+        // The word being spoken now (or where it was paused), at once.
+        shownWord = -1;
+        followWords(clockNow());
+        if (state.word) systemWord(state.word.start, state.word.end);
+        runWordClock();
+      } else clearWord();
+    }
+    writeCss();
+    // Mid-reading: the sentence being read gets the new marks now, not at the next one.
+    if (reading()) markRest(state.idx);
+  }
+  writeCss();
   document.head.append(style);
+  getSettings().then(applyDisplay, () => {});
+
+  const MAX_FADE_GROUPS = 6; // sentences in yet other colours aren't faded
+
+  function buildFade() {
+    clearFade();
+    const groups = [];
+    const colours = [];
+    const groupOf = [];
+    const keys = new Map();
+    const byBlock = new Map();
+    state.sentences.forEach((s, i) => {
+      if (!s?.range || !s.el) return;
+      if (!byBlock.has(s.el)) byBlock.set(s.el, fadeColours(s.el));
+      const found = byBlock.get(s.el);
+      if (!found) return;
+      const key = `${found.text}|${found.background}`;
+      if (!keys.has(key)) {
+        if (groups.length >= MAX_FADE_GROUPS) return;
+        keys.set(key, groups.length);
+        groups.push(new Highlight());
+        colours.push(found);
+      }
+      groupOf[i] = keys.get(key);
+      groups[groupOf[i]].add(s.range);
+    });
+    groups.forEach((group, n) => CSS.highlights.set(`ai-reader-dim-${n}`, group));
+    fade = { sentences: state.sentences, groups, groupOf, colours, shown: -1 };
+    writeCss();
+  }
+
+  function clearFade() {
+    if (!fade) return;
+    fade.groups.forEach((_, n) => CSS.highlights?.delete(`ai-reader-dim-${n}`));
+    fade = null;
+    writeCss();
+  }
+
+  // Everything but sentence `i` faded, if chosen.
+  function fadeAllBut(i) {
+    if (!display.dim || forcedColours?.matches) return clearFade();
+    if (fade?.sentences !== state.sentences) buildFade();
+    const { groups, groupOf } = fade;
+    if (fade.shown >= 0 && fade.shown !== i) groups[groupOf[fade.shown]]?.add(state.sentences[fade.shown].range);
+    if (groupOf[i] !== undefined) groups[groupOf[i]].delete(state.sentences[i].range);
+    fade.shown = i;
+  }
+
+  // The marks around sentence `i` besides its own: the paragraph, the fading, the ruler.
+  function markRest(i) {
+    const s = state.sentences[i];
+    if (!s) return;
+    markBlock(s);
+    fadeAllBut(i);
+    if (!display.ruler) return;
+    ruler ??= createRuler();
+    ruler.style(display);
+    ruler.follow(shownWordRange ?? s.range, s.el);
+  }
+
+  function markBlock(s) {
+    if (!s || forcedColours?.matches || !paragraphFill(display)) {
+      CSS.highlights.delete('ai-reader-block');
+      return;
+    }
+    const block = document.createRange();
+    block.selectNodeContents(s.el);
+    CSS.highlights.set('ai-reader-block', new Highlight(block));
+  }
 
   function highlight(i) {
     const s = state.sentences[i];
     if (kindle) return kindle.highlight(upcoming ? null : s);
     if (!s || !globalThis.CSS?.highlights) return;
-    const block = document.createRange();
-    block.selectNodeContents(s.el);
-    const blockHl = new Highlight(block);
     const sentenceHl = new Highlight(s.range);
     sentenceHl.priority = 1;
-    CSS.highlights.set('ai-reader-block', blockHl);
     CSS.highlights.set('ai-reader-sentence', sentenceHl);
+    // A word shown in the sentence before isn't the ruler's line any more.
+    if (shownWordRange && s.range.comparePoint?.(shownWordRange.startContainer, shownWordRange.startOffset) !== 0) shownWordRange = null;
+    markRest(i);
     if (state.settings?.autoScroll) scrollToRange(s.range);
   }
+
+  forcedColours?.addEventListener?.('change', () => {
+    if (reading()) markRest(state.idx);
+  });
+  // A page (Narro's reader view among them) that follows the system's light or dark colours changes
+  // its own with it: the faded sentences are mixed again from the new ones.
+  globalThis.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change', () => {
+    if (!fade) return;
+    clearFade();
+    if (reading()) markRest(state.idx);
+  });
 
   function clearHighlight() {
     kindle?.clear();
     CSS.highlights?.delete('ai-reader-sentence');
     CSS.highlights?.delete('ai-reader-block');
+    clearFade();
+    ruler?.hide();
+    clearWord();
+  }
+
+  // --- Word highlighting ---
+  // With settings.highlightWords, the word being spoken is set as the 'ai-reader-word' highlight.
+  // A clip's word timings come once ('words' events, word-timing.js) in media seconds; a clock
+  // runs at the playback rate between the clip's progress reports, which come only a few times a
+  // second. A system voice reports each word as it starts instead ('word' events).
+
+  // Seconds into the clip at performance.now() `at` (null: held). Not `anchored` until the clip's
+  // first progress report: a clip can start partway in, after a jump into a cached one.
+  const clock = { time: 0, at: null, anchored: false };
+  let wordFrame = 0;
+  let shownWord = -1; // the index in state.words.words of the word shown
+  let shownWordRange = null; // its Range on the page, for the ruler
+
+  function clockNow(now = performance.now()) {
+    return clock.time + (clock.at === null ? 0 : ((now - clock.at) / 1000) * (state.rate || 1));
+  }
+
+  function setClock(time) {
+    clock.time = time;
+    clock.at = state.status === 'playing' ? performance.now() : null;
+    clock.anchored = true;
+  }
+
+  function resetClock() {
+    Object.assign(clock, { time: 0, at: null, anchored: false });
+  }
+
+  function holdClock() {
+    if (clock.at !== null) [clock.time, clock.at] = [clockNow(), null];
+  }
+
+  function clearWord() {
+    cancelAnimationFrame(wordFrame);
+    wordFrame = 0;
+    shownWord = -1;
+    shownWordRange = null;
+    CSS.highlights?.delete('ai-reader-word');
+  }
+
+  // Characters start..end of the clip's text, marked on the page; the sentence holding them is
+  // returned (-1 if none).
+  function showWord(start, end) {
+    const { chunk } = state;
+    if (!chunk || !showWords || !globalThis.CSS?.highlights) return -1;
+    const at = locateInChunk(state.sentences, chunk.start, chunk.end, start);
+    if (!at) return -1;
+    const sentence = state.sentences[at.sentence];
+    const range = wordRange(sentence, at.offset, Math.min(sentence.text.length, at.offset + end - start));
+    shownWordRange = range;
+    if (range) {
+      const word = new Highlight(range);
+      word.priority = 2;
+      CSS.highlights.set('ai-reader-word', word);
+      // The ruler moves down line by line with the words.
+      if (display.ruler && ruler) ruler.follow(range, sentence.el);
+    } else {
+      CSS.highlights.delete('ai-reader-word');
+    }
+    return at.sentence;
+  }
+
+  // A word of a clip's timings as word-timing.js gives it: anything else is left out.
+  const isTimedWord = (w) => !!w && Number.isInteger(w.start) && Number.isInteger(w.end) && w.end > w.start && Number.isFinite(w.time);
+
+  // Whether the clip's own timings say where the voice is (not a system voice's live words).
+  const timedWords = () => showWords && state.chunk && state.words?.words.length > 0;
+
+  // The word (and sentence) at `time` into the clip, from its timings.
+  function followWords(time) {
+    if (!timedWords() || !clock.anchored) return;
+    const index = wordAt(state.words.words, time);
+    if (index < 0 || index === shownWord) return;
+    shownWord = index;
+    const word = state.words.words[index];
+    const sentence = showWord(word.start, word.end);
+    if (sentence >= 0 && sentence !== state.idx) moveTo(sentence);
+  }
+
+  function runWordClock() {
+    if (wordFrame || state.status !== 'playing' || !timedWords()) return;
+    const tick = () => {
+      wordFrame = 0;
+      if (state.status !== 'playing' || !timedWords()) return;
+      followWords(clockNow());
+      wordFrame = requestAnimationFrame(tick);
+    };
+    wordFrame = requestAnimationFrame(tick);
+  }
+
+  // A system voice's word: characters start..end of the clip's text are being spoken.
+  function systemWord(start, end) {
+    if (!showWords || !Number.isInteger(start) || !Number.isInteger(end) || end <= start) return;
+    const sentence = showWord(start, end);
+    if (sentence >= 0 && sentence !== state.idx) moveTo(sentence);
   }
 
   // Absent in test DOMs.
@@ -129,6 +348,8 @@ function main() {
   // --- Reading list -----------------------------------------------------------------------------
 
   const pageLang = () => document.documentElement.lang || navigator.language || 'en';
+  // The language words are found in for word timings: Kindle pages are read as English (kindle.read).
+  const readingLang = () => (kindle ? 'en' : pageLang());
 
   function build() {
     const root = findContentRoot();
@@ -254,6 +475,10 @@ function main() {
     let end = chunkEnd(state.sentences, i, { first: quick, single: singleSentence(), limits: limits() });
     state.chunk = { start, end };
     const seq = ++state.seq;
+    state.words = null;
+    state.word = null;
+    resetClock();
+    clearWord();
     ui.newClip();
     if (first) ui.setBuffer({ total: 1 }); // empty until the offscreen document reports
     setStatus('loading');
@@ -272,7 +497,7 @@ function main() {
     const prefetch = chunksFrom(state.sentences, end + 1, PREFETCH_CHUNKS, state.quick);
     const main = state.toMain;
     state.toMain = false;
-    const res = await send({ type: 'speak', seq, text: chunkText(state.sentences, start, end), prefetch, startAt, main });
+    const res = await send({ type: 'speak', seq, text: chunkText(state.sentences, start, end), prefetch, startAt, main, lang: readingLang() });
     if (res?.error && seq === state.seq) {
       if (res.code === 'disconnected') disconnected();
       else fail(res.error, { code: res.code });
@@ -395,17 +620,22 @@ function main() {
     return clips[res?.index] ?? null;
   }
 
+  // The sentence being read is now `i`, inside the clip playing.
+  function moveTo(i) {
+    state.idx = i;
+    highlight(i);
+    ui.render();
+    rememberPosition();
+    reportStatus(); // the popup follows the sentence
+  }
+
   function followProgress(time, duration) {
     const { chunk } = state;
     if (!chunk || chunk.start === chunk.end || !(duration > 0)) return;
-    const i = sentenceAtFraction(state.sentences, chunk.start, chunk.end, time / duration);
-    if (i !== state.idx) {
-      state.idx = i;
-      highlight(i);
-      ui.render();
-      rememberPosition();
-      reportStatus(); // the popup follows the sentence
-    }
+    // Following the words, the sentence moves with them (followWords); otherwise by how far
+    // through the clip the voice is.
+    const i = timedWords() ? state.idx : sentenceAtFraction(state.sentences, chunk.start, chunk.end, time / duration);
+    if (i !== state.idx) moveTo(i);
     // When the page's last two sentences share this clip there is no clip boundary between them:
     // turn the page when the second-to-last sentence has about EARLY_TURN_LEAD seconds left.
     const last = state.sentences.length - 1;
@@ -451,7 +681,7 @@ function main() {
       signal.throwIfAborted();
       if (!sentences.length) return { error: 'No readable English text found. Try a larger font and a text page rather than the cover.', code: 'no-text' };
       // Have the voice ready for the new page by the time the current sentence ends.
-      send({ type: 'prefetch', texts: chunksFrom(sentences, 0, 2) });
+      send({ type: 'prefetch', texts: chunksFrom(sentences, 0, 2), lang: readingLang() });
       return { sentences };
     } catch (error) {
       return signal.aborted ? null : { error: error.message, pageChanged: !!error.pageChanged, code: 'kindle' };
@@ -490,6 +720,7 @@ function main() {
     }
     if (seq !== state.seq || !result) return; // stopped meanwhile
     if (result.end) {
+      send({ type: 'reader-finished', outcome: 'finished' }); // the reading queue moves on
       setStatus('idle');
       clearHighlight();
       forgetPosition();
@@ -502,6 +733,40 @@ function main() {
     state.quick = 0;
     goBackAt('page');
     play(0, { first: false }); // its first chunk was prefetched while the last page finished
+  }
+
+  // Narro's own reader page (reader.html) puts its text in after it opens: from storage, or from a
+  // PDF still being read. It marks <html data-narro-loading> meanwhile, and reading waits for it
+  // (the reading queue may start reading as soon as the tab has loaded). Only Narro's own pages can
+  // hold reading up like this.
+  const ownPage = location.protocol === 'chrome-extension:' && location.host === chrome.runtime.id;
+  function textReady(signal) {
+    const root = document.documentElement;
+    if (!ownPage || !root.hasAttribute('data-narro-loading')) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const observer = new MutationObserver(() => {
+        if (root.hasAttribute('data-narro-loading')) return;
+        observer.disconnect();
+        resolve();
+      });
+      observer.observe(root, { attributes: true, attributeFilter: ['data-narro-loading'] });
+      signal?.addEventListener('abort', () => {
+        observer.disconnect();
+        reject(signal.reason);
+      }, { once: true });
+    });
+  }
+
+  // A PDF open in Chrome's own viewer: its text isn't in this page, but Narro's reader view reads it.
+  const isPdf = () => document.contentType === 'application/pdf';
+
+  // The page's text for Narro's reader view (reader-doc.js): its blocks, as plain text.
+  function readerText() {
+    if (kindle) return { code: 'unsupported-page' }; // pictures of pages, recognised as they're read
+    if (isPdf()) return { code: 'pdf', url: location.href };
+    const { blocks, truncated } = readerBlocks(extractBlocks(findContentRoot()));
+    if (!blocks.length) return { code: 'no-text' };
+    return { url: location.href, title: document.title, lang: document.documentElement.lang || '', blocks, truncated };
   }
 
   // `selection`: read just this Range instead of the page.
@@ -524,7 +789,10 @@ function main() {
         state.sentences = await kindle.read({ lang: 'en', skipIncompleteLast: state.settings.skipIncompleteLast }, controller.signal,
           kindleStatus, (hidden) => ui.captureHidden(hidden));
       } else if (selection) buildSelection(selection);
-      else build();
+      else {
+        await textReady(controller.signal);
+        build();
+      }
       controller.signal.throwIfAborted();
       state.selectionOnly = !!selection;
       if (state.sentences.length) {
@@ -532,6 +800,8 @@ function main() {
         prepared = true;
         return true;
       }
+      // The reading queue moves on (before "idle", which would pause it).
+      if (!selection) send({ type: 'reader-finished', outcome: 'no-text' });
       fail(kindle ? 'No readable English text found. Try a larger font and a text page rather than the cover.'
         : selection ? 'No readable text in the selection.' : 'No readable text found on this page.', { code: 'no-text' });
       return false;
@@ -606,6 +876,9 @@ function main() {
   }
 
   function finish() {
+    // Read to the end: the reading queue, if this page is its entry, moves on to the next. Before
+    // stopping, so the queue hears "finished" before "idle" (which would pause it).
+    send({ type: 'reader-finished', outcome: 'finished', selection: state.selectionOnly });
     stop();
     state.idx = 0;
     if (!state.selectionOnly) forgetPosition(); // read to the end: next time starts afresh
@@ -802,6 +1075,11 @@ function main() {
 
   function setStatus(status, { report = true } = {}) {
     state.status = status;
+    // The word clock runs only while the voice is heard.
+    if (status === 'playing') {
+      if (clock.anchored && clock.at === null) clock.at = performance.now();
+      runWordClock();
+    } else holdClock();
     ui.render();
     if (report) reportStatus();
   }
@@ -831,12 +1109,50 @@ function main() {
     'from-selection': () => { stop(); start(true); },
     selection: () => { cancelPick(); stop(); readSelection(); },
     'seek-paragraph': (msg) => seekParagraph(msg?.paragraphIndex),
+    // The reading queue: read this page (from where reading stopped on it), or carry on if paused.
+    // Asking again while it reads changes nothing.
+    start: () => {
+      if (state.preparing || state.status === 'playing' || state.status === 'loading') return;
+      if (state.status === 'paused') return resume();
+      cancelPick();
+      start();
+    },
+    // The queue's pause: only a page that's reading pauses (toggle would start one that isn't).
+    pause,
   };
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    // In Narro's own reader page (reader.html), this script also hears what Narro's pages send each
+    // other, such as the player's events on their way to the service worker (target: 'background'),
+    // which are for whichever tab is reading. Only what was sent to this tab is for it.
+    if (msg.target) return;
     if (msg.type === 'ping') {
-      sendResponse({ pong: true });
+      // The reading queue checks the tab still shows its page. Whether text is selected is for the
+      // popup's "Read selection" where it can't look itself (Narro's reader page), and whether this
+      // is a PDF in Chrome's viewer (read in reader view instead).
+      const selected = kindle ? '' : selectedRange()?.toString().trim() ?? '';
+      sendResponse({ pong: true, url: location.href, selection: !!selected, words: selected ? selected.split(/\s+/).length : 0, pdf: isPdf() });
       return;
+    }
+    if (msg.type === 'reader-text') {
+      sendResponse(readerText());
+      return;
+    }
+    // The page's reading list as plain text, for an export (or a quote for one): what's being read,
+    // or else the page's article.
+    if (msg.type === 'reading-sentences') {
+      (async () => {
+        if (!state.sentences.length) {
+          if (kindle) return { error: "Kindle pages are read as they're turned, so they can't be exported.", code: 'kindle' };
+          // A PDF in Chrome's viewer: its text isn't in this page. Narro's reader view reads it.
+          if (isPdf()) return { error: 'This is a PDF: open it in reader view to save it as audio.', code: 'pdf', url: location.href };
+          await textReady();
+          state.settings ??= await getSettings();
+          build();
+        }
+        return { sentences: state.sentences.map(({ text, blockIndex }) => ({ text, blockIndex })), title: document.title };
+      })().then(sendResponse, (error) => sendResponse({ error: error.message }));
+      return true;
     }
     if (msg.type === 'control') {
       const result = Object.hasOwn(controls, msg.action) ? controls[msg.action](msg) : { error: 'Unknown control.' };
@@ -863,10 +1179,23 @@ function main() {
         break;
       case 'progress':
         ui.clipTime(msg.time);
+        setClock(msg.time);
+        followWords(msg.time);
         followProgress(msg.time, msg.duration);
+        runWordClock();
         break;
       case 'levels':
         ui.setLevels(msg.levels);
+        break;
+      case 'words':
+        state.words = { source: msg.source, words: Array.isArray(msg.words) ? msg.words.filter(isTimedWord) : [] };
+        shownWord = -1;
+        followWords(clockNow());
+        runWordClock();
+        break;
+      case 'word':
+        state.word = { start: msg.start, end: msg.end };
+        systemWord(msg.start, msg.end);
         break;
       case 'buffer':
         ui.setBuffer(msg);
@@ -915,7 +1244,9 @@ function main() {
       const { oldValue = {}, newValue = {} } = changes.settings;
       const differs = (key) => JSON.stringify(oldValue[key]) !== JSON.stringify(newValue[key]);
       if (state.decision && (prevEngine !== s.engine || differs(s.engine) || differs('fallbacks') || differs('fallbackPrefs'))) voidDecision();
+      applyDisplay(s);
       if (s.rate !== state.rate) {
+        if (clock.at !== null) setClock(clockNow()); // the time so far at the old speed
         state.rate = s.rate;
         send({ type: 'rate', rate: s.rate });
       }

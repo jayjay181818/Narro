@@ -18,9 +18,12 @@ import { CLOUD_ENGINES, ENGINE_NAMES } from './engine-info.js';
 import { requestEngineAccess, hasEngineAccess, serviceName } from './engine-access.js';
 import { switchProfile, syncProfiles, updateActiveProfile, profileLabel } from './local-profiles.js';
 import { OPEN_SECTION_KEY } from './settings-sections.js';
+import { setUpExportEntry } from './export-ui.js';
 import { shortcutKeys } from './shortcuts.js';
 import { enhanceSelect } from './select.js';
 import { icon, updateRangeFill, rateText, clampRate, readingTime } from './ui.js';
+import { isPdfUrl } from './pdf-text.js';
+import { setUpQueue } from './queue-ui.js';
 
 const $ = (selector) => document.querySelector(selector);
 let settings;
@@ -32,6 +35,15 @@ let unlock = null;
 let today = new Date();
 let newDay = null;
 const currentSources = () => ({ ...sources, today });
+
+// The popup is drawn hidden (aria-busy on .popup) and shown once what decides where its buttons sit
+// is known: whether a tab is reading (the Now reading bar above them), what the page in the tab is
+// (a selection adds a line and a button), and whether the voice can read (a banner above them if
+// not). So nothing moves under the pointer as it opens. At most REVEAL_MS after it starts, whatever
+// is still on its way.
+const REVEAL_MS = 400;
+const reveal = () => $('.popup').removeAttribute('aria-busy');
+const revealAnyway = setTimeout(reveal, REVEAL_MS);
 
 // Whether unlocking would help the voice in use, so the popup offers it. Cloud voices always need a
 // key; a local server only if one is saved for it (or might be: the vault can't always tell).
@@ -79,29 +91,52 @@ async function openSettings(section) {
 
 // Pages Chrome keeps extensions out of.
 const RESTRICTED = /^(chrome|edge|about|chrome-extension|chrome-search|devtools|view-source):|^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore)/;
-const canRead = (tab) => !!tab && tab.id != null && !RESTRICTED.test(tab.url || '');
+// Narro's own reader view (reader.html) is read like any page, though it's an extension page.
+const READER_PAGE = chrome.runtime.getURL('reader.html');
+let onReaderPage = false;
+const canRead = (tab) => !!tab && tab.id != null && (onReaderPage || !RESTRICTED.test(tab.url || ''));
 
-// Words in the text selected on the active tab, or 0. Opening the popup lets Narro look at that tab.
-async function selectedWords(tab) {
-  if (!canRead(tab)) return 0;
+/**
+ * Whether `tab` shows Narro's reader page. Chrome 116 doesn't give an extension the address of its
+ * own pages in tabs, but lists them among its contexts.
+ */
+async function isReaderTab(tab) {
+  if (tab?.url) return tab.url.startsWith(READER_PAGE);
+  if (tab?.id == null || !chrome.runtime.getContexts) return false;
+  const contexts = await chrome.runtime.getContexts({ contextTypes: ['TAB'], tabIds: [tab.id] }).catch(() => []);
+  return contexts.some((context) => context.documentUrl?.startsWith(READER_PAGE));
+}
+
+// The active tab: words in the text selected on it (or 0), and whether it's a PDF in Chrome's viewer
+// (read in Narro's reader view). Opening the popup lets Narro look at that tab; the reader page,
+// which no script can be run in, says itself. A file on this computer Narro can't look at is
+// judged by its name.
+async function lookAtPage(tab) {
+  if (!canRead(tab)) return { words: 0, pdf: false };
+  if (onReaderPage) {
+    const answer = await chrome.tabs.sendMessage(tab.id, { type: 'ping' }).catch(() => null);
+    return { words: Number.isInteger(answer?.words) ? answer.words : 0, pdf: false };
+  }
   try {
     const [frame] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: () => {
         const text = getSelection()?.toString().trim() || '';
-        return text ? text.split(/\s+/).length : 0;
+        return { words: text ? text.split(/\s+/).length : 0, pdf: document.contentType === 'application/pdf' };
       },
     });
-    return Number.isInteger(frame?.result) ? frame.result : 0;
+    const { words: count, pdf } = frame?.result ?? {};
+    return { words: Number.isInteger(count) ? count : 0, pdf: pdf === true };
   } catch {
-    return 0;
+    return { words: 0, pdf: isPdfUrl(tab.url ?? '') };
   }
 }
 
 let words = 0;
+let onPdf = false;
 function renderReadActions() {
   const selection = words > 0;
-  $('#read').innerHTML = `${icon('play')} ${selection ? 'Read selection' : 'Read this page'}`;
+  $('#read').innerHTML = `${icon('play')} ${selection ? 'Read selection' : onPdf ? 'Read this PDF' : 'Read this page'}`;
   $('#read').title = selection ? 'Read the text selected on the page. Clear the selection to read the whole page.' : '';
   $('#selection-note').hidden = !selection;
   if (selection) {
@@ -319,6 +354,40 @@ async function useServer(id) {
 
 let isMac = false;
 
+// --- The page in other forms: reader view ---
+
+const READER_PROBLEMS = {
+  'no-text': "Narro didn't find any text to show on this page.",
+  'unsupported-page': "Kindle books can't be shown in reader view. Narro reads them on Kindle's own page.",
+  'too-long': 'This page is too long for reader view.',
+  'needs-access': "Narro can't see this page's text. Reload the page and try again.",
+  'not-found': 'This tab has closed.',
+};
+
+function setUpPageTools() {
+  const reader = $('#open-reader');
+  reader.disabled = onReaderPage || !canRead(activeTab);
+  reader.title = onReaderPage ? 'This is reader view.' : reader.disabled ? "Chrome doesn't let extensions read this page." : '';
+  reader.addEventListener('click', async () => {
+    reader.disabled = true;
+    setStatus('Opening in reader view…');
+    const result = await chrome.runtime.sendMessage({ type: 'open-reader', tabId: activeTab.id }).catch((error) => ({ error: error.message }));
+    reader.disabled = false;
+    if (result?.ok) {
+      setStatus('');
+      window.close();
+    } else setStatus(READER_PROBLEMS[result?.code] ?? result?.error ?? "Narro couldn't read this page. Reload it and try again.", true);
+  });
+  // A PDF from this computer or the web, in reader view.
+  const pdf = $('#open-pdf');
+  pdf.disabled = false;
+  pdf.addEventListener('click', async () => {
+    const index = Number.isInteger(activeTab?.index) ? activeTab.index + 1 : undefined;
+    await Promise.resolve(chrome.tabs.create({ url: `${READER_PAGE}?pdf`, index })).catch(() => {});
+    window.close();
+  });
+}
+
 async function init() {
   today = new Date();
   settings = await getSettings();
@@ -329,6 +398,7 @@ async function init() {
 
   const modelsLoad = fetch(chrome.runtime.getURL('models.json')).then((res) => (res.ok ? res.json() : {})).catch(() => ({}));
   [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+  onReaderPage = await isReaderTab(activeTab);
   sources.models = await modelsLoad;
 
   // Locked keys (key-vault-adapter.js): only unlocking is offered here; the rest is under API keys.
@@ -347,14 +417,20 @@ async function init() {
   });
   await unlock.ready;
 
+  // Its first state after it's set up is what was stored (or a newer change): the bar is drawn then.
+  let settingUpNow = true;
+  let nowKnown;
+  const nowDrawn = new Promise((resolve) => { nowKnown = resolve; });
   setUpNowReading($('#now'), {
     onError: (text) => setStatus(text, true),
     onChange: (state) => {
       readerState = state;
       $('#reading-hint').hidden = !state;
       if (settings) renderReadActions();
+      if (!settingUpNow) nowKnown();
     },
   });
+  settingUpNow = false;
 
   render();
 
@@ -393,9 +469,27 @@ async function init() {
     $('#voice-dialog').dispatchEvent(new Event('refresh'));
   }, { shownFor: today });
 
-  words = await selectedWords(activeTab);
+  setUpPageTools();
+  // Save as audio: the settings page quotes the page in this tab (Narro may read it until it moves on).
+  setUpExportEntry($('#save-audio'), {
+    tab: activeTab,
+    canSave: canRead(activeTab) && (onReaderPage || /^(https?|file):/.test(activeTab?.url ?? '')),
+    openSettings,
+  });
+  // The reading queue: web pages (and what a reader view shows) can be added.
+  setUpQueue($('#queue'), {
+    mode: 'popup',
+    canAdd: canRead(activeTab) && (onReaderPage || /^https?:/.test(activeTab?.url ?? '')),
+    setStatus,
+    openSettings,
+  }).catch(() => {});
+  ({ words, pdf: onPdf } = await lookAtPage(activeTab));
   renderReadActions();
-  checkVoiceReady().catch(() => {});
+  // A voice that can't read yet says so in a banner above the buttons: drawn before they're shown.
+  await checkVoiceReady().catch(() => {});
+  await nowDrawn;
+  clearTimeout(revealAnyway);
+  reveal();
   // The voice line names voices that only a provider or the browser can list.
   if (['elevenlabs', 'openrouter', 'system'].includes(settings.engine)) loadLive(settings.engine).catch(() => {});
 }

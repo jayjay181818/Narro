@@ -103,3 +103,18 @@ export function sentenceAtFraction(sentences, start, end, fraction) {
   }
   return end;
 }
+
+/**
+ * Every clip of a reading list, in order, as reading it straight through makes them (no quick
+ * start): [{ text, start, end, newBlock }], `newBlock` when the clip starts a new heading,
+ * paragraph… For an export, which speaks them all and adds the pause a reader takes between blocks.
+ */
+export function readingClips(sentences, limits = CHUNK_LIMITS) {
+  const clips = [];
+  for (let start = 0; start < sentences.length;) {
+    const end = chunkEnd(sentences, start, { limits });
+    clips.push({ text: chunkText(sentences, start, end), start, end, newBlock: startsNewBlock(sentences, start) });
+    start = end + 1;
+  }
+  return clips;
+}

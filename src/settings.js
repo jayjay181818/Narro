@@ -4,6 +4,7 @@ import { secrets, withoutSecrets, serverKeysToForget } from './secrets.js';
 import { settingsPatch, applySettingsPatch, rebaseSettings } from './settings-patch.js';
 import { DEFAULT_MODEL_IDLE_MINUTES, modelIdleMinutes } from './model-idle.js';
 import { syncProfiles } from './local-profiles.js';
+import { DISPLAY_DEFAULTS, displayOf } from './reading-display.js';
 
 export const DEFAULT_SETTINGS = {
   // Kokoro by default: it runs in the browser, so a new install reads aloud with no API key.
@@ -11,6 +12,12 @@ export const DEFAULT_SETTINGS = {
   rate: 1.0,
   skipIncompleteLast: true,
   autoScroll: true,
+  // Follow the voice word by word. Voices that can send word timings are asked for them (ElevenLabs
+  // through its timestamped endpoint); others' are estimated. Off: no voice is asked.
+  highlightWords: false,
+  // How the page looks while it's read: highlight colours, fading, the ruler, the reader view's
+  // text (reading-display.js).
+  display: structuredClone(DISPLAY_DEFAULTS),
   autoTurnPages: true, // Kindle: turn the page and keep reading at the end of a page
   earlyPageTurn: true, // Kindle: turn near the end of the second-to-last sentence, to hide OCR time
   // In-browser voices: unload the model after this many minutes with nothing to read, to free its
@@ -254,6 +261,8 @@ export function bringUpToDate(settings, today = new Date()) {
   }
   // A wait that isn't a number of minutes in range unloads after the default instead.
   settings.modelIdleMinutes = modelIdleMinutes(settings.modelIdleMinutes);
+  // Display choices it doesn't know (from a later version, or edited by hand) are the defaults.
+  settings.display = displayOf(settings.display);
   return settings;
 }
 

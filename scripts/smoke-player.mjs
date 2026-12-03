@@ -107,7 +107,7 @@ try {
   // reading has started.
   async function startFromPopup() {
     const popup = await openPopup();
-    await popup.waitForFunction(() => document.querySelector('#rate-out').textContent !== '');
+    await popup.waitForFunction(() => document.querySelector('#rate-out').textContent !== '' && !document.querySelector('.popup').hasAttribute('aria-busy'));
     await popup.click('#read');
     await until(async () => popup.isClosed() || (await popup.$eval('#status', (el) => (el.textContent ? new Error(el.textContent) : false))), 'the popup to start reading and close');
     await page.bringToFront();
@@ -189,28 +189,38 @@ try {
   // The popup itself, opened over the tab that's reading (paused, so the bar holds still): its bar is
   // drawn from the reading tab's own state (nothing is written to it here), and a click on a part
   // jumps there.
+  // The reading tab's own player, which tells a reading that stopped (and why) from one still paused.
+  const readingTab = () => inPlayer('.play', function () {
+    const root = this.getRootNode();
+    return {
+      play: this.getAttribute('aria-label'), info: root.querySelector('.info')?.textContent.trim(), card: !root.querySelector('.card')?.hidden,
+      parts: root.querySelector('.pbar')?.children.length ?? 0, report: root.querySelector('.report')?.textContent.replace(/\s+/g, ' ').trim().slice(0, 600),
+    };
+  }).catch((e) => String(e));
+  // The step needs the reading still paused. The clip asked for by the jump above may still be
+  // loading when it's paused, and a voice failure for that clip ends the reading with its card (as
+  // it should): say so at once, with what the tab shows, rather than wait for a bar that can't come.
+  const stillPaused = async (when) => {
+    const state = await readerState();
+    if (state?.status === 'paused') return state;
+    throw new Error(`The reading was no longer paused ${when}: stored ${JSON.stringify(state)}; the reading tab's player `
+      + `${JSON.stringify(await readingTab())}; reading states written (as this page heard them): ${await lastWrites()}`);
+  };
+  await stillPaused('before the popup opened');
   const opened = await control.evaluate(() => Math.round(performance.now()));
   const popup = await openPopup();
-  const reading = await readerState();
+  const reading = await stillPaused('once the popup had opened');
   const shown = await until(() => popup.evaluate(() => {
     const now = document.querySelector('#now');
     const parts = [...now.querySelectorAll('.pbar .pseg')];
-    if (now.hidden || now.querySelector('.seek').hidden || !parts.length) return null;
+    if (document.querySelector('.popup').hasAttribute('aria-busy') || now.hidden || now.querySelector('.seek').hidden || !parts.length) return null;
     return { parts: parts.length, current: parts.findIndex((part) => part.getAttribute('aria-current') === 'true'), title: now.querySelector('.now-title').textContent };
   }), "the popup's bar").catch(async (error) => {
     // What the popup shows next to what's stored, so a bar left on an older state is told apart
     // from one that was never drawn.
     const seen = await popup.$eval('#now', (now) => ({ hidden: now.hidden, status: now.querySelector('.now-status').textContent, bar: !now.querySelector('.seek').hidden })).catch((e) => String(e));
-    // And the reading tab's own player, which tells a reading that stopped from one still paused.
-    const tab = await inPlayer('.play', function () {
-      const root = this.getRootNode();
-      return {
-        play: this.getAttribute('aria-label'), info: root.querySelector('.info')?.textContent.trim(), card: !root.querySelector('.card')?.hidden,
-        parts: root.querySelector('.pbar')?.children.length ?? 0, report: root.querySelector('.report')?.textContent.replace(/\s+/g, ' ').trim().slice(0, 600),
-      };
-    }).catch((e) => String(e));
     throw new Error(`${error.message}; the popup shows ${JSON.stringify(seen)}, stored ${JSON.stringify(await readerState())}; `
-      + `the reading tab's player ${JSON.stringify(tab)}; opened at ${opened}, reading states written (as this page heard them): ${await lastWrites()}`);
+      + `the reading tab's player ${JSON.stringify(await readingTab())}; opened at ${opened}, reading states written (as this page heard them): ${await lastWrites()}`);
   });
   assert.deepEqual(shown, { parts: reading.paragraphCount, current: reading.paragraphIndex, title: 'Harbour notes' }, 'one part a paragraph, the one being read marked');
   const aim = 41; // Paragraph 42 of 61

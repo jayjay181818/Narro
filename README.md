@@ -94,6 +94,11 @@ a small Piper voice needs about as much as Kokoro. Kokoro and Supertonic use Web
 
 ### Reading
 
+- **Follow words as they are spoken.** In Display, turn on word highlighting, choose colours, dim the surrounding text or add a reading ruler. Timing accuracy depends on the voice. Word highlighting, dimming and the ruler apply to page text. Kindle's image-based reader keeps its sentence overlay.
+- **Reader view and PDFs.** Choose **Open in reader view** from the popup. Adjust the font, size, spacing and line width under **Text**. PDFs need a text layer and must be unlocked. You can choose a local file or open a PDF from a site you grant access to.
+- **Reading queue.** Use **Add to queue** in the popup to read several pages in order. Move or remove pages in the queue. It is saved on this computer.
+- **Save an MP3.** Choose **Save as audio…** in the popup. Review the quote and press **Make the MP3**. A paid or unknown-cost voice requires your agreement. If the export stops after saving some clips, download that part and use **Quote the rest** to continue. System voices supply no audio file, and Kindle can only provide the page currently on screen. For MP3 export, use an article or text-based PDF and a voice that returns audio.
+
 - **Sentence highlighting**, without changing the page. The page scrolls to follow along.
 - **Natural speech:** consecutive sentences are sent as one request, so the voice keeps its intonation. The first sentence is sent on its own, so speech starts quickly.
 - **Play/pause, previous/next sentence**, and speed from 0.5× to 3× with pitch preserved.

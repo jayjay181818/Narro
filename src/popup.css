@@ -3,6 +3,8 @@
    that would shrink it as Chrome measures it. */
 body { background: var(--bg); }
 .popup { width: 360px; padding: 14px; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+/* Laid out but not shown until popup.js knows what decides where the buttons sit (see popup.js). */
+.popup[aria-busy="true"] { visibility: hidden; }
 .popup-top { display: flex; align-items: center; justify-content: space-between; }
 
 /* Read the selection or the page */
@@ -11,6 +13,10 @@ body { background: var(--bg); }
 .read-actions .row.single { grid-template-columns: 1fr; }
 .sel-note { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--muted); }
 .sel-note svg { color: var(--green-text); }
+
+/* The page in other forms (reader view…): a row of small buttons, each its final size from the start. */
+.page-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.page-tools .btn { flex: 1 1 0; min-width: max-content; }
 
 /* Voice and speed */
 .setting-row { display: grid; gap: 6px; }
@@ -22,6 +28,8 @@ body { background: var(--bg); }
 .vb-text { flex: 1; min-width: 0; display: grid; }
 .vb-name { font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .vb-sub { font-size: 12px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* A line each, filled or not, so the button is one height from the start. */
+.vb-name:empty::before, .vb-sub:empty::before { content: '\a0'; }
 .vb-chevron { display: grid; color: var(--muted); }
 .speed { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
 .rate-out { margin-left: auto; font-weight: 650; font-variant-numeric: tabular-nums; }

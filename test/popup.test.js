@@ -50,6 +50,59 @@ test('a page Chrome keeps extensions out of says so, and nothing starts', async 
   assert.equal(page.record.closed, 0);
 });
 
+// --- The page in other forms ---
+
+test('Open in reader view asks the service worker for the tab and closes; a problem is said in plain words', async () => {
+  let answer = { ok: true };
+  const page = await openPage('popup.html', { reply: (message) => (message.type === 'open-reader' ? answer : {}) });
+  const button = page.$('#open-reader');
+  assert.equal(button.textContent.trim(), 'Open in reader view', 'its label is in the page from the start');
+  assert.equal(button.disabled, false, 'ready for an ordinary page');
+  button.click();
+  await wait();
+  assert.deepEqual(page.record.messages.filter((m) => m.type === 'open-reader'), [{ type: 'open-reader', tabId: 7 }]);
+  assert.equal(page.record.closed, 1);
+
+  answer = { code: 'no-text' };
+  button.click();
+  await wait();
+  assert.equal(page.$('#status').textContent, "Narro didn't find any text to show on this page.");
+  assert.equal(page.record.closed, 1, 'stays open to say so');
+});
+
+test("on a page Chrome keeps extensions out of, Open in reader view stays where it is, disabled", async () => {
+  const page = await openPage('popup.html', { tab: { id: 3, url: 'chrome://settings/' } });
+  assert.equal(page.$('#open-reader').disabled, true);
+  assert.equal(page.$('#open-reader').hidden, false);
+  assert.equal(page.$('#open-pdf').disabled, false, 'a PDF can be opened from anywhere');
+});
+
+test('Open a PDF opens the reader page with the PDF picker, beside the tab, and closes', async () => {
+  const page = await openPage('popup.html', { tab: { id: 7, index: 3, url: 'https://example.com/story', windowId: 1, title: 'Story' } });
+  const button = page.$('#open-pdf');
+  assert.equal(button.textContent.trim(), 'Open a PDF…', 'its label is in the page from the start');
+  button.click();
+  await wait();
+  assert.deepEqual(structuredClone(page.record.tabsCreated), [{ url: 'chrome-extension://narro/reader.html?pdf', index: 4 }]);
+  assert.equal(page.record.closed, 1);
+});
+
+test('on a PDF, the main button says Read this PDF and asks for the tab as usual', async () => {
+  const page = await openPage('popup.html', { pdf: true, tab: { id: 9, index: 2, url: 'https://example.com/report.pdf', windowId: 1, title: 'report.pdf' } });
+  await wait();
+  assert.equal(page.$('#read').textContent.trim(), 'Read this PDF');
+  page.$('#read').click();
+  await wait();
+  assert.deepEqual(starts(page), [{ type: 'start-reading', tabId: 9, mode: 'toggle' }]);
+});
+
+test("a PDF on this computer Narro can't look at is still named by its address", async () => {
+  const page = await openPage('popup.html', { scriptError: 'Cannot access contents of url', tab: { id: 4, url: 'file:///C:/Papers/notes.pdf', windowId: 1 } });
+  await wait();
+  assert.equal(page.$('#read').textContent.trim(), 'Read this PDF');
+  assert.equal(page.$('#open-reader').disabled, false, 'the service worker sends it to reader view, to be chosen');
+});
+
 // --- Recoveries ---
 
 test('a cloud voice with no key says so on opening, with the way to add one', async () => {

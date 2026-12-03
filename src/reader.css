@@ -1,0 +1,228 @@
+/* Atkinson Hyperlegible (Braille Institute of America; SIL Open Font License 1.1, fonts/atkinson/OFL.txt)
+   and OpenDyslexic (Abbie Gonzalez; SIL Open Font License 1.1, fonts/opendyslexic/OFL.txt), bundled for
+   the reader view, regular and bold: Atkinson Hyperlegible in Latin and Latin Extended, OpenDyslexic
+   in Latin. Other scripts fall back. */
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/atkinson/atkinson-hyperlegible-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('fonts/atkinson/atkinson-hyperlegible-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/atkinson/atkinson-hyperlegible-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('fonts/atkinson/atkinson-hyperlegible-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: 'OpenDyslexic';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/opendyslexic/opendyslexic-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'OpenDyslexic';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('fonts/opendyslexic/opendyslexic-latin-700-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Geist';
+  src: url('fonts/Geist-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+
+/* Narro's colours (as options.css), light, and dark below. */
+:root {
+  color-scheme: light dark;
+  --bg: #fbfaf7;
+  --fg: #1a1917;
+  --muted: #6b6862;
+  --bar: #f3f1ec;
+  --field: #ffffff;
+  --border: #e4e1d9;
+  --border-strong: #cfcbc1;
+  --primary-bg: #1a1917;
+  --primary-fg: #f7f6f2;
+  --primary-hover: #33312d;
+  --accent: #2f8a4f;
+  --quote: #4fb56e;
+  /* Set from the settings by reader.js (reading-display.js readerStyle). */
+  --reader-font: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --reader-size: 1.2rem;
+  --reader-leading: 1.6;
+  --reader-letters: 0em;
+  --reader-measure: 66ch;
+  /* A background tint and its text colour (--reader-paper, --reader-ink) are set only when chosen. */
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1917;
+    --fg: #ebe9e3;
+    --muted: #a39f97;
+    --bar: #22201d;
+    --field: #24221f;
+    --border: #34312d;
+    --border-strong: #4a4640;
+    --primary-bg: #f7f6f2;
+    --primary-fg: #1a1917;
+    --primary-hover: #e6e4dd;
+    --accent: #6fcb8b;
+  }
+}
+
+* { box-sizing: border-box; }
+/* Hidden is hidden, whatever display a control is given below. */
+[hidden] { display: none !important; }
+html { background: var(--bg); color: var(--fg); }
+body { margin: 0; font: 14px/1.4 system-ui, 'Segoe UI', sans-serif; background: var(--bg); color: var(--fg); }
+
+/* The bar: Narro, where the text came from, and the controls. */
+.reader-bar {
+  position: sticky; top: 0; z-index: 2;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+  padding: 10px 16px; background: var(--bar); border-bottom: 1px solid var(--border);
+}
+.reader-brand { display: inline-flex; align-items: center; gap: 6px; font: 600 16px 'Geist', system-ui, sans-serif; letter-spacing: -0.01em; }
+.reader-brand img { display: block; }
+.reader-source { flex: 1 1 12ch; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reader-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+
+button, summary { font: inherit; }
+.primary, .secondary {
+  display: inline-flex; align-items: center; min-height: 34px; padding: 6px 14px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--border-strong); background: var(--field); color: var(--fg);
+}
+.primary { background: var(--primary-bg); color: var(--primary-fg); border-color: var(--primary-bg); font-weight: 600; }
+.primary:hover:not(:disabled) { background: var(--primary-hover); }
+.secondary:hover { border-color: var(--muted); }
+.primary:disabled { opacity: 0.5; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* "Text": the typeface, size, spacing and line length, in a panel under the bar. */
+.reader-options { position: relative; }
+.reader-options > summary { list-style: none; }
+.reader-options > summary::-webkit-details-marker { display: none; }
+.reader-options > summary::after { content: ''; width: 0; height: 0; margin-left: 8px; border: 4px solid transparent; border-top-color: currentColor; transform: translateY(2px); }
+.reader-options[open] > summary::after { transform: translateY(-2px) rotate(180deg); }
+.reader-panel {
+  position: absolute; right: 0; top: calc(100% + 8px); width: min(320px, calc(100vw - 32px));
+  display: grid; gap: 14px; padding: 16px; border-radius: 12px;
+  background: var(--field); border: 1px solid var(--border-strong); box-shadow: 0 8px 28px rgb(0 0 0 / 0.18);
+}
+.reader-choice { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.reader-choice legend { width: 100%; padding: 0; margin-bottom: 6px; font-weight: 600; }
+.reader-choice label {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--border-strong);
+}
+.reader-choice label:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.reader-choice input { margin: 0; accent-color: var(--accent); }
+.face-hyperlegible { font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; }
+.face-dyslexic { font-family: 'OpenDyslexic', system-ui, sans-serif; }
+.face-serif { font-family: Charter, 'Iowan Old Style', Georgia, Cambria, 'Times New Roman', serif; }
+.face-sans { font-family: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+.reader-slider { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; }
+.reader-slider label { font-weight: 600; }
+.reader-slider output { color: var(--muted); font-variant-numeric: tabular-nums; }
+.reader-slider input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--accent); }
+
+/* Messages: nothing to show, or that the text was cut short. Under the PDF picker while it's shown,
+   lined up with it: what went wrong opening one, next to where it was chosen. */
+.reader-status { max-width: var(--reader-measure); margin: 16px auto 0; padding: 0 16px; color: var(--muted); }
+.reader-status:empty { display: none; }
+.reader-pdf:not([hidden]) + .reader-status { width: min(560px, 100% - 32px); max-width: none; padding: 0 4px; color: var(--fg); }
+
+/* The text itself, on the tint chosen (the page's own colours without one). */
+html { background: var(--reader-paper, var(--bg)); }
+.reader-main { padding: 24px 16px 96px; background: var(--reader-paper, var(--bg)); color: var(--reader-ink, var(--fg)); }
+.reader-article {
+  max-width: var(--reader-measure); margin: 0 auto;
+  font-family: var(--reader-font); font-size: var(--reader-size); line-height: var(--reader-leading);
+  letter-spacing: var(--reader-letters); word-spacing: calc(var(--reader-letters) * 2);
+  overflow-wrap: break-word;
+}
+.reader-article h1, .reader-article h2, .reader-article h3, .reader-article h4, .reader-article h5, .reader-article h6 {
+  line-height: 1.25; margin: 1.6em 0 0.6em;
+}
+.reader-article > :first-child { margin-top: 0; }
+.reader-article h1 { font-size: 1.75em; }
+.reader-article h2 { font-size: 1.4em; }
+.reader-article h3 { font-size: 1.2em; }
+.reader-article h4, .reader-article h5, .reader-article h6 { font-size: 1em; }
+.reader-article p { margin: 0 0 1em; }
+.reader-article ul { margin: 0 0 1em; padding-inline-start: 1.4em; }
+.reader-article li { margin: 0 0 0.35em; }
+.reader-article blockquote { margin: 0 0 1em; padding-inline-start: 1em; border-inline-start: 3px solid var(--quote); color: var(--muted); }
+.reader-article blockquote p { margin: 0; }
+
+/* The background choices, as small swatches. */
+.tint { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--border-strong); }
+.tint-none { background: linear-gradient(135deg, #fbfaf7 50%, #1a1917 50%); }
+.tint-cream { background: #f7f0e1; }
+.tint-grey { background: #ebebe8; }
+.tint-blue { background: #e5eef8; }
+.tint-green { background: #e4f1e6; }
+.tint-dark { background: #1c1c1a; }
+
+@media (forced-colors: active) {
+  .tint { forced-color-adjust: none; }
+  .reader-choice label:has(input:checked) { border-color: Highlight; box-shadow: inset 0 0 0 1px Highlight; }
+  .primary:disabled { opacity: 1; color: GrayText; border-color: GrayText; }
+}
+
+/* A PDF's pages: a mark where each starts (its number from data-page; not read aloud). */
+.page-mark { display: flex; align-items: center; gap: 12px; margin: 2em 0 1em; color: var(--muted); font: 12px/1 system-ui, sans-serif; letter-spacing: 0.04em; text-transform: uppercase; }
+.page-mark::before { content: 'Page ' attr(data-page) / ''; }
+.page-mark::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
+.reader-article > .page-mark:first-child, .reader-article > h1 + .page-mark { margin-top: 0.5em; }
+
+/* Opening a PDF. */
+.reader-pdf {
+  width: min(560px, 100% - 32px); margin: 32px auto 0; padding: 24px; display: grid; gap: 16px;
+  background: var(--field); border: 1px solid var(--border); border-radius: 16px;
+}
+.reader-pdf.dropping { border: 2px dashed var(--accent); padding: 23px; }
+.reader-pdf h2 { margin: 0; font: 600 20px/1.2 'Geist', system-ui, sans-serif; letter-spacing: -0.01em; }
+.pdf-note { margin: -8px 0 0; color: var(--muted); }
+.pdf-choose { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.pdf-drop { color: var(--muted); }
+.pdf-file-button { position: relative; }
+.pdf-file-button:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pdf-file-button input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.pdf-address { display: grid; gap: 6px; }
+.pdf-address label { font-weight: 600; }
+.pdf-row { display: flex; gap: 8px; }
+.pdf-row input {
+  flex: 1; min-width: 0; min-height: 34px; padding: 6px 10px; font: inherit; color: var(--fg);
+  background: var(--bg); border: 1px solid var(--border-strong); border-radius: 8px;
+}
+.pdf-access { display: grid; gap: 10px; justify-items: start; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border-strong); }
+.pdf-access p { margin: 0; }
+.pdf-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pdf-progress progress { flex: 1 1 160px; accent-color: var(--accent); }
+.pdf-progress span { color: var(--muted); font-variant-numeric: tabular-nums; }

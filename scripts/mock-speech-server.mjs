@@ -2,7 +2,8 @@
 // without a real one. It answers like Kokoro-FastAPI:
 //   GET  /v1/models        { data: [{ id }] }
 //   GET  /v1/audio/voices  { voices: [...] }   (404 with --no-voices)
-//   POST /v1/audio/speech  a short WAV tone, or a FastAPI-style 400 for a voice it doesn't have
+//   POST /v1/audio/speech  a short WAV tone, or a FastAPI-style 400 for a voice it doesn't have, or
+//                          a 500 for an input `fail` picks (tests only)
 //
 //   node scripts/mock-speech-server.mjs [--port 8880] [--delay ms] [--key secret] [--no-voices]
 // --delay holds each speech request that long; --key makes every request need `Bearer secret`.
@@ -12,7 +13,7 @@ import { pathToFileURL } from 'node:url';
 export const MOCK_MODELS = ['kokoro', 'supertonic-3'];
 export const MOCK_VOICES = ['af_heart', 'af_sky', 'am_adam', 'M1', 'F1'];
 
-// Half a second of a quiet 440 Hz tone, as 16-bit mono WAV.
+// A quiet 440 Hz tone (half a second unless asked), as 16-bit mono WAV.
 export function tone(seconds = 0.5, rate = 24000) {
   const samples = Math.round(seconds * rate);
   const buf = Buffer.alloc(44 + samples * 2);
@@ -33,14 +34,15 @@ export function tone(seconds = 0.5, rate = 24000) {
 }
 
 /**
- * Starts the server and resolves with { url, requests, close }. `url` is its base URL (…/v1), and
- * `requests` records each request's method, path and Authorization header.
+ * Starts the server and resolves with { url, requests, setFail, close }. `url` is its base URL
+ * (…/v1), and `requests` records each request's method, path and Authorization header, and for
+ * speech its input. `fail`: a status to answer speech requests with, after reading them (for
+ * backup voices' tests), or a function of the text to be said that returns one (0 or false: answer
+ * as usual; true: a 500); setFail changes it. `seconds`: how long each clip is.
  */
-// `fail`: a status to answer speech requests with, after reading them (for backup voices' tests),
-// or a function of the text to be said that returns one (0: answer as usual).
-export function startMockServer({ port = 0, delay = 0, key = '', voices = true, cors = true, fail = 0 } = {}) {
+export function startMockServer({ port = 0, delay = 0, key = '', voices = true, cors = true, fail = 0, seconds = 0.5 } = {}) {
   const requests = [];
-  const audio = tone();
+  const audio = tone(seconds);
   const server = http.createServer((req, res) => {
     const headers = cors
       ? { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type' }
@@ -75,6 +77,7 @@ export function startMockServer({ port = 0, delay = 0, key = '', voices = true, 
         if (!MOCK_MODELS.includes(parsed.model)) return json(400, { detail: `Model '${String(parsed.model)}' not found` });
         if (!MOCK_VOICES.includes(parsed.voice)) return json(400, { detail: `Voice '${String(parsed.voice)}' not found` });
         const failWith = typeof fail === 'function' ? fail(entry.input) : fail;
+        if (failWith === true) return json(500, { detail: 'Internal Server Error' });
         if (failWith) return json(failWith, { detail: `Failing on purpose with ${failWith}` });
         setTimeout(() => {
           if (res.destroyed) return;
@@ -91,6 +94,7 @@ export function startMockServer({ port = 0, delay = 0, key = '', voices = true, 
       resolve({
         url: `http://127.0.0.1:${server.address().port}/v1`,
         requests,
+        setFail: (f) => { fail = f; },
         close: () => new Promise((done) => { server.closeAllConnections(); server.close(done); }),
       });
     });

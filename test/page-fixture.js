@@ -97,8 +97,8 @@ export async function browserProfile({
  * page has finished starting (its controls drawn and listening).
  */
 export async function openPage(page, {
-  profile = null, hash = '', tab = { id: 7, url: 'https://example.com/story', windowId: 1, title: 'Story' }, selectionWords = 0,
-  fetch = null, confirm = () => true, reply = () => ({}), platform = 'win', models = MODELS, clock = null, ready = true, ...options
+  profile = null, hash = '', tab = { id: 7, url: 'https://example.com/story', windowId: 1, title: 'Story' }, selectionWords = 0, pdf = false,
+  fetch = null, confirm = () => true, reply = () => ({}), platform = 'win', models = MODELS, clock = null, ready = true, scriptError = '', ...options
 } = {}) {
   profile ??= await browserProfile(options);
   const html = readFileSync(new URL(`../src/${page}`, import.meta.url), 'utf8');
@@ -175,7 +175,11 @@ export async function openPage(page, {
       update: async (id, props) => { record.tabsUpdated.push([id, props]); return { id, windowId: 1 }; },
     },
     scripting: {
-      executeScript: async () => [{ result: selectionWords }],
+      // What the popup asks of the tab: the words selected, and whether it's a PDF.
+      executeScript: async () => {
+        if (scriptError) throw new Error(scriptError);
+        return [{ result: { words: selectionWords, pdf } }];
+      },
     },
     tts: { getVoices: async () => [] },
     windows: { update: async () => {} },

@@ -110,3 +110,16 @@ test('models.json gives Kitten TTS its download size, memory and parameters', ()
   const kitten = models.local.kitten;
   assert.ok(kitten.downloadMB > 0 && kitten.memoryMB > 0 && kitten.parameters, 'local.kitten');
 });
+
+test('ElevenLabs rates are a positive price per 1,000 characters, for models that are offered', () => {
+  const rates = models.cost.elevenlabs;
+  assert.ok(rates, 'cost.elevenlabs is missing');
+  for (const [id, entry] of Object.entries(rates)) {
+    assert.ok(id in models.elevenlabs, `cost.elevenlabs["${id}"] is not an offered model`);
+    assert.ok(Array.isArray(entry.prices) && entry.prices.length > 0, `cost.elevenlabs["${id}"].prices`);
+    for (const price of entry.prices) {
+      assert.ok(Number.isFinite(price.per1kCharacters) && price.per1kCharacters > 0, `cost.elevenlabs["${id}"]: per1kCharacters`);
+      if (price.from) assert.match(price.from, /^\d{4}-\d{2}-\d{2}$/, `cost.elevenlabs["${id}"]: from`);
+    }
+  }
+});

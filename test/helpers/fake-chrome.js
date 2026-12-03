@@ -45,7 +45,8 @@ export function fakeChrome({ local = fakeArea({}, { name: 'local' }), session = 
       openOptionsPage() {},
     },
     storage: { local, session, sync, onChanged },
-    tabs: { onRemoved: event(), sendMessage: async (tabId, msg) => sentToTabs.push({ tabId, msg }) },
+    // No tabs open: the reading queue (reading-queue.js) finds none to reconcile with.
+    tabs: { onRemoved: event(), onUpdated: event(), query: async () => [], get: async (tabId) => ({ id: tabId }), sendMessage: async (tabId, msg) => sentToTabs.push({ tabId, msg }) },
     tts: {
       speak: (text, options) => spoken.push({ text, options }),
       stop() {},
