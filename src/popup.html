@@ -6,11 +6,12 @@
   <link rel="stylesheet" href="ui.css">
   <link rel="stylesheet" href="popup.css">
   <link rel="stylesheet" href="voice-picker.css">
+  <link rel="stylesheet" href="queue.css">
 </head>
 <body>
   <!-- The toolbar popup: a remote control for reading. Engines, keys, models of local servers and
        everything set once live on the settings page (options.html). -->
-  <main class="popup">
+  <main class="popup" aria-busy="true">
     <header class="popup-top">
       <h1 class="wordmark"><img class="logo" src="icons/narro.svg" width="26" height="26" alt=""> Narro</h1>
       <button type="button" class="icon-btn" id="settings" aria-label="All settings" title="All settings"></button>
@@ -34,11 +35,52 @@
     <div class="read-actions" id="read-actions">
       <button type="button" class="btn primary big" id="read"></button>
       <p class="sel-note" id="selection-note" hidden></p>
-      <div class="row" id="read-row">
+      <div class="row single" id="read-row">
         <button type="button" class="btn" id="read-page" hidden>Read whole page</button>
         <button type="button" class="btn" id="pick" title="Click any sentence on the page to start there">Start from…</button>
       </div>
     </div>
+
+    <!-- The page in other forms. Each button is drawn at its final size and stays disabled until
+         popup.js has set it up for the page in the tab, so nothing moves as the popup opens. -->
+    <div class="page-tools" id="page-tools">
+      <button type="button" class="btn small" id="open-reader" disabled>
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5h7a2 2 0 0 1 2 2V19a1.5 1.5 0 0 0-1.5-1.5H4zM20 5.5h-5a2 2 0 0 0-2 2V19a1.5 1.5 0 0 1 1.5-1.5H20z"/></svg>
+        Open in reader view
+      </button>
+      <button type="button" class="btn small" id="open-pdf" disabled>
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4"/></svg>
+        Open a PDF…
+      </button>
+      <button type="button" class="btn small" id="save-audio" disabled>
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>
+        Save as audio…
+      </button>
+    </div>
+
+    <!-- The reading queue (queue-ui.js): add the page in the tab, see how many wait, play or skip;
+         the list itself, to reorder or remove, under Show the queue. -->
+    <section class="queue-mini" id="queue" aria-label="Reading queue">
+      <div class="queue-row">
+        <button type="button" class="btn small" id="queue-add" disabled>
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h10M4 18h7M17 14v6M14 17h6"/></svg>
+          Add to queue
+        </button>
+        <span class="queue-count" id="queue-count">The queue is empty</span>
+        <button type="button" class="icon-btn" id="queue-toggle" aria-label="Play the queue" title="Play the queue" disabled>
+          <svg class="i f" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="queue-skip" aria-label="Skip to the next page" title="Skip to the next page" disabled>
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 5 9 7-9 7zM18 5v14"/></svg>
+        </button>
+      </div>
+      <details class="queue-details">
+        <summary>Show the queue</summary>
+        <ol class="queue-list" aria-label="Pages in the queue"></ol>
+        <p class="note queue-empty">Nothing in the queue yet. Add this page, or right-click a link and choose Add link to reading queue.</p>
+        <button type="button" class="link-button" id="queue-manage">More in settings: add pages by address</button>
+      </details>
+    </section>
 
     <label class="field" id="server-field" hidden><span>Saved server</span><select id="server"></select></label>
 

@@ -110,7 +110,7 @@ async function openPopup({ browser, id }) {
   const target = browser.waitForTarget((t) => t.url() === `chrome-extension://${id}/popup.html`, { timeout: 10000 });
   await tab.triggerExtensionAction(extension);
   const popup = await watch(await target);
-  await popup.waitForFunction(() => document.querySelector('#rate-out').textContent !== '');
+  await popup.waitForFunction(() => document.querySelector('#rate-out').textContent !== '' && !document.querySelector('.popup').hasAttribute('aria-busy'));
   await heard(popup, 'popup');
   return { popup, tab };
 }

@@ -26,11 +26,16 @@ MIT License allows its code to be combined this way). See
 | misaki 0.9.4's `data/ja_words.txt`, unchanged (`dist/japanese/ja_words.txt.gz`), with misaki's licence (`dist/japanese/MISAKI-LICENSE.txt`) | The word list misaki's Japanese G2P joins words with | Apache-2.0, as part of misaki; misaki doesn't name an upstream source for the list |
 | [Tesseract.js](https://github.com/naptha/tesseract.js) and [tesseract.js-core](https://github.com/naptha/tesseract.js-core) (`dist/ocr/`) | OCR of Kindle pages | Apache-2.0 |
 | [Tesseract English data](https://github.com/tesseract-ocr/tessdata_best) (`@tesseract.js-data/eng`, `dist/ocr/eng.traineddata.gz`) | OCR language model | Apache-2.0 (data); MIT (npm package) |
+| [PDF.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist`, legacy build: bundled into `dist/pdf-extract.js`, with its worker, character maps and standard font data in `dist/pdf/`) | Reading the text of PDFs | Apache-2.0 |
+| [lamejs](https://github.com/zhuker/lamejs), as [`@breezystack/lamejs`](https://github.com/shijinyu/lamejs) (in `dist/export-worker.js` only, unminified) | Encoding exported audio as MP3 | **LGPL-3.0** |
 | [KittenTTS](https://github.com/KittenML/KittenTTS) 0.8 reference code, adapted in `src/kitten.js` (symbol table, tokenizer, sentence splitting, voice styles) | Kitten TTS text handling | Apache-2.0 |
 | [Geist](https://github.com/vercel/geist-font) SemiBold (`src/fonts/`) | Wordmark in the popup | SIL Open Font License 1.1 (`src/fonts/Geist-OFL.txt`) |
+| [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/) (`@fontsource/atkinson-hyperlegible`, regular and bold, Latin and Latin Extended, in `dist/fonts/atkinson/`) | A typeface for the reader view | SIL Open Font License 1.1 (`dist/fonts/atkinson/OFL.txt`) |
+| [OpenDyslexic](https://opendyslexic.org/) (`@fontsource/opendyslexic`, regular and bold, Latin, in `dist/fonts/opendyslexic/`) | A typeface for the reader view | SIL Open Font License 1.1 (`dist/fonts/opendyslexic/OFL.txt`) |
 
-Licence texts for Tesseract.js and tesseract.js-core are copied to `dist/ocr/` at build time, and the
-Geist licence to `dist/fonts/`.
+Licence texts for Tesseract.js and tesseract.js-core are copied to `dist/ocr/` at build time, PDF.js's
+to `dist/pdf/`, the Geist licence to `dist/fonts/`, and the Atkinson Hyperlegible and OpenDyslexic
+licences to `dist/fonts/atkinson/` and `dist/fonts/opendyslexic/`.
 
 ### GPL components and their source
 
@@ -66,6 +71,13 @@ What is known about each component's source:
 and checks every file against its pin in `src/japanese-dictionary.js`. `dist/japanese/README.md`
 lists the sources, what was changed and the checksums. Narro reads only these bundled files; it
 never downloads Japanese data. None of it is under the GPL.
+
+### lamejs (LGPL-3.0)
+
+lamejs, a JavaScript port of the LAME MP3 encoder, is distributed under the GNU Lesser General Public
+License, version 3. Narro keeps it apart from the rest of its code: it is built, unminified, into
+`dist/export-worker.js`, a worker that Narro talks to only by messages, so that file can be replaced
+with another build of lamejs. The package is version 1.2.7. Its [source and build scripts](https://github.com/shijinyu/lamejs/tree/1fb0ef5fa177413107e2e107d054a9b994e3f79c) are pinned to the revision recorded by npm. The extension includes the project's notice in `LAMEJS-NOTICE.txt`, the LGPL in `LAMEJS-LGPL-3.0.txt` and the GPL in `espeak/COPYING`. The underlying encoder is [LAME](https://lame.sourceforge.io/).
 
 ## Downloaded at runtime (not included in this repository or the extension)
 

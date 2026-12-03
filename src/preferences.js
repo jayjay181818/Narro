@@ -5,7 +5,12 @@
 // Never here, so never in a backup or in sync: API keys (they live in secrets.js, never in the
 // settings), reading positions (the pages read), usage counts, and anything not listed. Saved local
 // servers are handled apart (servers, below), without keys, and only when chosen; whether a saved
-// server costs money (local-profiles.js serverCost) is never in either.
+// server costs money (local-profiles.js serverCost) is never in either. Nor is anything about what
+// was read or made: the reading queue's pages and addresses (reading-queue.js), the reader view's
+// documents and PDF sources (reader-doc.js), and Save as audio's quotes, receipts and files
+// (export-flow.js, export-file.js) are kept apart from the settings and never listed here. How the
+// page looks while it's read (highlightWords, display.*) travels: each is one of reading-display.js's
+// own choices, never a colour, a font name or an address as typed.
 //
 // Some preferences are agreements to spend: previews of paid voices playing by themselves, backups
 // that may cost money reading without a question, the spending limit. Those never sync, and a restore
@@ -26,6 +31,7 @@ import { GO_BACK, costTier, fallbackPrefs, normaliseFallbacks } from './fallback
 import { normaliseTarget } from './voice-targets.js';
 import { previewPrefs } from './previews.js';
 import { budgetSettings, stopsAtLimit, BUDGET_ACTIONS } from './spending.js';
+import { SENTENCE_STYLES, PARAGRAPH_STYLES, WORD_STYLES, READER_FONTS, READER_WIDTHS, READER_TINTS, READER_SIZE, READER_SPACING, READER_LETTERS } from './reading-display.js';
 
 // --- Checks -------------------------------------------------------------------------------------
 
@@ -48,6 +54,13 @@ const number = (min, max, step) => (value) => {
 // A language code, as Kitten TTS 2 names its languages ('en', 'ja'); one its model can't speak reads
 // as English when used (kitten2.js kittenUpToDate), so only the form is checked here.
 const language = () => (value) => (typeof value === 'string' && /^[a-z]{2,3}$/.test(value) ? value : undefined);
+// One of a range's own steps ({ min, max, step }, as reading-display.js has them): the reader
+// view's text size, line spacing and letter spacing.
+const onStep = ({ min, max, step }) => (value) => {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) return undefined;
+  const steps = (value - min) / step;
+  return Math.abs(steps - Math.round(steps)) < 1e-6 ? Math.round((min + Math.round(steps) * step) * 100) / 100 : undefined;
+};
 
 const PROFILE_ID = /^[A-Za-z0-9_.-]{1,128}$/;
 // A local server's model and voice in a backup voice: as a saved server's (checkServer), so either
@@ -104,6 +117,19 @@ export const PREFERENCES = Object.freeze({
   autoScroll: { check: bool(), sync: true },
   autoTurnPages: { check: bool(), sync: true },
   earlyPageTurn: { check: bool(), sync: true },
+  // How the page looks while it's read, and the reader view's text (reading-display.js).
+  highlightWords: { check: bool(), sync: true },
+  'display.sentence': { check: oneOf(Object.keys(SENTENCE_STYLES)), sync: true },
+  'display.paragraph': { check: oneOf(Object.keys(PARAGRAPH_STYLES)), sync: true },
+  'display.word': { check: oneOf(Object.keys(WORD_STYLES)), sync: true },
+  'display.dim': { check: bool(), sync: true },
+  'display.ruler': { check: bool(), sync: true },
+  'display.reader.font': { check: oneOf(Object.keys(READER_FONTS)), sync: true },
+  'display.reader.size': { check: onStep(READER_SIZE), sync: true },
+  'display.reader.spacing': { check: onStep(READER_SPACING), sync: true },
+  'display.reader.letters': { check: onStep(READER_LETTERS), sync: true },
+  'display.reader.width': { check: oneOf(Object.keys(READER_WIDTHS)), sync: true },
+  'display.reader.tint': { check: oneOf(Object.keys(READER_TINTS)), sync: true },
   modelIdleMinutes: { check: number(0, MODEL_IDLE_MAX_MINUTES, 1), sync: false },
   'openai.model': { check: name(), sync: true },
   'openai.voice': { check: name(), sync: true },

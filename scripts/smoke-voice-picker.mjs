@@ -148,7 +148,9 @@ try {
   const popupTarget = browser.waitForTarget((t) => t.url() === `chrome-extension://${id}/popup.html`, { timeout: 10000 });
   await article.triggerExtensionAction(extension);
   const popup = await (await popupTarget).asPage();
-  await popup.waitForFunction(() => document.querySelector('#voice') && !document.querySelector('#voice').disabled, { timeout: 10000, polling: 100 });
+  // Clicked once the popup is shown: it is hidden (aria-busy) until its buttons are where they stay.
+  await popup.waitForFunction(() => document.querySelector('#voice') && !document.querySelector('#voice').disabled
+    && !document.querySelector('.popup').hasAttribute('aria-busy'), { timeout: 10000, polling: 100 });
   await popup.click('#voice');
   await popup.waitForFunction(() => document.querySelector('#voice-dialog')?.open && document.querySelector('#voice-dialog .vp-list input:checked'), { timeout: 10000, polling: 100 });
   const inPopup = await popup.evaluate(() => ({

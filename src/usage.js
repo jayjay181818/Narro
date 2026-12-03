@@ -317,7 +317,7 @@ export function summarise(store, { from = '0000-00-00', to = '9999-99-99' } = {}
  * @param {(blob: Blob, chars: number) => Promise<{ ms: number, estimated: boolean }>} options.measure
  * @param {(record: object) => void} options.report
  */
-export async function synthesizeCounted(synthesize, settings, text, { onStatus, signal, measure, report, now = Date.now, newId = newRecordId } = {}) {
+export async function synthesizeCounted(synthesize, settings, text, { onStatus, signal, measure, report, waitForMeasurement = false, now = Date.now, newId = newRecordId } = {}) {
   const startedAt = now();
   const chars = [...text].length;
   let failedTries = 0;
@@ -349,10 +349,12 @@ export async function synthesizeCounted(synthesize, settings, text, { onStatus, 
     else if (failedTries || lostMs) record({ ok: false, cancelled: true, ms: 0, attempts: failedTries, msEstimated: lostEstimated });
     throw error;
   }
-  Promise.resolve()
+  const measured = Promise.resolve()
     .then(() => measure(blob, chars))
     .catch(() => ({ ms: estimateMs(chars), estimated: true }))
     .then(({ ms, estimated }) => record({ ok: true, ms, attempts: failedTries + 1, msEstimated: !!estimated || lostEstimated }));
+  // An export checks the ledger again before buying its next clip.
+  if (waitForMeasurement) await measured;
   return blob;
 }
 

@@ -1,5 +1,5 @@
 // Offscreen document: synthesizes and plays audio. Driven by the background service worker.
-import { synthesize, cacheKey, cancelLocalSpeech, hideKey } from './engines.js';
+import { synthesize, cacheKey, providerWordTimings, clipAlignment, cancelLocalSpeech, hideKey } from './engines.js';
 import { previewText, previewKey, safeSampleUrl } from './previews.js';
 import { failureReason } from './fallback.js';
 import { recognizeKindle, cancelKindle } from './kindle-ocr.js';
@@ -7,6 +7,10 @@ import { LEVEL_BANDS, bandLevels, quietestTime } from './levels.js';
 import { errorCode, httpStatus } from './diagnostics.js';
 import { synthesizeCounted, wavDurationMs, estimateMs, playedMilliseconds, newRecordId, usageModel } from './usage.js';
 import { withinBudget, budgetSettings } from './spending.js';
+import { estimateWordTimings, speechSpan } from './word-timing.js';
+import { decodeToMono, workerEncoder, untilAborted, EXPORT_SAMPLE_RATE, EXPORT_KBPS } from './audio-export.js';
+import { createExportRunner } from './export-runner.js';
+import { exportDirectory, createExportFile, removeExportFile, clearExportFiles } from './export-file.js';
 
 // Clips kept so going back (or reading on after a jump) replays them instead of synthesizing
 // again: a few pages' worth, and at most CACHE_BYTES of audio (in-browser voices make WAV, about
@@ -189,14 +193,25 @@ function tellBudget(text) {
   if (current) emit(current.tabId, current.seq, 'status', { status: text });
 }
 
-function getAudio(settings, text, onStatus) {
+// The cache key leaves out whether word timings were asked for: a clip is the same audio either way,
+// so one made without them plays (with estimated timings) rather than being bought again with them.
+//
+// A request that failed but may have been billed (error.mayHaveBeenBilled) is never sent again by
+// itself: the failure stays in the cache, so a prefetch doesn't ask again and the next speak of
+// that text gets the error rather than another request. Once a speak has reported it to the page
+// it's forgotten (failureReported), so playing that text again on purpose asks afresh.
+const unreportedFailures = new Set(); // keys
+function getAudio(settings, text, onStatus, lang = 'en') {
   const key = keyOf(settings, text);
   let p = cache.get(key);
+  if (p && unreportedFailures.has(key)) return p;
   if (p) {
     cache.delete(key); // move to the most recent end
   } else {
     const owner = sessionFor(settings);
-    p = withinBudget(settings, () => synthesizeCounted(synthesize, settings, text, { onStatus, signal: owner.controller.signal, measure: clipMs, report }), {
+    // Word timings come with the clip when the voice can send them (ElevenLabs), in its language.
+    const speech = (voice, said, options) => synthesize(voice, said, { ...options, alignment: !!voice.highlightWords, lang });
+    p = withinBudget(settings, () => synthesizeCounted(speech, settings, text, { onStatus, signal: owner.controller.signal, measure: clipMs, report }), {
       check: askBudget,
       onNotice: tellBudget,
     });
@@ -213,14 +228,23 @@ function getAudio(settings, text, onStatus) {
         durations.set(key, levels.data.length / levels.bands / levels.fps);
         reportBuffer();
       }, () => {});
-    }, () => cache.get(key) === p && forget(key));
+    }, (error) => {
+      if (cache.get(key) !== p) return;
+      if (error?.mayHaveBeenBilled) unreportedFailures.add(key);
+      else forget(key);
+    });
   }
   cache.set(key, p);
   trimCache();
   return p;
 }
 
+function failureReported(key) {
+  if (unreportedFailures.has(key)) forget(key);
+}
+
 function forget(key) {
+  unreportedFailures.delete(key);
   cache.delete(key);
   sizes.delete(key);
   durations.delete(key);
@@ -287,6 +311,31 @@ function clipLevels(blob) {
   return p;
 }
 
+// When each word of a clip is spoken (see word-timing.js): what the voice service sent with it, or
+// else an estimate spread over the part of the clip that holds speech.
+// An estimate made for a clip that was asked for timings and came without them says why
+// (`fallback: 'alignment-unavailable'`), as does one for a clip made before they were asked for
+// ('not-requested'), so a page can tell those from a voice that never sends them.
+// The estimate is kept per clip; the note is added per call, since the same clip can be played
+// with word following off and then on.
+const timingCache = new WeakMap(); // Blob -> Promise<estimated timings>
+function clipWordTimings(blob, text, { lang = 'en', wanted = false } = {}) {
+  const provided = providerWordTimings(blob);
+  if (provided) return Promise.resolve(provided);
+  let p = timingCache.get(blob);
+  if (!p) {
+    p = clipLevels(blob).then((levels) => {
+      const duration = levels.data.length / levels.bands / levels.fps;
+      return estimateWordTimings(text, duration, { lang, speech: speechSpan(levels) });
+    });
+    p.catch(() => timingCache.delete(blob));
+    timingCache.set(blob, p);
+  }
+  const status = clipAlignment(blob);
+  const fallback = status === 'unavailable' ? 'alignment-unavailable' : wanted && status === undefined ? 'not-requested' : null;
+  return fallback ? p.then((timings) => ({ ...timings, fallback })) : p;
+}
+
 function stopAudio() {
   audio.onended = null;
   audio.onerror = null;
@@ -326,7 +375,7 @@ function playbackFailed(clip) {
 
 // `startAt` (0–1): start partway into the clip, at the pause nearest that point, when a jump lands
 // on a sentence inside a cached clip.
-async function speak({ tabId, seq, text, prefetch = [], settings, startAt = 0, title }) {
+async function speak({ tabId, seq, text, prefetch = [], settings, startAt = 0, title, lang = 'en' }) {
   stopAudio();
   stopPreview(); // reading starts: a preview playing gives way
   sessionFor(settings); // another voice than before: what was synthesizing for the old one stops
@@ -344,24 +393,27 @@ async function speak({ tabId, seq, text, prefetch = [], settings, startAt = 0, t
   const buffering = !sizes.has(keyOf(settings, text)) && prefetch.length > 0;
   if (buffering) onStatus('Buffering…');
   try {
-    const blob = await getAudio(settings, text, onStatus);
+    const blob = await getAudio(settings, text, onStatus, lang);
     if (current !== token) return; // superseded while synthesizing
     // Warm the cache for the next sentences, one at a time to stay under rate limits.
     (async () => {
       for (const t of prefetch) {
         if (current !== token || generation !== prefetchGeneration) return;
-        await getAudio(settings, t).catch(() => {});
+        await getAudio(settings, t, undefined, lang).catch(() => {});
       }
     })();
     // Wait for the clip after this one too, so playback doesn't stop again as soon as this ends.
     if (buffering) {
-      await getAudio(settings, prefetch[0]).catch(() => {});
+      await getAudio(settings, prefetch[0], undefined, lang).catch(() => {});
       if (current !== token) return;
     }
     token.url = URL.createObjectURL(blob);
     audio.src = token.url;
     // Usually ready before the clip starts; if not, the bars join in when it is.
     clipLevels(blob).then((levels) => current === token && emit(tabId, seq, 'levels', { levels }), () => {});
+    // The whole clip's word timings at once: progress events come only a few times a second.
+    const wantsWords = !!settings.highlightWords && settings.engine === 'elevenlabs';
+    clipWordTimings(blob, text, { lang, wanted: wantsWords }).then((timings) => current === token && emit(tabId, seq, 'words', timings), () => {});
     audio.playbackRate = rate;
     audio.onended = () => {
       if (current !== token) return;
@@ -393,12 +445,14 @@ async function speak({ tabId, seq, text, prefetch = [], settings, startAt = 0, t
     token.ready = true;
     if (!token.paused && !token.failed) void startPlayback(token);
   } catch (e) {
+    if (current !== token) return;
     // Only Narro's own facts about the error go with its message: its code, an HTTP status, a
     // time-out (see diagnostics.js). The player shows the message; a report never includes it.
-    if (current === token) emit(tabId, seq, 'error', { message: hideKey(e.message, settings), detail: hideKey(e.detail, settings), code: errorCode(e), status: httpStatus(e.status), timedOut: e.timedOut === true,
+    emit(tabId, seq, 'error', { message: hideKey(e.message, settings), detail: hideKey(e.detail, settings), code: errorCode(e), status: httpStatus(e.status), timedOut: e.timedOut === true,
       // `reason`: set when a backup voice could read on (fallback.js); the background decides.
       reason: failureReason({ code: errorCode(e), status: httpStatus(e.status), timedOut: e.timedOut === true, cancelled: e.cancelled === true },
         { engine: settings.engine, online: navigator.onLine, whenReached: budgetSettings(settings).whenReached }) });
+    failureReported(keyOf(settings, text));
   }
 }
 
@@ -497,7 +551,91 @@ previewAudio.onended = () => {
   chrome.runtime.sendMessage({ target: 'pages', type: 'preview-ended' }).catch(() => {});
 };
 
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+// --- Exporting as MP3 (export-runner.js) --------------------------------------------------------
+// One export at a time, written to a file in Narro's private storage as it's made (export-file.js),
+// so a long one never sits in memory. Before each clip the service worker is asked whether it may
+// go ahead (export-authorize-clip, with the export's receipt). A clip in the player's cache is
+// reused; any other is synthesized in one attempt for the export alone, outside the cache, so it
+// doesn't push out the clips being read. Progress and the result go to Narro's pages as messages;
+// the result is a blob: URL for the file, kept until they release it (or for an hour), then deleted.
+// An export that stops early keeps a playable file of the clips it finished, and, for the service
+// worker only, the clips it didn't (export-remaining).
+
+// What's in the export folder now is from before this document: its URLs are gone. Cleared before
+// the first export writes.
+const exportFolder = exportDirectory().then(async (folder) => {
+  await clearExportFiles(folder);
+  return folder;
+});
+exportFolder.catch(() => {});
+
+function announce(message) {
+  chrome.runtime.sendMessage({ target: 'export', ...message }).catch(() => {});
+}
+
+async function exportClip(receipt, text, signal) {
+  async function permission(cacheOnly = false) {
+    signal.throwIfAborted();
+    const pendingUsage = cacheOnly ? [] : [...outbox.values()].filter((r) => r.kind !== 'heard');
+    const pending = chrome.runtime.sendMessage({ type: 'export-authorize-clip', receipt, cacheOnly, pendingUsage });
+    const answer = await untilAborted(pending, signal);
+    signal.throwIfAborted();
+    if (!answer?.speech) throw Object.assign(new Error('Export needs renewed authorisation.'), { code: answer?.code || 'unavailable' });
+    return answer.speech;
+  }
+  if (cache.size) {
+    const cachedSettings = await permission(true);
+    const cached = cache.get(keyOf(cachedSettings, text));
+    if (cached) {
+      try {
+        return await untilAborted(cached, signal);
+      } catch {
+        signal.throwIfAborted();
+      }
+    }
+  }
+  const settings = await permission();
+  try {
+    return await synthesizeCounted((voice, passage, options) =>
+      synthesize(voice, passage, { ...options, singleAttempt: true }), settings, text,
+    { signal, measure: clipMs, report, waitForMeasurement: true });
+  } catch (error) {
+    throw Object.assign(new Error(hideKey(error.message, settings)), { code: error.code });
+  }
+}
+
+const exportRunner = createExportRunner({
+  folder: exportFolder,
+  createSink: createExportFile,
+  removeFile: removeExportFile,
+  makeEncoder: () => workerEncoder(chrome.runtime.getURL('export-worker.js'), { sampleRate: EXPORT_SAMPLE_RATE, kbps: EXPORT_KBPS }),
+  decode: (blob) => decodeToMono(blob, EXPORT_SAMPLE_RATE),
+  getClip: ({ receipt }, text, signal) => exportClip(receipt, text, signal),
+  announce,
+  urls: { create: (file) => URL.createObjectURL(file), revoke: (url) => URL.revokeObjectURL(url) },
+  sampleRate: EXPORT_SAMPLE_RATE,
+});
+
+// Only the service worker starts an export or reads what one left unfinished.
+const fromServiceWorker = (sender) => sender.id === chrome.runtime.id && !sender.tab && (!sender.url || sender.url === chrome.runtime.getURL('background.js'));
+
+// PDFs (pdf-extract.js): PDF.js loads only when a PDF is read. Each request can be cancelled by its id.
+const pdfRequests = new Map(); // requestId -> AbortController
+async function readPdf({ requestId, url, pages, by, lang }) {
+  const controller = new AbortController();
+  if (requestId) {
+    pdfRequests.get(requestId)?.abort();
+    pdfRequests.set(requestId, controller);
+  }
+  try {
+    const pdf = await import(chrome.runtime.getURL('pdf-extract.js'));
+    return await pdf.readPdf(url, { pages, by, lang, signal: controller.signal, base: chrome.runtime.getURL('pdf/') });
+  } finally {
+    if (pdfRequests.get(requestId) === controller) pdfRequests.delete(requestId);
+  }
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.target !== 'offscreen') return;
   switch (msg.cmd) {
     case 'preview':
@@ -506,6 +644,32 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     case 'preview-stop':
       stopPreview();
       break;
+    case 'pdf-read':
+      readPdf(msg).then(sendResponse, (error) => sendResponse({ error: error.message, code: error.code }));
+      return true;
+    case 'pdf-cancel':
+      pdfRequests.get(msg.requestId)?.abort();
+      break;
+    case 'export-start':
+      if (!fromServiceWorker(sender)) return;
+      sendResponse(exportRunner.start(msg));
+      return;
+    case 'export-cancel':
+      exportRunner.cancel(msg.exportId);
+      sendResponse({ cancelling: true });
+      return;
+    case 'export-status':
+      sendResponse(exportRunner.status(msg.exportId));
+      return;
+    case 'export-remaining':
+      // The text of the clips an export didn't finish, to quote the rest: the service worker's alone.
+      if (!fromServiceWorker(sender)) return;
+      sendResponse({ remaining: exportRunner.remaining(msg.exportId) });
+      return;
+    case 'export-release':
+      // Answers once the URL is revoked and the file deleted.
+      exportRunner.release(msg.exportId).then(sendResponse, () => sendResponse({ released: false }));
+      return true;
     case 'kindle-cancel':
       cancelKindle(msg);
       break;
@@ -524,7 +688,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       (async () => {
         for (const text of msg.texts) {
           if (generation !== prefetchGeneration) return;
-          await getAudio(msg.settings, text).catch(() => {});
+          await getAudio(msg.settings, text, undefined, msg.lang).catch(() => {});
         }
       })();
       break;
@@ -575,6 +739,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       break;
     case 'clear-cache':
       cache.clear();
+      unreportedFailures.clear();
       break;
   }
   sendResponse({ ok: true });

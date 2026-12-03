@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- Narro's reader view: a page's or a PDF's text alone, in the typeface, size, spacing and colours
+     chosen here, read aloud by the same script and player as any page (content.js). The page's language
+     is set on <html> once its text is in; Narro's own controls say they're English. Until the text
+     is in, <html data-narro-loading> holds reading back (see content.js). -->
+<html data-narro-loading>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Narro reader view</title>
+  <link rel="stylesheet" href="reader.css">
+</head>
+<body>
+  <!-- The controls are in <nav> and the messages in <aside>: Narro never reads those aloud. -->
+  <nav class="reader-bar" aria-label="Reader view" lang="en" dir="ltr">
+    <span class="reader-brand"><img src="icons/narro.svg" width="22" height="22" alt=""> <span>Narro</span></span>
+    <span class="reader-source" id="reader-source"></span>
+    <span class="reader-actions">
+      <button type="button" class="secondary" id="reader-original" hidden>Original page</button>
+      <button type="button" class="secondary" id="reader-another" hidden>Open another PDF</button>
+      <details class="reader-options" id="reader-options">
+        <summary class="secondary">Text</summary>
+        <div class="reader-panel">
+          <fieldset class="reader-choice">
+            <legend>Typeface</legend>
+            <label><input type="radio" name="reader-font" value="hyperlegible"> <span class="face-hyperlegible">Atkinson Hyperlegible</span></label>
+            <label><input type="radio" name="reader-font" value="dyslexic"> <span class="face-dyslexic">OpenDyslexic</span></label>
+            <label><input type="radio" name="reader-font" value="serif"> <span class="face-serif">Serif</span></label>
+            <label><input type="radio" name="reader-font" value="sans"> <span class="face-sans">Sans serif</span></label>
+          </fieldset>
+          <div class="reader-slider">
+            <label for="reader-size">Text size</label>
+            <output id="reader-size-value" for="reader-size"></output>
+            <input type="range" id="reader-size">
+          </div>
+          <div class="reader-slider">
+            <label for="reader-spacing">Line spacing</label>
+            <output id="reader-spacing-value" for="reader-spacing"></output>
+            <input type="range" id="reader-spacing">
+          </div>
+          <div class="reader-slider">
+            <label for="reader-letters">Letter spacing</label>
+            <output id="reader-letters-value" for="reader-letters"></output>
+            <input type="range" id="reader-letters">
+          </div>
+          <fieldset class="reader-choice">
+            <legend>Line length</legend>
+            <label><input type="radio" name="reader-width" value="narrow"> Narrow</label>
+            <label><input type="radio" name="reader-width" value="medium"> Medium</label>
+            <label><input type="radio" name="reader-width" value="wide"> Wide</label>
+          </fieldset>
+          <fieldset class="reader-choice reader-tints">
+            <legend>Background</legend>
+            <label><input type="radio" name="reader-tint" value="none"> <span class="tint tint-none"></span> As the system</label>
+            <label><input type="radio" name="reader-tint" value="cream"> <span class="tint tint-cream"></span> Cream</label>
+            <label><input type="radio" name="reader-tint" value="grey"> <span class="tint tint-grey"></span> Grey</label>
+            <label><input type="radio" name="reader-tint" value="blue"> <span class="tint tint-blue"></span> Blue</label>
+            <label><input type="radio" name="reader-tint" value="green"> <span class="tint tint-green"></span> Green</label>
+            <label><input type="radio" name="reader-tint" value="dark"> <span class="tint tint-dark"></span> Dark</label>
+          </fieldset>
+        </div>
+      </details>
+      <button type="button" class="primary" id="reader-read" disabled>Read aloud</button>
+    </span>
+  </nav>
+  <!-- Opening a PDF (reader-pdf.js): a file from this computer, or a web address. -->
+  <aside class="reader-pdf" id="reader-pdf" aria-labelledby="pdf-open-title" lang="en" dir="ltr" hidden>
+    <h2 id="pdf-open-title">Open a PDF</h2>
+    <p class="pdf-note">Narro shows the PDF's text here, to read it aloud. A file you choose stays on this computer.</p>
+    <div class="pdf-choose">
+      <label class="primary pdf-file-button">Choose a PDF file…<input type="file" id="pdf-file" accept=".pdf,application/pdf"></label>
+      <span class="pdf-drop">or drop one on this page</span>
+    </div>
+    <form class="pdf-address" id="pdf-address">
+      <label for="pdf-url">Or open one from the web</label>
+      <span class="pdf-row">
+        <input type="url" id="pdf-url" placeholder="https://example.com/report.pdf" autocomplete="off" spellcheck="false">
+        <button type="submit" class="secondary">Open</button>
+      </span>
+    </form>
+    <div class="pdf-access" id="pdf-access" hidden>
+      <p id="pdf-access-text"></p>
+      <button type="button" class="primary" id="pdf-allow">Allow access</button>
+    </div>
+    <div class="pdf-progress" id="pdf-progress" hidden>
+      <progress aria-labelledby="pdf-progress-text"></progress>
+      <span id="pdf-progress-text"></span>
+      <button type="button" class="secondary" id="pdf-cancel">Cancel</button>
+    </div>
+  </aside>
+  <aside class="reader-status" id="reader-status" role="status" lang="en" dir="ltr"></aside>
+  <main class="reader-main">
+    <article class="reader-article" id="reader-article" dir="auto"></article>
+  </main>
+  <script type="module" src="reader.js"></script>
+  <!-- Reads the page aloud, as on any other page: the floating player, highlights and ruler. -->
+  <script src="content.js"></script>
+</body>
+</html>

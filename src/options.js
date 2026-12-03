@@ -133,12 +133,18 @@ function showSection(id, { updateHash = true } = {}) {
     mounted.add(section.id);
     try {
       const page = { settings: () => settings, save: scheduleSave, sources: () => ({ ...sources, today }), ready: settingsReady };
-      section.mount(document.getElementById(`section-${section.id}`), { getSettings, updateSettings, setStatus, page });
+      section.mount(document.getElementById(`section-${section.id}`), { getSettings, updateSettings, setStatus, page, openSection, focusUnlock: () => keyStorage?.focusUnlock() });
     } catch (error) {
       setStatus(`Couldn't show ${section.label}: ${error.message}`, true);
     }
   }
   if (updateHash && location.hash !== `#${section.id}`) history.replaceState(null, '', `#${section.id}`);
+}
+
+/** Shows section `id` with focus on its tab, as a click on the tab would. */
+function openSection(id) {
+  showSection(id);
+  document.getElementById(`tab-${id}`)?.focus();
 }
 
 // The popup asks for a section (OPEN_SECTION_KEY) before it opens this page, which may be open already.
@@ -568,6 +574,7 @@ function fillModelIdle() {
 
 const KEY_PATHS = [...ENGINE_SECRET_IDS.map((engine) => `${engine}.apiKey`), 'localServer.apiKey'];
 const keyIdFor = (path) => (path === 'localServer.apiKey' ? secretIdFor(settings, 'localServer') : path.split('.')[0]);
+let keyStorage = null; // key-storage.js, once it is set up: its unlock form can be focused from elsewhere
 let keyStatus = null; // what the key vault last reported (key-storage.js), or null
 let keysBlocked = ''; // 'locked', or why the keys can't be read, or '' when they were read
 let keyReads = 0; // the latest read of the keys
@@ -1067,6 +1074,10 @@ function refreshInputs() {
     if (el === document.activeElement && el.type !== 'checkbox' && el.value.trim() === String(value ?? '')) continue;
     if (el.type === 'checkbox') {
       if (el.checked !== !!value) el.checked = !!value;
+    } else if (el.type === 'radio') {
+      // One of a group of choices sharing the key: checked when it's the one saved.
+      const on = el.value === String(value ?? '');
+      if (el.checked !== on) el.checked = on;
     } else if (el.value !== String(value ?? '')) {
       el.value = value ?? '';
     }
@@ -1152,6 +1163,7 @@ function bindFields() {
   for (const el of $$('[data-key]')) {
     const key = el.dataset.key;
     el.addEventListener('input', () => {
+      if (el.type === 'radio' && !el.checked) return; // the group's choice is the one checked
       // A field marked data-type="number" (a dropdown of minutes) saves a number, as the range does.
       const v = el.type === 'checkbox' ? el.checked
         : el.type === 'range' || el.dataset.type === 'number' ? Number(el.value) : el.value.trim();
@@ -1233,7 +1245,7 @@ async function init() {
 
   // How keys are kept (key-storage.js), over the key store (key-vault-adapter.js).
   const vault = await keyVaultAdapter().catch(() => null);
-  setUpKeyStorage($('#key-storage'), vault && {
+  keyStorage = setUpKeyStorage($('#key-storage'), vault && {
     ...vault,
     // Keys typed a moment ago are saved before the keys lock or move, and dropped by a reset.
     lock: async () => {

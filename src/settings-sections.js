@@ -11,13 +11,37 @@
 //   before: 'voices',             // optional: the built-in section it goes before (else at the end)
 //   mount(panel, context) {},     // called once, the first time the section is shown
 // }
-// `context` is { getSettings, updateSettings, setStatus(text, isError), page }: `page` is the page's own settings
-// ({ settings(), save(), sources() }), for a section whose changes are saved with the page's others.
+// `context` is { getSettings, updateSettings, setStatus(text, isError), page, openSection(id), focusUnlock() }:
+// `page` is the page's own settings ({ settings(), save(), sources() }), for a section whose changes
+// are saved with the page's others.
 
 import { FALLBACK_SECTION } from './fallback-section.js';
+import { setUpReadingDisplay } from './display-settings.js';
+import { setUpQueue } from './queue-ui.js';
+import { setUpExport } from './export-ui.js';
+import { requestEngineAccess } from './engine-access.js';
 
 /** @type {Array<{ id: string, label: string, icon: string, before?: string, mount: (panel: HTMLElement, context: object) => void }>} */
-export const EXTRA_SECTIONS = [FALLBACK_SECTION];
+export const EXTRA_SECTIONS = [
+  FALLBACK_SECTION,
+  // How the page looks while it's read: highlight colours, fading, the ruler (options.html has its
+  // fields; display-settings.js draws the preview).
+  { id: 'display', label: 'Display', icon: 'eye', before: 'keys', mount: (panel, context) => setUpReadingDisplay(panel, context) },
+  // Pages to read one after another (options.html has its controls; queue-ui.js binds them).
+  { id: 'queue', label: 'Reading queue', icon: 'queue', before: 'keys', mount: (panel) => setUpQueue(panel, { mode: 'page' }) },
+  // A page as an MP3 file (options.html has its fields; export-ui.js binds them and draws the files).
+  { id: 'export', label: 'Save as audio', icon: 'download', before: 'keys', mount: (panel, context) => setUpExport({
+    section: panel,
+    // On the Make the MP3 click: the voice's server or service may need Chrome's permission.
+    beforeStart: async () => (await requestEngineAccess(await context.getSettings())).granted,
+    unlockKeys: () => {
+      context.openSection('keys');
+      context.focusUnlock();
+    },
+    // A stop or a start refused at the month's spending limit: the limit is in Usage & spend.
+    openSpending: () => context.openSection('usage'),
+  }) },
+];
 
 /** The page's own sections, in order: [id, label, icon]. */
 export const BUILT_IN_SECTIONS = [

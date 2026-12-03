@@ -1,0 +1,77 @@
+/* Save as audio (export-ui.js), in ui.css's colours: the quote card, then the files. */
+
+.export .group { display: grid; gap: 12px; max-width: 680px; }
+.export h2:focus { outline: none; }
+.export-none[hidden] { display: none; }
+
+/* The quote: what will be made, what it costs, and the agreement to pay it. */
+.export-quote {
+  display: grid; gap: 10px; padding: 12px 14px;
+  border: 1px solid var(--border-strong); border-radius: 10px;
+}
+.export-quote[hidden] { display: none; }
+.export-name { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.export-name:focus { outline: none; }
+.export-facts { display: grid; gap: 6px; margin: 0; }
+.export-facts[hidden] { display: none; }
+.export-facts > div { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.export-facts dt { color: var(--muted); }
+.export-facts dd { margin: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.export-amount { font-size: 15px; font-weight: 600; }
+.export-cost-detail { font-size: 12px; color: var(--muted); }
+.export-problem { margin: 0; color: var(--error); }
+.export-problem[hidden], .export-wait[hidden], #export-expiry[hidden] { display: none; }
+
+.export-agree {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start;
+  padding: 8px 10px; border-radius: 8px; background: var(--field); cursor: pointer;
+}
+.export-agree[hidden] { display: none; }
+.export-agree input { margin: 2px 0 0; width: 16px; height: 16px; accent-color: var(--green); }
+.export-agree input:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
+.export-notice {
+  display: grid; gap: 4px; justify-items: start; padding: 8px 10px;
+  border-left: 3px solid var(--error); background: var(--field); border-radius: 0 8px 8px 0;
+}
+.export-notice[hidden] { display: none; }
+.export-notice p { margin: 0; }
+.export-notice .link-button { margin: 0; }
+
+.export-quote .button-row { align-items: center; }
+.export-quote .button-row .link-button { margin: 0 0 0 4px; }
+.export-quote button:disabled { opacity: 0.5; cursor: default; }
+.export-quote button[hidden] { display: none; }
+
+/* The files: being made, ready, stopped (with what was finished), or gone. */
+.export-files-title { margin: 4px 0 0; font-size: 12px; font-weight: 600; }
+.export-files-title[hidden] { display: none; }
+.export-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.export-files:empty { display: none; }
+.export-file {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: 10px;
+}
+.export-file[data-state="running"] { border-color: var(--green); }
+.export-file-text { flex: 1 1 220px; min-width: 0; display: grid; gap: 3px; }
+.export-file-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+.export-part {
+  justify-self: start; padding: 0 5px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em;
+  border: 1px solid var(--border-strong); border-radius: 4px;
+}
+.export-file-status { font-size: 12px; color: var(--muted); }
+.export-file[data-state="stopped"] .export-file-status { color: var(--fg); }
+.export-progress { width: 100%; height: 6px; accent-color: var(--green); }
+.export-file-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.export-file-actions button:disabled { opacity: 0.5; cursor: default; }
+
+/* Announcements for screen readers only. */
+.export-live {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+@media (forced-colors: active) {
+  .export-notice { border-left-color: CanvasText; }
+  .export-file[data-state="running"] { border: 2px solid Highlight; }
+}

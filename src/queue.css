@@ -1,0 +1,69 @@
+/* The reading queue (queue-ui.js), in ui.css's colours: a row and a list in the popup, a list with
+   its controls on the settings page. */
+
+/* The popup's row: add the page, how many wait, play and skip. Each control is there from the
+   start at its final size, so nothing moves as the popup sets them up. */
+.queue-mini { display: grid; gap: 6px; }
+.queue-row { display: flex; align-items: center; gap: 6px; }
+.queue-row .btn { flex: none; }
+.queue-count { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; color: var(--muted); }
+.queue-row .icon-btn { flex: none; width: 30px; height: 30px; }
+.queue-row .icon-btn:disabled { opacity: .4; cursor: default; background: none; }
+.queue-details > summary { width: max-content; font-size: 12.5px; color: var(--muted); cursor: pointer; border-radius: 4px; }
+.queue-details > summary:hover { color: var(--fg); }
+.queue-details > summary:focus-visible { outline: 2px solid var(--ring, var(--green)); outline-offset: 2px; }
+.queue-details[open] { display: grid; gap: 6px; }
+.queue-details .queue-list { max-height: 216px; overflow-y: auto; }
+.queue-details .link-button { justify-self: start; font-size: 12.5px; }
+
+/* The settings page's panel. */
+.queue .group { display: grid; gap: 12px; max-width: 680px; }
+.queue-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.queue-access {
+  display: grid; gap: 8px; justify-items: start; padding: 10px 12px;
+  border: 1px solid var(--border-strong); border-radius: 10px; background: var(--field);
+}
+.queue-access[hidden] { display: none; }
+.queue-access p { margin: 0; }
+
+/* The list (both). */
+.queue-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.queue-list:empty { display: none; }
+.queue-empty[hidden] { display: none; }
+.queue-item {
+  display: flex; align-items: center; gap: 8px; padding: 6px 4px 6px 10px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--bg);
+}
+.queue-item[data-status="current"] { border-color: var(--green); box-shadow: inset 3px 0 0 var(--green); }
+.queue-item:is([data-status="done"], [data-status="skipped"]) .queue-title { color: var(--muted); }
+.queue-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.queue-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; font-size: 13px; }
+.queue-meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--muted); }
+.queue-item:is([data-status="failed"], [data-status="needs-access"]) .queue-status { color: var(--error); }
+.queue-item[data-status="current"] .queue-status { color: var(--fg); font-weight: 600; }
+.queue-pdf {
+  display: inline-block; padding: 0 4px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em;
+  border: 1px solid var(--border-strong); border-radius: 4px;
+}
+.queue-actions { flex: none; display: flex; gap: 2px; }
+.queue-action {
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  color: var(--fg); background: none; border: 0; border-radius: 6px; cursor: pointer;
+}
+.queue-action:hover { background: var(--field); }
+.queue-action:focus-visible { outline: 2px solid var(--ring, var(--green)); outline-offset: 0; }
+.queue-action:disabled { opacity: 0.3; cursor: default; background: none; }
+.queue-action .i { width: 16px; height: 16px; }
+
+.queue-add { display: grid; gap: 6px; }
+.queue-add label { font-size: 12.5px; font-weight: 600; }
+.queue-add-row { display: flex; gap: 6px; }
+.queue-add-row input { flex: 1; min-width: 0; }
+.queue-message.error { color: var(--error); }
+.queue-clear { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.queue-clear .link-button:disabled { opacity: 0.5; cursor: default; text-decoration: none; }
+
+@media (forced-colors: active) {
+  .queue-item[data-status="current"] { border: 2px solid Highlight; }
+}

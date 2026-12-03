@@ -1,0 +1,43 @@
+/* The settings page's Display section (options.html #section-display, display-settings.js). */
+
+/* The preview stays in view while the choices below it are changed. */
+.display-preview {
+  position: sticky; top: 0; z-index: 1; display: grid; gap: 6px; max-width: 680px;
+  padding: 10px 0 12px; background: var(--canvas);
+}
+.display-preview-label { margin: 0; color: var(--muted); font-size: 12px; font-weight: 600; }
+.display-sample {
+  margin: 0; padding: 12px 14px; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 10px;
+  font: 15px/1.75 Georgia, "Times New Roman", serif;
+}
+
+/* Colours as round swatches in pill-shaped choices. */
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.swatches legend { margin-bottom: 8px; padding: 0; font-size: 13px; font-weight: 600; }
+.swatch {
+  position: relative; display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 5px 10px 5px 5px;
+  border: 1px solid var(--border); border-radius: 999px; cursor: pointer;
+}
+.swatch:hover { border-color: var(--border-strong); }
+.swatch:has(input:checked) { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
+.swatch:has(input:focus-visible) { outline: 2px solid var(--green); outline-offset: 2px; }
+.swatch input { position: absolute; opacity: 0; pointer-events: none; }
+.sw { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .12); background: var(--bg); }
+.sw-yellow { background: #ffe066; }
+.sw-green { background: #b9f0c9; }
+.sw-blue { background: #c9e2ff; }
+.sw-pink { background: #ffd1e3; }
+.sw-grey { background: #e3e3e3; }
+.sw-underline { background: linear-gradient(transparent 60%, #389c5a 60% 75%, transparent 75%) var(--bg); }
+.sw-match { background: conic-gradient(#ffe066 0 25%, #b9f0c9 0 50%, #c9e2ff 0 75%, #ffd1e3 0); }
+.sw-none { background: linear-gradient(135deg, transparent 46%, var(--muted) 46% 54%, transparent 54%) var(--bg); }
+.sw-word-underline { background: linear-gradient(transparent 62%, #111 62% 72%, transparent 72%) var(--bg); }
+.sw-w-orange { background: #ffb03b; }
+.sw-w-green { background: #5ecf80; }
+.sw-w-blue { background: #7ab2ff; }
+.sw-w-pink { background: #ff8cba; }
+@media (forced-colors: active) {
+  .swatch:has(input:checked) { border: 2px solid Highlight; }
+  .sw { forced-color-adjust: none; }
+}

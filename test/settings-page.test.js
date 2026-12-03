@@ -14,11 +14,11 @@ test('the sections are tabs: one shown at a time, the arrow keys move between th
   const page = await openPage('options.html');
   await wait();
   const tabs = page.$$('[role=tab]');
-  assert.deepEqual(tabs.map((tab) => tab.querySelector('.tab-label').textContent), ['Voices', 'Fallbacks', 'Reading', 'API keys', 'Shortcuts & help', 'Usage & spend', 'Backups & sync']);
+  assert.deepEqual(tabs.map((tab) => tab.querySelector('.tab-label').textContent), ['Voices', 'Fallbacks', 'Reading', 'Display', 'Reading queue', 'Save as audio', 'API keys', 'Shortcuts & help', 'Usage & spend', 'Backups & sync']);
   assert.equal(page.$('#tabs').getAttribute('aria-orientation'), 'vertical');
   const shown = () => page.$$('[role=tabpanel]').filter((panel) => !panel.hidden).map((panel) => panel.id);
   assert.deepEqual(shown(), ['section-voices']);
-  assert.deepEqual(tabs.map((tab) => tab.tabIndex), [0, -1, -1, -1, -1, -1, -1], 'one tab stop');
+  assert.deepEqual(tabs.map((tab) => tab.tabIndex), [0, ...Array(tabs.length - 1).fill(-1)], 'one tab stop');
 
   tabs[0].focus();
   page.press('ArrowDown');
@@ -374,4 +374,34 @@ test('Kitten: the Mini in Japanese with 4-bit weights, chosen on the card and sa
   assert.equal(page.$('#kitten-language-field').hidden, true);
   await wait(SAVE_DELAY);
   assert.equal((await page.stored()).kitten.model, 'nano-0.8');
+});
+
+test('Display: the highlight colours, word highlighting, fading and ruler are saved, and follow a change made elsewhere', async () => {
+  const profile = await browserProfile({ settings: { engine: 'kokoro' } });
+  const page = await openPage('options.html', { profile, hash: '#display' });
+  await wait(SAVE_DELAY);
+  assert.equal(page.$('#section-display').hidden, false);
+  const checked = (name) => page.$(`input[name="display-${name}"]:checked`)?.value;
+  assert.deepEqual([checked('sentence'), checked('paragraph'), checked('word')], ['yellow', 'match', 'underline'], 'the defaults shown');
+  assert.equal(page.$('input[data-key=highlightWords]').checked, false);
+  const choose = (input) => {
+    input.checked = true;
+    input.dispatchEvent(new page.window.Event('input', { bubbles: true }));
+  };
+  choose(page.$('input[name="display-sentence"][value="green"]'));
+  choose(page.$('input[name="display-paragraph"][value="none"]'));
+  choose(page.$('input[name="display-word"][value="orange"]'));
+  page.$('input[data-key=highlightWords]').click();
+  page.$('input[data-key="display.ruler"]').click();
+  await wait(SAVE_DELAY);
+  const saved = await page.stored();
+  assert.equal(saved.highlightWords, true);
+  assert.deepEqual({ ...saved.display, reader: undefined }, { sentence: 'green', paragraph: 'none', word: 'orange', dim: false, ruler: true, reader: undefined });
+
+  // Another settings tab changes them.
+  await profile.keyStore.writeSettings((s) => ({ ...s, display: { ...s.display, sentence: 'pink', dim: true } }));
+  await wait(60);
+  assert.equal(checked('sentence'), 'pink');
+  assert.equal(page.$('input[data-key="display.dim"]').checked, true);
+  assert.deepEqual(page.$$('input[name="display-sentence"]').map((input) => input.value), ['yellow', 'green', 'blue', 'pink', 'underline'], "a choice's value is never overwritten");
 });

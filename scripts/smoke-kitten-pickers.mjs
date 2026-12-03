@@ -76,7 +76,9 @@ try {
   const popup = await browser.newPage();
   watch(popup);
   await popup.goto(`${own}popup.html`);
-  await popup.waitForFunction(() => document.querySelector('#voice') && !document.querySelector('#voice').disabled, { timeout: 10000, polling: 100 });
+  // Clicked once the popup is shown: it is hidden (aria-busy) until its buttons are where they stay.
+  await popup.waitForFunction(() => document.querySelector('#voice') && !document.querySelector('#voice').disabled
+    && !document.querySelector('.popup').hasAttribute('aria-busy'), { timeout: 10000, polling: 100 });
   const line = await popup.evaluate(() => `${document.querySelector('#voice-name').textContent} / ${document.querySelector('#voice-detail').textContent}`);
   assert.match(line, /^Yuki \/ Kitten TTS 2 Mini · Japanese · female/);
   await popup.click('#voice');

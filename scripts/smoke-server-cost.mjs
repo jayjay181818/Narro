@@ -130,7 +130,9 @@ async function restore(page, path) {
 // The voice chooser's rows, as the popup's voice button shows them: the server in use's voices.
 async function serverRows(id, name) {
   const popup = await open(id, 'popup.html');
-  await popup.waitForFunction(() => document.querySelector('#voice') && !document.querySelector('#voice').disabled);
+  // Clicked once the popup is shown: it is hidden (aria-busy) until its buttons are where they stay.
+  await popup.waitForFunction(() => document.querySelector('#voice') && !document.querySelector('#voice').disabled
+    && !document.querySelector('.popup').hasAttribute('aria-busy'));
   await popup.click('#voice');
   await popup.waitForFunction(() => document.querySelector('#voice-dialog')?.open && document.querySelector('#voice-dialog .vp-list input:checked'));
   await popup.$eval('#voice-dialog input[type=search]', (el) => {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBackup, backupText, backupFileName, parseBackup, restoreBackup, BackupError, MAX_BACKUP_BYTES } from '../src/backup.js';
-import { readPreferences, preferencePaths, PREFERENCES } from '../src/preferences.js';
+import { readPreferences, preferencePaths, PREFERENCES, checkPreferences, applyPreferences } from '../src/preferences.js';
 import { serverAddress, serverEndpoint, serverCost, setServerCost } from '../src/local-profiles.js';
 import { DEFAULT_SETTINGS, ENGINE_ORIGINS, getSettings, updateSettings, saveSettingsChanges } from '../src/settings.js';
 import { createEngineAccess } from '../src/engine-choice.js';
@@ -187,6 +187,36 @@ test('every preference on the list has a check that refuses a wrong type', () =>
     assert.equal(check({ not: 'a value' }), undefined, path);
     assert.equal(check(undefined), undefined, path);
   }
+});
+
+test('how the page looks while it is read travels as Narro\'s own choices; what was read or made never does', () => {
+  const settings = structuredClone(DEFAULT_SETTINGS);
+  settings.highlightWords = true;
+  settings.display = { ...settings.display, sentence: 'green', word: 'orange', dim: true, reader: { ...settings.display.reader, font: 'dyslexic', size: 150, spacing: 1.8, letters: 0.06, tint: 'dark' } };
+  const synced = readPreferences(settings, 'sync');
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(synced).filter(([path]) => path === 'highlightWords' || path.startsWith('display.'))),
+    {
+      highlightWords: true, 'display.sentence': 'green', 'display.paragraph': 'match', 'display.word': 'orange', 'display.dim': true, 'display.ruler': false,
+      'display.reader.font': 'dyslexic', 'display.reader.size': 150, 'display.reader.spacing': 1.8, 'display.reader.letters': 0.06, 'display.reader.width': 'medium', 'display.reader.tint': 'dark',
+    },
+  );
+  // Back on another computer: only a choice Narro has, on one of its steps.
+  const { values, skipped } = checkPreferences({
+    ...synced,
+    'display.sentence': '#ff0000', 'display.reader.font': 'Comic Sans MS', 'display.reader.size': 155, 'display.reader.letters': 0.5, 'display.reader.tint': 'url(https://example.com/x.png)',
+  }, 'sync');
+  assert.equal(skipped, 5);
+  assert.equal(values['display.sentence'], undefined);
+  assert.equal(values['display.reader.size'], undefined);
+  const there = structuredClone(DEFAULT_SETTINGS);
+  applyPreferences(there, values);
+  assert.deepEqual([there.highlightWords, there.display.word, there.display.dim, there.display.reader.spacing], [true, 'orange', true, 1.8]);
+  assert.deepEqual([there.display.sentence, there.display.reader.font, there.display.reader.size, there.display.reader.letters, there.display.reader.tint], ['yellow', 'hyperlegible', 120, 0, 'none'],
+    'a colour, a typeface or an address as typed, or a size off its steps, is never taken');
+  // Never a page, an address, a document or a file: the reading queue, the reader view's documents
+  // and PDFs, and Save as audio's quotes, receipts and files are kept apart from the settings.
+  for (const path of preferencePaths('backup')) assert.doesNotMatch(path, /queue|history|url|address|pdf|doc|export|quote|receipt|file/i, path);
 });
 
 // --- Restoring --------------------------------------------------------------------------------------

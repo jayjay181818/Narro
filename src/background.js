@@ -19,6 +19,13 @@ import { recordUsage, newRecordId, loadUsage, USAGE_LOCK } from './usage.js';
 import { pricing, budgetStatus, budgetOn, admit, budgetNotice, requiresBudgetCheck, stopsAtLimit, budgetSettings } from './spending.js';
 import { withLock } from './locks.js';
 import { reconcile, reconciler, retryAfter, SYNC_ITEM, SYNC_STATE_KEY, SYNC_RETRY_ALARM } from './pref-sync.js';
+import { ttsWordSpan, voiceReportsWords, textLang as pageLang } from './word-timing.js';
+import { createReadingQueue, originPattern, queueUrl } from './reading-queue.js';
+import { idbValue } from './idb-kv.js';
+import { createExportHandler, EXPORT_QUOTE_ALARM } from './export-flow.js';
+import { authorizeClip, exportCredentials } from './export-authority.js';
+import { READER_DOC_PREFIX, READER_DOCS_KEY, MAX_READER_DOCS, isReaderDocId, readerDocId, readerDocOf } from './reader-doc.js';
+import { isPdfUrl } from './pdf-text.js';
 
 let creatingOffscreen = null;
 const kindleRequests = new Map();
@@ -75,10 +82,12 @@ async function ensureOffscreen() {
   await creatingOffscreen;
 }
 
+const sendOffscreen = (msg) => chrome.runtime.sendMessage({ target: 'offscreen', ...msg });
+
 async function toOffscreen(msg, { create = true } = {}) {
   if (create) await ensureOffscreen();
   else if (!(await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })).length) return null;
-  return chrome.runtime.sendMessage({ target: 'offscreen', ...msg });
+  return sendOffscreen(msg);
 }
 
 function toTab(tabId, msg) {
@@ -273,7 +282,10 @@ async function remoteControl(msg) {
   return reply?.error ? { error: String(reply.error) } : { ok: true };
 }
 
-chrome.tabs.onRemoved.addListener((tabId) => clearReaderState(tabId));
+chrome.tabs.onRemoved.addListener((tabId) => {
+  clearReaderState(tabId);
+  queue.tabRemoved(tabId).catch(queueFailed);
+});
 
 // The reading page holds a port open while reading. Chrome closes it when the page is refreshed,
 // navigated away or closed, so the audio stops with it instead of playing on in the background.
@@ -344,7 +356,18 @@ function checkBudget(engine, { quiet = false } = {}) {
 
 // --- System voices (chrome.tts) -----------------------------------------------------------------
 
-function systemSpeak(tabId, seq, text, settings) {
+// Whether the chosen system voice says where each word starts (null: not known, as for Chrome's
+// default voice); voices that don't send no 'word' events.
+async function systemVoiceReportsWords(settings) {
+  try {
+    return voiceReportsWords(await chrome.tts.getVoices(), settings.system.voiceName);
+  } catch {
+    return null;
+  }
+}
+
+function systemSpeak(tabId, seq, text, settings, lang = 'en') {
+  const reportsWords = systemVoiceReportsWords(settings);
   const startedAt = Date.now();
   // Time heard: the time spent speaking, between start or resume and pause or the end, at the speed
   // read, so it's in the same terms as a clip's own seconds.
@@ -374,6 +397,12 @@ function systemSpeak(tabId, seq, text, settings) {
         speakingSince = Date.now();
         countUsage({ id: newRecordId(), engine: 'system', startedAt, ok: true, chars: [...text].length, ms: 0, attempts: 1 }).catch(() => {});
         toTab(tabId, { type: 'tts-event', seq, event: 'started' });
+        // Word by word as they're spoken ('live'), not at all for this voice ('none'), or perhaps
+        // ('unknown': Chrome's default voice, which it doesn't name). 'word' events follow if any come.
+        reportsWords.then((live) => toTab(tabId, { type: 'tts-event', seq, event: 'words', source: live === null ? 'unknown' : live ? 'live' : 'none', words: [] }));
+      } else if (e.type === 'word') {
+        const span = ttsWordSpan(text, e.charIndex, e.length, lang);
+        if (span) toTab(tabId, { type: 'tts-event', seq, event: 'word', ...span });
       } else if (e.type === 'end') toTab(tabId, { type: 'tts-event', seq, event: 'ended' });
       else if (e.type === 'error') speechFailed(tabId, { seq, event: 'error', message: e.errorMessage, code: 'local-voice', reason: 'unavailable' });
     },
@@ -405,7 +434,7 @@ async function handleFromTab(msg, tabId, title) {
       const backup = await backupShown(tabId, settings, voice);
       if (voice.engine === 'system') {
         await toOffscreen({ cmd: 'stop' }, { create: false });
-        systemSpeak(tabId, msg.seq, msg.text, voice);
+        systemSpeak(tabId, msg.seq, msg.text, voice, pageLang(msg.lang));
         return { ok: true, backup };
       } else {
         chrome.tts.stop();
@@ -421,7 +450,7 @@ async function handleFromTab(msg, tabId, title) {
           throw error;
         }
         if (turn !== speechTurn) return { ok: true }; // stopped, or another sentence asked for, meanwhile
-        await toOffscreen({ cmd: 'speak', tabId, seq: msg.seq, text: msg.text, prefetch: msg.prefetch, startAt: msg.startAt, title, settings: speech });
+        await toOffscreen({ cmd: 'speak', tabId, seq: msg.seq, text: msg.text, prefetch: msg.prefetch, startAt: msg.startAt, title, settings: speech, lang: pageLang(msg.lang) });
       }
       return { ok: true, backup }; // the voice reading, so the player can say so
     }
@@ -460,7 +489,7 @@ async function handleFromTab(msg, tabId, title) {
           if (error instanceof SecretsLockedError) return null; // nothing to warm while locked
           throw error;
         });
-        if (speech && changes === keyChanges) await toOffscreen({ cmd: 'prefetch', texts: msg.texts.slice(0, 3), settings: speech });
+        if (speech && changes === keyChanges) await toOffscreen({ cmd: 'prefetch', texts: msg.texts.slice(0, 3), settings: speech, lang: pageLang(msg.lang) });
       }
       return { ok: true };
     case 'pause':
@@ -515,7 +544,7 @@ async function handleFromTab(msg, tabId, title) {
 const placements = createPlacementStore(chrome.storage.local);
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (msg.target === 'offscreen' || msg.target === 'pages') return; // not for us
+  if (msg.target === 'offscreen' || msg.target === 'pages' || msg.target === 'export') return; // not for us
   if (msg.target === 'background' && msg.type === 'usage-record') {
     if (!fromOffscreen(sender)) return;
     // Answered only once saved, so the offscreen document sends again if this worker stops first.
@@ -527,6 +556,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     checkBudget(msg.engine, { quiet: msg.quiet === true }).then(sendResponse, () => sendResponse({ unavailable: true }));
     return true;
   }
+  if (msg.type === 'export-authorize-clip') {
+    if (sender.id !== chrome.runtime.id || sender.tab || sender.url !== chrome.runtime.getURL('offscreen.html')) return;
+    authorizeClip(msg.receipt, {
+      getSettings, hydrate: exportCredentials, priceTable, checkBudget, countUsage,
+      forSynthesis: msg.cacheOnly !== true, pendingUsage: msg.pendingUsage,
+    })
+      .then((speech) => sendResponse({ speech }), (e) => sendResponse({ code: e.code || 'unavailable' }));
+    return true;
+  }
   if (msg.target === 'background' && msg.type === 'tts-event') {
     const { tabId, target, type, ...rest } = msg;
     // A failure a backup voice could get past (rest.reason) is decided here first.
@@ -535,7 +573,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return;
   }
   if (msg.type === 'reader-state' && sender.tab) {
+    // The queue hears it first, in the order the page sent it (before a later reader-finished).
+    if (sender.frameId === 0) queue.readerState(pageOf(sender), msg.status, pageTitle(sender.tab.title)).catch(queueFailed);
     reportState(sender.tab, msg).then(() => sendResponse({ ok: true }), (e) => sendResponse({ error: e.message }));
+    return true;
+  }
+  // The page read to its end, or found nothing to read: the reading queue moves on.
+  if (msg.type === 'reader-finished') {
+    if (!sender.tab || sender.frameId !== 0) return;
+    queue.finished(pageOf(sender), { outcome: msg.outcome === 'no-text' ? 'no-text' : 'finished', selection: !!msg.selection })
+      .then(() => sendResponse({ ok: true }), (e) => sendResponse({ error: e.message }));
     return true;
   }
   // From Narro's popup or settings page (which can also be open in a tab), or the offscreen player.
@@ -559,6 +606,29 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg.type === 'preview-stop' && isNarroPage(sender)) {
     stopPreview().then(() => sendResponse({ ok: true }), (e) => sendResponse({ error: e.message }));
+    return true;
+  }
+  // The reading queue's controls, from Narro's own pages only.
+  if (msg.type === 'queue' && sender.url?.startsWith(chrome.runtime.getURL(''))) {
+    queueMessage(msg).then(sendResponse, (e) => sendResponse({ error: e.message }));
+    return true;
+  }
+  // Exporting as MP3: a quote first, then the export of exactly what was quoted.
+  if (typeof msg.type === 'string' && msg.type.startsWith('export-') && sender.url?.startsWith(chrome.runtime.getURL(''))) {
+    handleExport(msg).then(sendResponse, (e) => sendResponse({ error: e.message, code: e.code }));
+    return true;
+  }
+  // The popup's "Open in reader view", for the tab it was opened on; Narro's own pages only.
+  if (msg.type === 'open-reader' && sender.url?.startsWith(chrome.runtime.getURL(''))) {
+    openReader(msg.tabId).then(sendResponse, (e) => sendResponse({ error: e.message }));
+    return true;
+  }
+  // A PDF's text, for Narro's own pages: { url, pages, by, requestId } (see pdf-extract.js).
+  if ((msg.type === 'pdf-read' || msg.type === 'pdf-cancel') && sender.url?.startsWith(chrome.runtime.getURL(''))) {
+    const { type, target, ...rest } = msg;
+    const cmd = type;
+    (cmd === 'pdf-read' ? toOffscreen({ cmd, ...rest }) : toOffscreen({ cmd, requestId: rest.requestId }, { create: false }))
+      .then((result) => sendResponse(result ?? { ok: true }), (e) => sendResponse({ error: e.message }));
     return true;
   }
   if (msg.type === 'start-reading') {
@@ -702,15 +772,302 @@ async function stopPreview() {
 async function ensureContent(tabId) {
   try {
     const res = await chrome.tabs.sendMessage(tabId, { type: 'ping' });
-    if (res?.pong) return;
+    if (res?.pong) return res;
   } catch {}
   await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
+  return chrome.tabs.sendMessage(tabId, { type: 'ping' }, { frameId: 0 }).catch(() => null);
 }
 
+// A PDF open in Chrome's own viewer is read in Narro's reader view instead: its text isn't in the
+// tab. A file on this computer (file://), where Narro may not even run, goes there too, to be chosen.
 async function startReading(tabId, mode = 'toggle') {
-  await ensureContent(tabId);
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (tab?.url?.startsWith('file:') && isPdfUrl(tab.url)) return openPdfReader(tab, tab.url, { read: mode });
+  const page = await ensureContent(tabId);
+  if (page?.pdf && tab) return openPdfReader(tab, page.url, { read: mode });
   return chrome.tabs.sendMessage(tabId, { type: 'control', action: mode });
 }
+
+// --- Reader view --------------------------------------------------------------------------------
+// A page's text alone, in Narro's reader page (reader.html, src/reader.js). The page's script hands
+// over its text as plain blocks; it is kept in chrome.storage.session (Narro's pages and this
+// worker only; emptied when Chrome closes) under an id made from the page's address, so the same
+// page opens at the same reader address and reading picks up where it stopped.
+
+const READER_PAGE = chrome.runtime.getURL('reader.html');
+// Reader documents take at most this share of chrome.storage.session, which also keeps the
+// reading state and the export quote.
+const READER_SHARE = 0.4;
+
+async function keepReaderDoc(doc) {
+  const store = chrome.storage.session;
+  const room = (store.QUOTA_BYTES ?? 10 * 1024 * 1024) * READER_SHARE;
+  const bytes = new TextEncoder().encode(JSON.stringify(doc)).length;
+  if (bytes > room) return { code: 'too-long' };
+  const { [READER_DOCS_KEY]: kept } = await store.get(READER_DOCS_KEY);
+  const list = (Array.isArray(kept) ? kept : []).filter((d) => isReaderDocId(d?.id) && d.id !== doc.id && Number.isFinite(d.bytes));
+  // The oldest go, to make room and keep only a few.
+  let total = bytes;
+  const keep = [];
+  for (const d of list) {
+    if (keep.length + 1 >= MAX_READER_DOCS || total + d.bytes > room) continue;
+    keep.push(d);
+    total += d.bytes;
+  }
+  const gone = list.filter((d) => !keep.includes(d)).map((d) => `${READER_DOC_PREFIX}${d.id}`);
+  if (gone.length) await store.remove(gone);
+  const entry = { [`${READER_DOC_PREFIX}${doc.id}`]: doc };
+  try {
+    await store.set({ ...entry, [READER_DOCS_KEY]: [{ id: doc.id, bytes }, ...keep] });
+  } catch {
+    // Full all the same: this page's text alone, or nothing.
+    await store.remove([READER_DOCS_KEY, ...keep.map((d) => `${READER_DOC_PREFIX}${d.id}`)]);
+    try {
+      await store.set({ ...entry, [READER_DOCS_KEY]: [{ id: doc.id, bytes }] });
+    } catch {
+      return { code: 'too-long' };
+    }
+  }
+  return { ok: true };
+}
+
+// Chrome refused to run Narro's script on the page: it has no access to that site.
+const noSiteAccess = (error) => /cannot access|permission|host/i.test(String(error?.message ?? ''));
+
+/**
+ * Opens the PDF at `url` in reader view (reader-pdf.js), in a new tab beside `tab`. `read`: a
+ * reading control ('toggle', 'pick', …) to start once its text is in, for Narro's Read on the PDF.
+ */
+async function openPdfReader(tab, url, { read = '' } = {}) {
+  const start = read === 'pick' ? 'pick' : read ? 'toggle' : '';
+  const query = `pdf=${encodeURIComponent(url ?? '')}${start ? `&read=${start}` : ''}`;
+  await chrome.tabs.create({ url: `${READER_PAGE}?${query}`, index: tab.index + 1, openerTabId: tab.id, windowId: tab.windowId });
+  return { ok: true, reader: 'pdf' };
+}
+
+// Opens the page in tab `tabId` in reader view, in a new tab beside it. Resolves to { ok } or { code }.
+async function openReader(tabId) {
+  const tab = Number.isInteger(tabId) ? await chrome.tabs.get(tabId).catch(() => null) : null;
+  if (!tab) return { code: 'not-found' };
+  if (tab.url?.startsWith(READER_PAGE)) return { ok: true, already: true };
+  if (tab.url?.startsWith('file:') && isPdfUrl(tab.url)) return openPdfReader(tab, tab.url);
+  try {
+    await ensureContent(tabId);
+  } catch (error) {
+    return { code: noSiteAccess(error) ? 'needs-access' : 'unreadable' };
+  }
+  const text = await chrome.tabs.sendMessage(tabId, { type: 'reader-text' }, { frameId: 0 }).catch(() => null);
+  if (!text) return { code: 'unreadable' };
+  if (text.code === 'pdf') return openPdfReader(tab, text.url);
+  if (text.code) return { code: text.code };
+  // Chrome may not show the address of an extension's own pages: the page itself says it.
+  if (typeof text.url === 'string' && text.url.startsWith(READER_PAGE)) return { ok: true, already: true };
+  let id;
+  try {
+    id = await readerDocId(text.url);
+  } catch {
+    return { code: 'unreadable' };
+  }
+  const doc = readerDocOf({ ...text, id });
+  if (!doc) return { code: 'no-text' };
+  const kept = await keepReaderDoc(doc);
+  if (!kept.ok) return kept;
+  await chrome.tabs.create({ url: `${READER_PAGE}?doc=${id}`, index: tab.index + 1, openerTabId: tab.id, windowId: tab.windowId });
+  return { ok: true };
+}
+
+// From the context menu there's nowhere else to say why a page didn't open: the reader page says.
+async function openReaderFromMenu(tab) {
+  const result = await openReader(tab.id).catch(() => ({ code: 'unreadable' }));
+  if (result.ok) return;
+  const problem = ['no-text', 'unsupported-page', 'too-long', 'needs-access'].includes(result.code) ? result.code : 'unreadable';
+  await chrome.tabs.create({ url: `${READER_PAGE}?problem=${problem}`, index: tab.index + 1, openerTabId: tab.id, windowId: tab.windowId });
+}
+
+// --- Exporting as MP3 (export-flow.js) ----------------------------------------------------------
+
+async function priceTable() {
+  try {
+    return (await (await fetch(chrome.runtime.getURL('models.json'))).json()).cost ?? {};
+  } catch {
+    return {};
+  }
+}
+
+// The reading list an export quote is for: sentences a page sent (a PDF's), or the tab's. A tab Narro
+// can't read says why, by its code: needs-access (no access to its site: the popup's button gives it
+// until the tab moves on), unreadable, or pdf (a PDF in Chrome's viewer, whose text reader view reads).
+async function sentencesFrom(msg) {
+  if (Array.isArray(msg.sentences)) return msg.sentences;
+  if (!Number.isInteger(msg.tabId)) throw Object.assign(new Error('Say which tab, or which sentences, to export.'), { code: 'no-source' });
+  const refuse = (code, message) => Object.assign(new Error(message), { code });
+  const tab = await chrome.tabs.get(msg.tabId).catch(() => null);
+  const pdf = "A PDF in Chrome's viewer: its text is read in reader view.";
+  if (tab?.url?.startsWith('file:') && isPdfUrl(tab.url)) throw refuse('pdf', pdf);
+  let page;
+  try {
+    page = await ensureContent(msg.tabId);
+  } catch (error) {
+    throw refuse(noSiteAccess(error) ? 'needs-access' : 'unreadable', error.message);
+  }
+  if (page?.pdf) throw refuse('pdf', pdf);
+  const res = await chrome.tabs.sendMessage(msg.tabId, { type: 'reading-sentences' }).catch((error) => { throw refuse('unreadable', error.message); });
+  if (res?.error) throw Object.assign(new Error(res.error), { code: res.code });
+  return res?.sentences ?? [];
+}
+
+const handleExport = createExportHandler({
+  getSettings, session: chrome.storage.session, sentencesFrom, priceTable, toOffscreen, alarms: chrome.alarms,
+  prepareStart: ensureOffscreen, sendStart: sendOffscreen, hydrate: exportCredentials,
+});
+// A quote holds the text it's for: an expired one is cleared when its alarm goes off, and at every start
+// of this worker (in case it went off while Chrome was closed).
+chrome.alarms?.onAlarm.addListener((alarm) => {
+  if (alarm.name === EXPORT_QUOTE_ALARM) handleExport.expire().catch(() => {});
+});
+handleExport.expire().catch(() => {});
+
+// --- Reading queue ------------------------------------------------------------------------------
+// Pages to read one after another (src/reading-queue.js). Its list is kept in the extension's own
+// IndexedDB, out of reach of content scripts; this worker can stop at any time, so every step is
+// saved, and the events below (and recover() when the worker starts) carry it on.
+
+const pageOf = (sender) => ({ tabId: sender.tab.id, documentId: sender.documentId });
+const queueFailed = (error) => console.error('Narro: reading queue', error);
+
+const queue = createReadingQueue({
+  store: idbValue('reading-queue'),
+  lock: (fn) => navigator.locks.request('narro-reading-queue', fn),
+  env: {
+    async getTab(tabId) {
+      const tab = await chrome.tabs.get(tabId).catch(() => null);
+      return tab && { id: tab.id, status: tab.status, active: tab.active, windowId: tab.windowId, url: tab.url || tab.pendingUrl };
+    },
+    async openTab(url, { active, windowId, pdf }) {
+      // A PDF in Narro's reader view (which downloads it with the same site access).
+      const address = pdf ? `${READER_PAGE}?pdf=${encodeURIComponent(url)}` : url;
+      const tab = await chrome.tabs.create({ url: address, active, ...(windowId != null ? { windowId } : {}) })
+        .catch(() => chrome.tabs.create({ url: address, active })); // that window has closed
+      return { id: tab.id, status: tab.status };
+    },
+    // Not startReading(): a PDF in Chrome's viewer is for the queue to open in reader view itself.
+    async startReading(tabId) {
+      let page;
+      try {
+        page = await ensureContent(tabId);
+      } catch (error) {
+        return { code: noSiteAccess(error) ? 'needs-access' : 'unreadable' };
+      }
+      if (page?.pdf) return { code: 'pdf' };
+      const res = await chrome.tabs.sendMessage(tabId, { type: 'control', action: 'start' }).catch(() => null);
+      return res?.ok ? { ok: true } : { code: 'unreadable' };
+    },
+    stopReading: (tabId) => toTab(tabId, { type: 'control', action: 'stop' }),
+    pauseReading: (tabId) => toTab(tabId, { type: 'control', action: 'pause' }),
+    // Narro's script is injected on demand, so a new document in the tab has none to answer.
+    pageAlive: (tabId, documentId) => chrome.tabs.sendMessage(tabId, { type: 'ping' }, documentId ? { documentId } : { frameId: 0 })
+      .then((res) => !!res?.pong, () => false),
+    hasAccess: (url) => chrome.permissions.contains({ origins: [originPattern(url)] }).catch(() => false),
+    // chrome.storage.session empties when Chrome (or Narro) restarts, not when this worker does.
+    async isNewSession() {
+      const { queueSession } = await chrome.storage.session.get('queueSession');
+      if (queueSession) return false;
+      await chrome.storage.session.set({ queueSession: true });
+      return true;
+    },
+    broadcast: (view) => chrome.runtime.sendMessage({ type: 'queue-changed', queue: view }).catch(() => {}),
+  },
+});
+
+// A tab's title as the page's own: Narro's reader page names itself after the text it shows
+// ("<title> · Narro reader view"), and only "Narro reader view" while the text is still coming.
+const pageTitle = (title) => (typeof title === 'string' ? title.replace(/^Narro reader view$/, '').replace(/ · Narro reader view$/, '') : '');
+
+// Where a tab with Narro's reader page in it is (Chrome 116 doesn't give an extension its own
+// pages' addresses in tabs, but lists them among its contexts), or null for any other tab.
+async function readerTabAddress(tab) {
+  if (tab.url) return tab.url.startsWith(READER_PAGE) ? tab.url : null;
+  const contexts = await chrome.runtime.getContexts?.({ contextTypes: ['TAB'], tabIds: [tab.id] }).catch(() => []) ?? [];
+  return contexts.find((context) => context.documentUrl?.startsWith(READER_PAGE))?.documentUrl ?? null;
+}
+
+// The page that a reader view tab shows, to queue instead of the reader page itself: a PDF's
+// address, or the address of the page whose text it shows. A PDF chosen from this computer can't
+// be queued (Narro opens a file only when it's chosen).
+async function readerOriginal(address, tab) {
+  const params = new URL(address).searchParams;
+  const title = pageTitle(tab.title);
+  if (params.get('pdf')) return { url: params.get('pdf'), title, pdf: true };
+  const id = params.get('doc');
+  if (!isReaderDocId(id)) return null;
+  const key = `${READER_DOC_PREFIX}${id}`;
+  const doc = readerDocOf((await chrome.storage.session.get(key))[key]);
+  return doc ? { url: doc.url, title: doc.title || title } : null;
+}
+
+// Whether the tab shows a PDF (in Chrome's viewer), as the page says; by its address only when
+// Narro can't ask it.
+async function tabShowsPdf(tab) {
+  const [answer] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => document.contentType }).catch(() => []);
+  return answer ? answer.result === 'application/pdf' : isPdfUrl(tab.url);
+}
+
+// Adds a page by address, or the page in a tab (read there when its turn comes, if still open).
+async function addToQueue({ url, title, tabId, pdf }) {
+  if (Number.isInteger(tabId)) {
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    if (!tab) return { code: 'not-found' };
+    const reader = await readerTabAddress(tab);
+    if (reader) {
+      const original = await readerOriginal(reader, tab);
+      return original ? queue.add(original) : { code: 'not-queueable' };
+    }
+    // Chrome shows a tab's address only on sites Narro may read (or the tab the popup was opened on).
+    if (!tab.url) return { code: 'needs-access' };
+    if (await tabShowsPdf(tab)) return queue.add({ url: tab.url, title: tab.title, pdf: true });
+    return queue.add({ url: tab.url, title: tab.title, tabId });
+  }
+  // By address (a link, or typed): one ending in .pdf is taken for a PDF; one that doesn't say so
+  // is found to be one when it opens.
+  return queue.add({ url, title, pdf: pdf === true || (pdf !== false && isPdfUrl(url)) });
+}
+
+async function queueMessage(msg) {
+  switch (msg.action) {
+    case 'get': return queue.get();
+    case 'add':
+      if (Array.isArray(msg.items)) {
+        const results = [];
+        for (const item of msg.items.slice(0, 50)) results.push(await addToQueue(item ?? {}));
+        return { results };
+      }
+      return addToQueue(msg);
+    case 'remove': return queue.remove(msg.id);
+    case 'move': return queue.move(msg.id, msg.to);
+    case 'retry': return queue.retry(msg.id);
+    case 'clear': return queue.clear(msg.which === 'all' ? 'all' : 'finished');
+    case 'play': return queue.play();
+    case 'pause': return queue.pause();
+    case 'stop': return queue.stop();
+    case 'skip': return queue.skip();
+    // Site access the queued pages need, to ask for in one go (a page must ask, on a click).
+    case 'origins': return { origins: await queue.neededOrigins() };
+    // Whether an address can be queued, and the access reading it needs.
+    case 'check': {
+      const href = queueUrl(msg.url);
+      return href ? { ok: true, url: href, origin: originPattern(href) } : { code: 'invalid-url' };
+    }
+  }
+  return { code: 'unknown-action' };
+}
+
+// (Chrome's tabs.onUpdated takes no filter, unlike Firefox's: other changes are dropped here.)
+chrome.tabs.onUpdated.addListener((tabId, change) => {
+  if (change.status) queue.tabUpdated(tabId, change).catch(queueFailed);
+});
+chrome.permissions.onAdded.addListener(() => queue.accessChanged().catch(queueFailed));
+// Whatever woke this worker, the queue is reconciled with the open tabs before it handles anything.
+queue.recover().catch(queueFailed);
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   // Global shortcuts have no default keys; people can set them at chrome://extensions/shortcuts.
@@ -722,10 +1079,35 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({ id: 'read-selection', title: 'Read selection aloud', contexts: ['selection'] });
   chrome.contextMenus.create({ id: 'read-from-here', title: 'Read aloud from here', contexts: ['selection'] });
   chrome.contextMenus.create({ id: 'pick-start', title: 'Choose where to start reading…', contexts: ['page'] });
+  chrome.contextMenus.create({ id: 'open-reader', title: 'Open in reader view', contexts: ['page'] });
+  chrome.contextMenus.create({
+    id: 'open-pdf-link', title: 'Open PDF in Narro', contexts: ['link'],
+    targetUrlPatterns: ['*://*/*.pdf', '*://*/*.PDF', '*://*/*.pdf?*', '*://*/*.PDF?*'],
+  });
+  // The reading queue: this page, or a link's page, to read after the others.
+  chrome.contextMenus.create({ id: 'queue-page', title: 'Add page to reading queue', contexts: ['page'], documentUrlPatterns: ['http://*/*', 'https://*/*'] });
+  chrome.contextMenus.create({ id: 'queue-link', title: 'Add link to reading queue', contexts: ['link'], targetUrlPatterns: ['http://*/*', 'https://*/*'] });
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (tab?.id == null) return;
+  if (info.menuItemId === 'open-reader') {
+    openReaderFromMenu(tab).catch(() => {});
+    return;
+  }
+  if (info.menuItemId === 'open-pdf-link') {
+    if (/^https?:/.test(info.linkUrl ?? '')) openPdfReader(tab, info.linkUrl).catch(() => {});
+    return;
+  }
+  // (A menu has nowhere to say what happened: the queue's list in the popup and settings shows it.)
+  if (info.menuItemId === 'queue-page') {
+    addToQueue({ tabId: tab.id }).catch(queueFailed);
+    return;
+  }
+  if (info.menuItemId === 'queue-link') {
+    if (typeof info.linkUrl === 'string') addToQueue({ url: info.linkUrl }).catch(queueFailed);
+    return;
+  }
   const mode = { 'read-selection': 'selection', 'read-from-here': 'from-selection', 'pick-start': 'pick' }[info.menuItemId];
   if (mode) startReading(tab.id, mode).catch(() => {});
 });

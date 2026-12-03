@@ -1,5 +1,6 @@
 // Text-to-speech engines. Each synthesize() returns a playable audio Blob.
 import { KITTEN_VOICES, isRealtimeModel, speechFields, OPENAI_REALTIME_VOICES, GEMINI_VOICES } from './settings.js';
+import { alignWordTimings } from './word-timing.js';
 import { createLocalHost } from './local-host.js';
 import { kittenUpToDate } from './kitten2.js';
 
@@ -42,7 +43,7 @@ function pause(ms, signal, label) {
  * try that fails, the last one and a cancelled one included, so usage can count tries a provider
  * may have charged for (see usage.js).
  */
-async function withRetries(attempt, label, onStatus, signal, onAttemptFailed) {
+async function withRetries(attempt, label, onStatus, signal, onAttemptFailed, retryIf = (error) => error.retryable) {
   for (let tries = 0; ; tries++) {
     if (signal?.aborted) throw cancelledError(label);
     try {
@@ -52,7 +53,7 @@ async function withRetries(attempt, label, onStatus, signal, onAttemptFailed) {
         onAttemptFailed?.(error);
       } catch {}
       if (signal?.aborted) throw cancelledError(label);
-      if (!error.retryable || tries >= RETRY_DELAYS.length) throw error;
+      if (!retryIf(error) || tries >= RETRY_DELAYS.length) throw error;
       onStatus?.(`${label} ${error.timedOut ? "didn't respond" : 'had a problem'}, retrying…`);
       // Only a wait within the limit is honoured, whatever set it: an error can carry text a server sent.
       const asked = error.retryAfter;
@@ -67,11 +68,25 @@ async function withRetries(attempt, label, onStatus, signal, onAttemptFailed) {
  * two retries for network errors, time-outs, 408, 429 (except quota errors) and 5xx. `signal`
  * cancels it, between tries too.
  */
-async function request(url, init, label, { as = 'blob', onStatus, timeouts = CLOUD_TIMEOUTS, signal, onAttemptFailed } = {}) {
-  return withRetries(() => requestOnce(url, init, label, as, timeouts, signal), label, onStatus, signal, onAttemptFailed);
+async function request(url, init, label, { as = 'blob', onStatus, timeouts = CLOUD_TIMEOUTS, signal, onAttemptFailed, billedOnce = false, singleAttempt = false } = {}) {
+  const retryIf = singleAttempt ? () => false : billedOnce ? retryIfUnbilled : undefined;
+  return withRetries(() => requestOnce(url, init, label, as, timeouts, signal), label, onStatus, signal, onAttemptFailed, retryIf)
+    .catch((error) => {
+      if (billedOnce && mayHaveBeenBilled(error)) error.mayHaveBeenBilled = true;
+      throw error;
+    });
 }
 
-// `signal`: lets the caller cancel (a stopped reading, the Test button), which fails with a `cancelled` error.
+// `billedOnce`: a request the service bills when it makes the audio (ElevenLabs bills the text).
+// It's tried again only when the service plainly turned it away unmade: a rate limit (429) that
+// isn't about the quota. A time-out, a dropped connection, a network error or a server error may
+// come after the audio was made and billed, so it isn't sent again by itself; the error says so
+// (`mayHaveBeenBilled`), and pressing Play again is the listener's choice. `singleAttempt`: one
+// try only (an export's clip, which the export itself retries or stops on).
+const retryIfUnbilled = (error) => error.retryable === true && error.status === 429;
+const mayHaveBeenBilled = (error) => !error.cancelled && !(error.status >= 400 && error.status < 500);
+
+// `signal`: lets the caller cancel (a stopped reading, the Test button, an export), which fails with a `cancelled` error.
 async function requestOnce(url, init, label, as, timeouts, signal) {
   const controller = new AbortController();
   const cancelled = () => cancelledError(label);
@@ -193,7 +208,7 @@ function speechRequest({ baseUrl, apiKey, model, voice, instructions }, text) {
   return [`${baseUrl.replace(/\/+$/, '')}/audio/speech`, { method: 'POST', headers, body: JSON.stringify(body) }];
 }
 
-async function openaiSpeech(fields, text, label, options) { // options: { onStatus, timeouts, signal }
+async function openaiSpeech(fields, text, label, options) { // options: { onStatus, timeouts, signal, onAttemptFailed, singleAttempt }
   const [url, init] = speechRequest(fields, text);
   return request(url, init, label, options);
 }
@@ -254,23 +269,24 @@ const READ_ALOUD = "Read the user's text aloud word for word, in the order writt
 const MAX_REALTIME_BYTES = 64 * 1024 * 1024;
 
 /** A temporary key for one Realtime session: OpenAI accepts each key only once, so every session buys its own. */
-async function clientSecret(model, apiKey, label, onStatus, signal) {
+async function clientSecret(model, apiKey, label, { onStatus, signal, singleAttempt } = {}) {
   const json = await request(`${OPENAI_API}/realtime/client_secrets`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({ session: { type: 'realtime', model } }),
-  }, label, { as: 'json', onStatus, signal });
+  }, label, { as: 'json', onStatus, signal, singleAttempt });
   if (!json?.value) throw Object.assign(new Error(`${label}: the response had no temporary key.`), { code: 'bad-response' });
   return json.value;
 }
 
-async function openaiRealtimeSpeech({ apiKey, model, voice, instructions }, text, label, { onStatus, signal, onAttemptFailed } = {}) {
+async function openaiRealtimeSpeech({ apiKey, model, voice, instructions }, text, label, { onStatus, signal, onAttemptFailed, singleAttempt } = {}) {
   const session = { model, voice: OPENAI_REALTIME_VOICES.includes(voice) ? voice : 'marin', instructions };
-  const audio = await withRetries(async () => {
+  const speakOnce = async () => {
     // The key request has had its retries already (see request), so its errors go straight to the player.
-    const token = await clientSecret(model, apiKey, label, onStatus, signal).catch((error) => { throw Object.assign(error, { retryable: false }); });
+    const token = await clientSecret(model, apiKey, label, { onStatus, signal, singleAttempt }).catch((error) => { throw Object.assign(error, { retryable: false }); });
     return readAloud(token, session, text, label, signal);
-  }, label, onStatus, signal, onAttemptFailed);
+  };
+  const audio = await withRetries(speakOnce, label, onStatus, signal, onAttemptFailed, singleAttempt ? () => false : undefined);
   return toWav(new Int16Array(audio.buffer, 0, audio.byteLength >> 1), REALTIME_SAMPLE_RATE);
 }
 
@@ -475,7 +491,66 @@ export function geminiVoiceConfig(voice) {
   return GEMINI_VOICES.includes(voice) ? { prebuiltVoiceConfig: { voiceName: voice } } : { voice };
 }
 
+// --- ElevenLabs ----------------------------------------------------------------------------------
+
+const ELEVENLABS_API = 'https://api.elevenlabs.io/v1/text-to-speech';
+
+/**
+ * ElevenLabs speech: the plain endpoint, which sends MP3, unless word timings are wanted; then the
+ * with-timestamps endpoint, which sends the same audio as base64 in JSON with when each character
+ * was spoken. Audio that arrives without a usable alignment is kept and played, its timings
+ * estimated (clipAlignment says 'unavailable'): it was made and billed, so it isn't asked for again.
+ * Each request is billed, so it's only tried again when ElevenLabs turned it away unmade.
+ */
+async function elevenlabsSpeech(s, text, { alignment, lang, ...options }) {
+  requireKey(s.apiKey, 'ElevenLabs');
+  const init = {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'xi-api-key': s.apiKey },
+    body: JSON.stringify({ text, model_id: s.model }),
+  };
+  const voice = encodeURIComponent(s.voiceId);
+  if (!alignment) {
+    return request(`${ELEVENLABS_API}/${voice}?output_format=mp3_44100_128`, init, 'ElevenLabs', { ...options, billedOnce: true });
+  }
+  const json = await request(`${ELEVENLABS_API}/${voice}/with-timestamps?output_format=mp3_44100_128`, init, 'ElevenLabs', { ...options, as: 'json', billedOnce: true });
+  // A 200 answer without audio in it may still have been billed: an error, never another request.
+  const fail = (message) => Object.assign(new Error(message), { mayHaveBeenBilled: true });
+  if (typeof json?.audio_base64 !== 'string' || !json.audio_base64) throw fail('ElevenLabs returned no audio.');
+  let bytes;
+  try {
+    bytes = base64ToBytes(json.audio_base64);
+  } catch {
+    throw fail("ElevenLabs: the audio it returned couldn't be read.");
+  }
+  if (!bytes.length) throw fail('ElevenLabs returned no audio.');
+  const blob = new Blob([bytes], { type: 'audio/mpeg' });
+  const timings = alignWordTimings(text, json.alignment, { lang });
+  if (timings) providerTimings.set(blob, timings);
+  alignmentStatus.set(blob, timings ? 'provider' : 'unavailable');
+  return blob;
+}
+
 // --- Engine dispatch ----------------------------------------------------------------------------
+
+const ENGINE_LABELS = { openai: 'OpenAI', localServer: 'Local server', elevenlabs: 'ElevenLabs', openrouter: 'OpenRouter', gemini: 'Gemini' };
+
+// Word timings a voice service sent with a clip, kept beside the clip's Blob (see word-timing.js).
+const providerTimings = new WeakMap();
+const alignmentStatus = new WeakMap(); // Blob -> 'provider' | 'unavailable', for clips asked for timings
+
+/** The word timings the service sent with this clip from synthesize(), or null. */
+export function providerWordTimings(blob) {
+  return providerTimings.get(blob) ?? null;
+}
+
+/**
+ * For a clip made with `alignment` asked for: 'provider' (timings came with it) or 'unavailable'
+ * (the audio came without usable timings). Undefined for a clip made without asking.
+ */
+export function clipAlignment(blob) {
+  return alignmentStatus.get(blob);
+}
 
 /**
  * `text` with the API key of the engine in use blanked out, for messages the player or a page shows:
@@ -493,35 +568,28 @@ export function cacheKey(settings) {
 
 /**
  * Voices `text` with the settings' engine; resolves with a playable audio Blob. `signal` cancels it,
- * rejecting with a `cancelled` error: an unanswered request is aborted and no retry follows.
+ * rejecting with a `cancelled` error: an unanswered request is aborted and no retry follows (an
+ * in-browser voice's clip can only be abandoned, since its worker finishes what it started).
  * `onAttemptFailed` hears of each failed try (see withRetries); an error from a Realtime session that
  * had sent audio carries `billedMs`, and one from an answer cut off partway carries `responseStarted`.
+ * `alignment`: word timings are wanted, so a voice that can send them is asked to (ElevenLabs);
+ * `lang` is the text's language, for finding words. `singleAttempt`: no retries (an export's clip).
  */
-export async function synthesize(settings, text, { onStatus, signal, onAttemptFailed } = {}) {
+export async function synthesize(settings, text, { onStatus, signal, onAttemptFailed, alignment = false, lang = 'en', singleAttempt = false } = {}) {
+  const options = { onStatus, signal, onAttemptFailed, singleAttempt };
+  if (signal?.aborted) throw cancelledError(ENGINE_LABELS[settings.engine] || 'Speech');
   switch (settings.engine) {
     case 'openai': {
       const s = settings.openai;
       requireKey(s.apiKey, 'OpenAI');
-      if (isRealtimeModel(s.model)) return openaiRealtimeSpeech(s, text, 'OpenAI', { onStatus, signal, onAttemptFailed });
-      return openaiSpeech({ ...s, baseUrl: OPENAI_API }, text, 'OpenAI', { onStatus, signal, onAttemptFailed });
+      if (isRealtimeModel(s.model)) return openaiRealtimeSpeech(s, text, 'OpenAI', options);
+      return openaiSpeech({ ...s, baseUrl: OPENAI_API }, text, 'OpenAI', options);
     }
     case 'localServer': {
-      return openaiSpeech({ ...settings.localServer, instructions: '' }, text, 'Local server', { onStatus, timeouts: LOCAL_SERVER_TIMEOUTS, signal, onAttemptFailed });
+      return openaiSpeech({ ...settings.localServer, instructions: '' }, text, 'Local server', { ...options, timeouts: LOCAL_SERVER_TIMEOUTS });
     }
-    case 'elevenlabs': {
-      const s = settings.elevenlabs;
-      requireKey(s.apiKey, 'ElevenLabs');
-      return request(
-        `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(s.voiceId)}?output_format=mp3_44100_128`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'xi-api-key': s.apiKey },
-          body: JSON.stringify({ text, model_id: s.model }),
-        },
-        'ElevenLabs',
-        { onStatus, signal, onAttemptFailed },
-      );
-    }
+    case 'elevenlabs':
+      return elevenlabsSpeech(settings.elevenlabs, text, { ...options, alignment, lang });
     case 'openrouter': {
       const s = settings.openrouter;
       requireKey(s.apiKey, 'OpenRouter');
@@ -534,7 +602,7 @@ export async function synthesize(settings, text, { onStatus, signal, onAttemptFa
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.apiKey}`, 'X-Title': 'Narro' },
           body: JSON.stringify(body),
-        }, 'OpenRouter', { onStatus, signal, onAttemptFailed });
+        }, 'OpenRouter', options);
       } catch (error) {
         // OpenRouter answers an unrecognized key with "Missing Authentication header".
         if (/^OpenRouter 401\b/.test(error.message)) error.message = 'OpenRouter 401: the API key wasn\'t accepted. Check it in the extension settings (keys start with sk-or-).';
@@ -558,7 +626,7 @@ export async function synthesize(settings, text, { onStatus, signal, onAttemptFa
           }),
         },
         'Gemini',
-        { as: 'json', onStatus, signal, onAttemptFailed },
+        { ...options, as: 'json' },
       );
       const part = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData);
       if (!part) throw Object.assign(new Error('Gemini returned no audio.'), { code: 'bad-response' });

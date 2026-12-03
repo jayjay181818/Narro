@@ -535,7 +535,8 @@ export function createSecretStore({
     const deadline = deadlineFrom(record, await idleMinutes());
     if (deadline.at !== null) schedule(deadline.at);
     else unschedule();
-    return { [SESSION_KEY]: { v: FORMAT, mode: 'passphrase', recordId: record.id, key: toBase64(raw) }, [DEADLINE_KEY]: deadline };
+    const unlocked = { v: FORMAT, mode: 'passphrase', recordId: record.id, unlockId: newRecordId(), key: toBase64(raw) };
+    return { [SESSION_KEY]: unlocked, [DEADLINE_KEY]: deadline };
   }
 
   // The names of the keys a record holds, sorted.
@@ -915,18 +916,23 @@ export function createSecretStore({
      * While locked, a key the record says isn't stored is '' rather than an error, so a local server
      * that needs no key still works.
      */
-    async use(id) {
+    async use(id, { includeUnlockId = false } = {}) {
       checkId(id);
       try {
         return await withLock(async () => {
           const { record, values } = await readLocked();
           await touch(record).catch(() => {});
-          return values[id] ?? '';
+          const value = values[id] ?? '';
+          if (!includeUnlockId) return value;
+          // Bind a long export to this unlock. Locking and unlocking between two clips
+          // invalidates its receipt even if the account and the passphrase stayed the same.
+          const unlockId = value && record.mode === 'passphrase' ? (await readSession())?.unlockId ?? record.id : null;
+          return { value, unlockId };
         });
       } catch (error) {
         if (!(error instanceof SecretsLockedError)) throw error;
         const ids = listedIds(parseRecord(await readLocal()));
-        if (ids && !ids.includes(id)) return '';
+        if (ids && !ids.includes(id)) return includeUnlockId ? { value: '', unlockId: null } : '';
         throw error;
       }
     },

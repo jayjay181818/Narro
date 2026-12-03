@@ -13,6 +13,12 @@ describes which behaviours still need a real account.
 
 ## Summary
 
+### Reader view, PDFs, word following, queue and MP3s in 2.0
+
+The reader view extracts article or PDF text and displays it with adjustable type and spacing. On supported pages the player can mark the current word, tint the paragraph and show a reading ruler. The queue stores pages in reading order on this device and identifies pages that need site access.
+
+MP3 export uses the selected voice. The quote expires after ten minutes. Narro rechecks the price when the export starts and checks authorisation and the monthly spending limit as it works. An interrupted export can leave a playable file. Requesting a quote for the remaining clips lets you see the cost before continuing.
+
 ### Usage, spending, backups and sync in 1.9
 
 Two new settings sections. **Usage & spend** counts each voice's speech by day, both what was made

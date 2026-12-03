@@ -67,7 +67,18 @@ cpSync('manifest.json', `${out}/manifest.json`);
 for (const f of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) cpSync(f, `${out}/${f}`);
 cpSync('icons', `${out}/icons`, { recursive: true });
 cpSync('src/fonts', `${out}/fonts`, { recursive: true });
-for (const f of ['offscreen.html', 'options.html', 'options.css', 'popup.html', 'popup.css', 'ui.css', 'voice-picker.css']) cpSync(`src/${f}`, `${out}/${f}`);
+for (const f of ['offscreen.html', 'options.html', 'options.css', 'reading-display.css', 'popup.html', 'popup.css', 'ui.css', 'voice-picker.css', 'reader.html', 'reader.css', 'queue.css', 'export.css']) cpSync(`src/${f}`, `${out}/${f}`);
+// The reader view's typefaces, regular and bold, with their licences: Atkinson Hyperlegible (Latin
+// and Latin Extended) and OpenDyslexic (Latin).
+const FONTS = [
+  ['node_modules/@fontsource/atkinson-hyperlegible', 'atkinson', ['latin-400-normal', 'latin-700-normal', 'latin-ext-400-normal', 'latin-ext-700-normal'], 'atkinson-hyperlegible'],
+  ['node_modules/@fontsource/opendyslexic', 'opendyslexic', ['latin-400-normal', 'latin-700-normal'], 'opendyslexic'],
+];
+for (const [from, to, faces, name] of FONTS) {
+  mkdirSync(`${out}/fonts/${to}`, { recursive: true });
+  for (const face of faces) cpSync(`${from}/files/${name}-${face}.woff2`, `${out}/fonts/${to}/${name}-${face}.woff2`);
+  cpSync(`${from}/LICENSE`, `${out}/fonts/${to}/OFL.txt`);
+}
 // Read by the settings page at runtime, so dist/models.json can be edited without rebuilding.
 cpSync('src/models.json', `${out}/models.json`);
 // eSpeak NG (GPL-3.0, Echogarden's build, compiled to JavaScript): the local worker imports
@@ -85,12 +96,26 @@ for (const f of ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep
   cpSync(`node_modules/@huggingface/transformers/dist/${f}`, `${out}/ort/${f}`);
 }
 
+// PDF.js (its legacy build, for Chrome 116): the character maps and standard font data it reads
+// text with. The library is bundled into pdf-extract.js and its worker into pdf/pdf.worker.min.mjs
+// (both below, with a polyfill), loaded only when a PDF is read.
+mkdirSync(`${out}/pdf`, { recursive: true });
+cpSync('node_modules/pdfjs-dist/cmaps', `${out}/pdf/cmaps`, { recursive: true });
+cpSync('node_modules/pdfjs-dist/standard_fonts', `${out}/pdf/standard_fonts`, { recursive: true });
+cpSync('src/LGPL-3.0.txt', `${out}/LAMEJS-LGPL-3.0.txt`);
+cpSync('node_modules/@breezystack/lamejs/LICENSE', `${out}/LAMEJS-NOTICE.txt`);
+cpSync('node_modules/pdfjs-dist/LICENSE', `${out}/pdf/PDFJS-LICENSE`);
+
 const common = { bundle: true, target: 'chrome116', logLevel: 'info', legalComments: 'none', alias: ESPEAK_ALIAS, metafile: !watch, plugins: [localFallbacks, kokoroName] };
 const contexts = await Promise.all([
   // Content scripts can't be modules.
   esbuild.context({ ...common, entryPoints: ['src/content.js'], outfile: `${out}/content.js`, format: 'iife' }),
-  esbuild.context({ ...common, entryPoints: ['src/background.js', 'src/options.js', 'src/popup.js'], outdir: out, format: 'esm' }),
+  esbuild.context({ ...common, entryPoints: ['src/background.js', 'src/options.js', 'src/popup.js', 'src/reader.js'], outdir: out, format: 'esm' }),
   esbuild.context({ ...common, entryPoints: ['src/offscreen.js'], outdir: out, format: 'esm' }),
+  esbuild.context({ ...common, entryPoints: ['src/pdf-extract.js'], outdir: out, format: 'esm', minify: true }),
+  esbuild.context({ ...common, entryPoints: ['src/pdf-worker.js'], outfile: `${out}/pdf/pdf.worker.min.mjs`, format: 'esm', minify: true }),
+  // The MP3 encoder for exports holds lamejs (LGPL-3.0): kept in a file of its own, unminified.
+  esbuild.context({ ...common, entryPoints: ['src/export-worker.js'], outdir: out, format: 'esm', legalComments: 'inline' }),
   // The in-browser voices (Kokoro, Supertonic, Piper + transformers.js) only load when used.
   esbuild.context({ ...common, entryPoints: ['src/local-worker.js'], outdir: out, format: 'esm', minify: true }),
 ]);
