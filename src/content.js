@@ -10,6 +10,7 @@ import { charOffsets, paragraphStart, paragraphsOf, readingPosition } from './pa
 import { browserFacts, classifyError, diagnosticFacts, diagnosticsText, httpStatus } from './diagnostics.js';
 import { createPlayer } from './player.js';
 import { fallbackPrefs, fallbackCard, fallbackQuestion } from './fallback.js';
+import { serverCost } from './local-profiles.js';
 import MODELS from './models.json';
 
 // Seconds of the second-to-last sentence left when a Kindle page is turned early (as in offscreen.js).
@@ -296,11 +297,16 @@ function main() {
       options: voice.options && typeof voice.options === 'object' ? voice.options : {},
       notice: prefs.notify ? text(backup.notice) : '',
       sticky,
+      // Took over at the spending limit: the main voice would only be held back again, so this
+      // backup reads to the end of the reading (the next reading tries the main voice first).
+      held: backup.reason === 'budget',
     };
     if (announce && prefs.notify) {
       ui.showNotice(fallbackCard({
         from: text(backup.from), to: text(backup.to), main: text(backup.main), reason: backup.reason,
         goBack: sticky ? 'manual' : prefs.goBack,
+        // The main voice is a saved server: what it was said to cost, for how the card explains the limit.
+        mainCost: state.settings?.engine === 'localServer' ? serverCost(state.settings) : undefined,
       }));
     }
     return true;
@@ -330,7 +336,7 @@ function main() {
 
   // A paragraph or page starts: back to the main voice if the reader's preference says so here.
   function goBackAt(boundary) {
-    if (!state.fallback || state.fallback.sticky) return;
+    if (!state.fallback || state.fallback.sticky || state.fallback.held) return;
     const { goBack } = fallbackPrefs(state.settings);
     if (goBack === 'paragraph' || (goBack === 'page' && boundary === 'page')) backToMainVoice();
   }

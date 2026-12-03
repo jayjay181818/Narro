@@ -13,6 +13,22 @@ describes which behaviours still need a real account.
 
 ## Summary
 
+### Usage, spending, backups and sync in 1.9
+
+Two new settings sections. **Usage & spend** counts each voice's speech by day, both what was made
+and what was heard, and estimates its cost from the prices the model picker shows. A monthly limit
+can warn, stop paid voices, or switch to a free fallback voice. Reading, prefetching, paid backup
+voices and previews made by a paid voice are all checked against it, and if the check fails, nothing
+goes to a paid voice. Narro can't price a saved server, so one the reader hasn't marked Free is held
+back by a limit set to stop or switch, like a paid voice.
+
+**Backups & sync** saves preferences to a file, or keeps them in step through Chrome sync. Neither
+carries API keys, usage, reading positions or how the key vault is set up; keys go only in a
+separate file encrypted with a passphrase. Agreements to spend money stay with each computer: sync
+never carries them, and a restore applies one that would spend more only when the reader ticks a
+box listing it. [docs/data-api.md](docs/data-api.md) describes what is kept, where, and what may
+leave the computer.
+
 ### Voice choices and backups in 1.8
 
 The popup and full settings share a searchable voice chooser. Gemini's 30 built-in voices come
@@ -207,13 +223,22 @@ as an error after reading started, and a model the server didn't list couldn't b
   **Add server** (a copy of the current one, so the same server with another model is one change)
   and **Delete**.
 - **In the popup**, the Server list appears once there's more than one, next to Voice, with a
-  **Manage servers…** link to the settings page. Setting servers up happens on the settings page.
+  **Manage servers** link to the settings page. Setting servers up happens on the settings page.
 - **How it's stored:** `settings.localServer` is still the server in use, so reading works as before.
   The saved servers sit beside it in `settings.localServerProfiles`, with `activeLocalProfile`.
   The first time the settings page opens, the server in use becomes the first saved server. If a
   version of Narro without saved servers changed the server in use meanwhile, that change wins.
 - **An open settings tab follows changes made elsewhere**, such as a switch in the popup, so it
   can't later save the old server back over it.
+- **What each costs, said by the reader.** The settings page's **Cost** is Unknown, Free or Paid.
+  It's stored on the saved server as `cost: 'paid'`, or `cost: 'free'` with `costAt`, the address
+  it was said for (`serverEndpoint`); Unknown stores neither. Free counts only while the saved server
+  in use is still at that address and `settings.localServer` points there too (`serverCost` in
+  `src/local-profiles.js`); otherwise the server is Unknown. Paid stays whatever the address. A
+  changed address takes Free away wherever it's made: on the page, in another tab, by a restore,
+  through Chrome sync, or by a version of Narro without saved servers. Backups and sync never carry
+  the cost, and a server added (a copy included) starts Unknown. The Cost is on the full settings
+  page only; the popup's **Manage servers** link goes there.
 
 This completes the design reviewed for issue #1.
 

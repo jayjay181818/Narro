@@ -5,6 +5,7 @@ import {
   fallbackPrefs, fallbackQuestion, nextFallback, normaliseFallbacks, planFallback,
 } from '../src/fallback.js';
 import { targetSettings, voiceIdentity } from '../src/voice-targets.js';
+import { setServerCost } from '../src/local-profiles.js';
 import { bringUpToDate, DEFAULT_SETTINGS } from '../src/settings.js';
 import { synthesize } from '../src/engines.js';
 
@@ -399,7 +400,7 @@ test('Asking first: the question says who gets the text and what it costs, and n
   assert.equal(noPrice.title, "You're offline. Read on with OpenRouter?");
   assert.match(noPrice.body, /Narro doesn't know its price\./);
   const server = fallbackQuestion({ from: 'OpenAI', to: 'Garage', reason: 'server', tier: 'unknown', receiver: 'garage.lan:8880', price: '' });
-  assert.equal(server.body, "Garage may cost money: the text would go to garage.lan:8880, and Narro doesn't know what it charges. Nothing is sent to it unless you choose it.");
+  assert.equal(server.body, "Garage may cost money: the text would go to garage.lan:8880, and Narro doesn't know what it charges. If it runs free, mark it Free in Settings. Nothing is sent to it unless you choose it.");
 });
 
 test('Backups: the note says when the main voice reads again, and offers to stay or go back', () => {
@@ -440,8 +441,16 @@ test('Backups: "Only when I choose" keeps the backup past the end of the reading
   assert.equal(page.send.sticky, false);
 });
 
+// A saved server said to cost `cost` on this computer (local-profiles.js setServerCost: "free" is
+// said for its endpoint); a value Narro doesn't know is written as it is.
+const costed = (profile, cost) => {
+  const copy = { ...profile };
+  if (!setServerCost(copy, cost) && cost !== undefined) copy.cost = cost;
+  return copy;
+};
+
 test('Asking first: a server the reader marked free isn’t asked about; one marked paid is, as paid', async () => {
-  const server = (cost) => ({ id: 'g', name: 'Garage', baseUrl: 'http://garage.lan:8880/v1', model: 'kokoro', voices: '', voice: 'af_heart', ...(cost ? { cost } : {}) });
+  const server = (cost) => costed({ id: 'g', name: 'Garage', baseUrl: 'http://garage.lan:8880/v1', model: 'kokoro', voices: '', voice: 'af_heart' }, cost);
   const target = { engine: 'localServer', profile: 'g', options: { model: 'kokoro', voice: 'af_heart' } };
   const withServer = (cost) => settings({ engine: 'openai', localServerProfiles: [server(cost)], fallbacks: [target] });
   assert.equal((await planFallback(asking({ settings: withServer('free') }))).send.event, 'fallback', 'marked free: reads on');
@@ -449,7 +458,12 @@ test('Asking first: a server the reader marked free isn’t asked about; one mar
   assert.deepEqual([paid.send.event, paid.send.tier, paid.send.receiver], ['fallback-ask', 'paid', 'garage.lan:8880']);
   assert.equal((await planFallback(asking({ settings: withServer() }))).send.tier, 'unknown');
   assert.equal((await planFallback(asking({ settings: withServer('cheap') }))).send.tier, 'unknown', 'only free or paid count');
-  assert.equal(costTier({ engine: 'localServer', localServer: { cost: 'free' } }), 'free', 'or marked on the server in use');
+  // Free counts only as said of a saved server at the endpoint reading goes to; paid, wherever it's said.
+  assert.equal(costTier({ engine: 'localServer', localServer: { cost: 'free' } }), 'unknown', 'not on the server in use alone');
+  assert.equal(costTier({ engine: 'localServer', localServer: { cost: 'paid' } }), 'paid');
+  const stale = withServer('free');
+  stale.localServerProfiles[0].baseUrl = 'http://garage.lan:8881/v1';
+  assert.equal((await planFallback(asking({ settings: stale }))).send.tier, 'unknown', 'free was said of another address');
 });
 
 test('Backups: a Kitten TTS 2 backup keeps its model, language and weights, and is named as the player names it', async () => {
@@ -467,4 +481,80 @@ test('Backups: a Kitten TTS 2 backup keeps its model, language and weights, and 
   // Behind another main voice, the model is name enough.
   const other = await planFallback(reading({ settings: { ...main, engine: 'kokoro' }, event: failure }));
   assert.equal(other.send.notice, "Using backup: Kitten TTS 2 Mini (Kokoro couldn't start)");
+});
+
+// --- The spending limit (spending.js) ----------------------------------------------------------
+
+test('Spending limit: a backup reads past it only when the reader chose that, and never for a stop', () => {
+  for (const code of ['budget-reached', 'budget-unavailable']) {
+    assert.equal(failureReason({ code }, { engine: 'openai' }), null, `${code}: no choice made`);
+    assert.equal(failureReason({ code }, { engine: 'openai', whenReached: 'stop' }), null, `${code}: set to stop`);
+    assert.equal(failureReason({ code }, { engine: 'openai', whenReached: 'warn' }), null, code);
+    assert.equal(failureReason({ code, cancelled: true }, { engine: 'openai', whenReached: 'fallback' }), null, 'stopped');
+  }
+  assert.equal(failureReason({ code: 'budget-reached' }, { engine: 'openai', whenReached: 'fallback' }), 'budget');
+  assert.equal(failureReason({ code: 'budget-unavailable' }, { engine: 'openai', whenReached: 'fallback' }), 'budget-unchecked');
+});
+
+test('Spending limit: only a free backup reads on; a paid or unknown-cost one is skipped, never asked about', async () => {
+  const event = { seq: 4, event: 'error', message: 'This month\'s spending limit of $5.00 is reached', code: 'budget-reached', reason: 'budget' };
+  // Agreed in advance to paid backups: still skipped at the limit, for the free one after it.
+  const plan = await planFallback(reading({ event }));
+  assert.equal(plan.send.event, 'fallback');
+  assert.equal(plan.send.notice, "Using backup: Kokoro (this month's spending limit is reached)");
+  assert.deepEqual(plan.state.skipped, [{ index: 0, code: 'budget' }]);
+  const card = fallbackCard({ from: 'OpenAI', to: 'Kokoro', main: 'OpenAI', reason: 'budget', goBack: 'paragraph' });
+  assert.equal(card.title, "This month's spending limit is reached, so Narro switched to Kokoro");
+  assert.equal(card.body, 'Reading carries on with Kokoro to the end of this reading. OpenAI makes no new speech until next month, unless you raise the limit.');
+  assert.deepEqual(card.actions.map((a) => a.action), ['ok', 'usage-settings', 'fallback-settings'], 'no hand-back at a paragraph to offer');
+  // The main voice a saved server not marked paid: held back only as Narro can't price it, and the
+  // card says how to mark it free. One marked paid is held back like any paid voice.
+  for (const mainCost of ['unknown', 'free']) {
+    const server = fallbackCard({ from: 'Desk', to: 'Kokoro', main: 'Desk', reason: 'budget', goBack: 'paragraph', mainCost });
+    assert.equal(server.title, "This month's spending limit is reached, so Narro switched to Kokoro");
+    assert.equal(server.body, "Reading carries on with Kokoro to the end of this reading. Desk makes no new speech until next month: Narro can't tell what it costs, so the limit holds it back like a paid voice. If it runs free, mark it Free under Voices in Settings.");
+    assert.deepEqual(server.actions.map((a) => [a.action, a.label]), [['ok', 'OK'], ['settings', 'Set its cost in settings'], ['usage-settings', 'Open Usage & spend']]);
+  }
+  assert.deepEqual(fallbackCard({ from: 'Desk', to: 'Kokoro', main: 'Desk', reason: 'budget', goBack: 'paragraph', mainCost: 'paid' }),
+    fallbackCard({ from: 'Desk', to: 'Kokoro', main: 'Desk', reason: 'budget', goBack: 'paragraph' }));
+  assert.match(fallbackCard({ from: 'Desk', to: 'Kokoro', main: 'Desk', reason: 'credit', goBack: 'page', mainCost: 'unknown' }).body, /^Reading carries on with Kokoro, and goes back to Desk at the next page\.$/, 'only the limit\'s card changes');
+  // Asking first: a paid backup isn't offered at the limit; the free one reads without a question.
+  const asked = await planFallback(asking({ event }));
+  assert.equal(asked.send.event, 'fallback');
+  assert.equal(asked.send.notice, "Using backup: Kokoro (this month's spending limit is reached)");
+  // The limit couldn't be checked: the same, free voices only.
+  const unchecked = await planFallback(reading({ event: { ...event, code: 'budget-unavailable', reason: 'budget-unchecked' } }));
+  assert.deepEqual([unchecked.send.event, unchecked.state.skipped], ['fallback', [{ index: 0, code: 'budget' }]]);
+
+  // Only voices that may cost money: none reads, and the main voice's spending-limit error shows.
+  const server = { id: 'g', name: 'Garage', baseUrl: 'http://garage.lan:8880/v1', model: 'kokoro', voices: '', voice: 'af_heart' };
+  const paidServer = { ...server, id: 'p', cost: 'paid' };
+  const onlyPaid = settings({
+    engine: 'openai', fallbackPrefs: agreed, localServerProfiles: [server, paidServer],
+    fallbacks: [gemini('Kore'), { engine: 'localServer', profile: 'g' }, { engine: 'localServer', profile: 'p' }],
+  });
+  let checked = 0;
+  const none = await planFallback(reading({ event, settings: onlyPaid, canUse: async () => { checked++; return { ok: true }; } }));
+  assert.equal(none.send.event, 'error');
+  assert.equal(none.send.code, 'budget-reached');
+  assert.deepEqual(none.send.fallbacks.skipped, [{ index: 0, code: 'budget' }, { index: 1, code: 'budget' }, { index: 2, code: 'budget' }]);
+  assert.equal(checked, 0, 'not even checked: nothing is asked of a voice that may cost money');
+  // A server the reader marked free counts as free.
+  const freeServer = settings({ ...onlyPaid, localServerProfiles: [costed(server, 'free')], fallbacks: [{ engine: 'localServer', profile: 'g' }] });
+  assert.equal((await planFallback(reading({ event, settings: freeServer }))).send.event, 'fallback');
+  // Another failure (not the limit) is unchanged: the paid backup reads.
+  assert.equal((await planFallback(reading())).send.notice, 'Using backup: Gemini (OpenAI is out of credit)');
+});
+
+test('Spending limit: hasFreeFallback says whether one of the backups is free', async () => {
+  const { hasFreeFallback } = await import('../src/fallback.js');
+  assert.equal(hasFreeFallback(settings({ fallbacks: [] })), false);
+  assert.equal(hasFreeFallback(settings({ fallbacks: [gemini('Kore')] })), false);
+  assert.equal(hasFreeFallback(settings({ fallbacks: [gemini('Kore'), kokoro] })), true);
+  const server = { id: 'g', name: 'Garage', baseUrl: 'http://garage.lan:8880/v1', model: 'kokoro', voices: '', voice: 'af_heart' };
+  assert.equal(hasFreeFallback(settings({ localServerProfiles: [server], fallbacks: [{ engine: 'localServer', profile: 'g' }] })), false, 'cost unknown');
+  assert.equal(hasFreeFallback(settings({ localServerProfiles: [costed(server, 'free')], fallbacks: [{ engine: 'localServer', profile: 'g' }] })), true);
+  assert.equal(hasFreeFallback(settings({ localServerProfiles: [{ ...server, cost: 'free' }], fallbacks: [{ engine: 'localServer', profile: 'g' }] })), false,
+    'free without the endpoint it was said for counts for nothing');
+  assert.equal(hasFreeFallback(settings({ fallbacks: [{ engine: 'localServer', profile: 'gone' }] })), false, 'a server no longer saved');
 });
