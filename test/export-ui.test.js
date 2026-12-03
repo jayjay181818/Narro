@@ -46,7 +46,7 @@ function fakeClient({ quotes = [], starts = [], statuses = {} } = {}) {
 // options.html's Save as audio tab with export-ui.js on it, the rest of Chrome faked. `request`: a
 // tab the popup handed over.
 async function page({ fake = fakeClient(), request, files, beforeStart, unlockKeys = () => unlocked.push(true), openSpending = null, openReader = async () => ({ ok: true }) } = {}) {
-  const html = readFileSync('src/options.html', 'utf8').replace(/<script[^>]*><\/script>/g, '');
+  const html = readFileSync('src/options.html', 'utf8');
   const dom = new JSDOM(html, { url: 'chrome-extension://narro/options.html#export', pretendToBeVisual: true });
   const { window } = dom;
   const downloads = [];

@@ -47,7 +47,7 @@ test('each reason a PDF did not open is said in plain words', () => {
 
 // The reader page's PDF panel, over a fake offscreen document (`answer` gives what 'pdf-read' says).
 function readerPage({ search = '?pdf', granted = false, grant = true, fileAccess = true, answer }) {
-  const html = readFileSync(new URL('../src/reader.html', import.meta.url), 'utf8').replace(/<script[^>]*><\/script>/g, '');
+  const html = readFileSync(new URL('../src/reader.html', import.meta.url), 'utf8');
   // (An https address: JSDOM's history can't move within a chrome-extension: one.)
   const dom = new JSDOM(html, { url: `https://narro.test/reader.html${search}` });
   const { window } = dom;

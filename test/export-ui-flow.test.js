@@ -111,7 +111,7 @@ function world() {
 }
 
 async function openTab(w) {
-  const html = readFileSync('src/options.html', 'utf8').replace(/<script[^>]*><\/script>/g, '');
+  const html = readFileSync('src/options.html', 'utf8');
   const { window } = new JSDOM(html, { url: 'chrome-extension://narro/options.html#export', pretendToBeVisual: true });
   const downloads = [];
   window.HTMLAnchorElement.prototype.click = function click() { downloads.push([this.download, this.href]); };

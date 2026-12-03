@@ -18,7 +18,7 @@ const VIEW = { active: true, current: { id: 'a', phase: 'reading' }, items: ITEM
 // Chrome would.
 async function page({ popup = false, view = VIEW, paused = false, canAdd = true, answer = () => ({ ok: true }) } = {}) {
   const file = popup ? 'popup.html' : 'options.html';
-  const html = readFileSync(`src/${file}`, 'utf8').replace(/<script[^>]*><\/script>/g, '');
+  const html = readFileSync(`src/${file}`, 'utf8');
   const dom = new JSDOM(html, { url: `chrome-extension://narro/${file}`, pretendToBeVisual: true });
   const { window } = dom;
   const sent = [];
