@@ -44,13 +44,23 @@ const SITES = {
   },
 };
 
-function chatPage(site, { rows = null, settings = { engine: 'openai', openai: { model: 'gpt-4o-mini-tts' }, highlightWords: true, autoScroll: false } } = {}) {
+const OPENAI = { engine: 'openai', openai: { model: 'gpt-4o-mini-tts' }, highlightWords: true, autoScroll: false };
+
+function chatPage(site, { rows = null, settings = OPENAI, url = site.url, main = null } = {}) {
   const body = rows ?? (site.row('1', `<p data-first>The <b>copper bridge</b> crosses the river.</p>`) + site.row('2', `<p data-last>Wild <i>swans</i> return to the valley.</p>`));
-  const dom = new JSDOM(`<!doctype html><html lang="en"><head><style>${SR_ONLY}</style></head><body><main><div>Fixture navigation.</div>
-    <div id="pane">${site.chat(body)}</div><div role="textbox" contenteditable="true">${DRAFT}</div></main></body></html>`, {
-    url: site.url, runScripts: 'outside-only', pretendToBeVisual: true,
+  main ??= `<div>Fixture navigation.</div><div id="pane">${site.chat(body)}</div><div role="textbox" contenteditable="true">${DRAFT}</div>`;
+  const dom = new JSDOM(`<!doctype html><html lang="en"><head><style>${SR_ONLY}</style></head><body><main>${main}</main></body></html>`, {
+    url, runScripts: 'outside-only', pretendToBeVisual: true,
   });
   const { window } = dom;
+  // The player's shadow root opened, to read its status line; the page's watchers counted.
+  const attachShadow = window.Element.prototype.attachShadow;
+  window.Element.prototype.attachShadow = function (options) { return attachShadow.call(this, { ...options, mode: 'open' }); };
+  const watching = { made: 0, active: 0 };
+  window.MutationObserver = class extends window.MutationObserver {
+    observe(...args) { watching.made += 1; watching.active += 1; return super.observe(...args); }
+    disconnect() { watching.active -= 1; return super.disconnect(); }
+  };
   const listeners = new Set();
   const messages = [];
   window.structuredClone = structuredClone;
@@ -89,7 +99,8 @@ function chatPage(site, { rows = null, settings = { engine: 'openai', openai: { 
   const states = () => messages.filter((m) => m.type === 'reader-state').map((m) => m.status);
   const info = () => window.document.getElementById('ai-reader-host')?.shadowRoot?.querySelector('.info .text')?.textContent ?? null;
   const $ = (selector) => window.document.querySelector(selector);
-  return { dom, window, $, messages, deliver, event, control, spoken, mark, shown, states, info };
+  const status = () => states().at(-1);
+  return { dom, window, $, messages, deliver, event, control, spoken, mark, shown, states, status, info, watching };
 }
 
 // A clip's word timings as the offscreen document sends them: a word every half second.
@@ -115,3 +126,189 @@ for (const [name, site] of Object.entries(SITES)) {
     }
   });
 }
+
+// --- A chat drawing its text again ----------------------------------------------------------------
+
+// Starts reading and plays the first clip up to its second word ("copper").
+async function readToSecondWord(page) {
+  page.control('toggle');
+  await until(() => page.spoken().length === 1, 'the first clip');
+  const speak = page.spoken()[0];
+  page.event({ event: 'started', seq: speak.seq });
+  page.event({ event: 'words', seq: speak.seq, ...timingsFor(speak.text) });
+  page.event({ event: 'progress', seq: speak.seq, time: 0.6, duration: 3 });
+  assert.equal(page.shown('word'), 'copper');
+  return speak;
+}
+
+const inside = (range, el) => !!range && el.contains(range.startContainer) && el.contains(range.endContainer);
+
+for (const [name, site] of Object.entries(SITES)) {
+  test(`${name}: marks follow a message drawn again, even paused; changed text pauses the reading, and Play reads the page as it is now`, async () => {
+    const page = chatPage(site);
+    try {
+      await readToSecondWord(page);
+      page.control('pause');
+      await until(() => page.status() === 'paused', 'paused');
+
+      // Drawn again with the same text, while paused (nothing reports progress meanwhile).
+      const old = page.$('[data-first]');
+      old.replaceWith(old.cloneNode(true));
+      await until(() => inside(page.mark('word'), page.$('[data-first]')), 'the word marked in the new paragraph');
+      assert.equal(page.shown('sentence'), FIRST);
+      assert.ok(inside(page.mark('sentence'), page.$('[data-first]')));
+      assert.equal(page.shown('word'), 'copper');
+      assert.equal(page.spoken().length, 1, 'nothing read again');
+
+      // On to the second message; its text is then replaced while it's read.
+      page.control('seek-paragraph', { paragraphIndex: 1 });
+      await until(() => page.spoken().length === 2, 'the second clip');
+      const second = page.spoken()[1];
+      assert.equal(second.text, LAST);
+      page.event({ event: 'started', seq: second.seq });
+      await until(() => page.status() === 'playing', 'playing');
+      page.$('[data-last]').textContent = 'A different message replaced this one.';
+      await until(() => page.status() === 'paused', 'paused on the changed message');
+      assert.ok(page.messages.some((m) => m.type === 'pause'), 'the voice paused');
+      await until(() => /changed/.test(page.info() ?? ''), 'the status line saying why');
+      assert.equal(page.shown('sentence'), null, 'no mark on text that is not what was read');
+      // The rest of the old clip's reports change nothing.
+      page.event({ event: 'ended', seq: second.seq });
+      await wait(50);
+      assert.equal(page.spoken().length, 2, 'the replaced text is not read on its own');
+
+      page.control('toggle');
+      await until(() => page.spoken().length === 3, 'reading on after Play');
+      assert.equal(page.spoken()[2].text, 'A different message replaced this one.', 'from the page as it is now, where it changed');
+      for (const text of FORBIDDEN) assert.ok(!page.spoken().some((m) => m.text.includes(text)), text);
+    } finally {
+      page.control('stop');
+      page.dom.window.close();
+    }
+  });
+}
+
+test('drawn again while playing, the marks move to the new text and the voice reads on undisturbed', async () => {
+  const page = chatPage(SITES.discord);
+  try {
+    const speak = await readToSecondWord(page);
+    const old = page.$('[data-first]');
+    old.replaceWith(old.cloneNode(true));
+    await until(() => inside(page.mark('sentence'), page.$('[data-first]')), 'the sentence marked anew');
+    page.event({ event: 'progress', seq: speak.seq, time: 1.1, duration: 3 });
+    assert.equal(page.shown('word'), 'bridge');
+    assert.ok(inside(page.mark('word'), page.$('[data-first]')));
+    assert.equal(page.status(), 'playing');
+    assert.equal(page.spoken().length, 1);
+    assert.ok(!page.messages.some((m) => m.type === 'pause'));
+  } finally {
+    page.control('stop');
+    page.dom.window.close();
+  }
+});
+
+test('a message taken off the page while read loses its marks but is read on; they come back with it', async () => {
+  const page = chatPage(SITES.discord);
+  try {
+    await readToSecondWord(page);
+    const row = page.$('#chat-messages-123-1');
+    const parent = row.parentElement;
+    row.remove(); // scrolled far away: the chat keeps only the messages near the view
+    await until(() => page.shown('sentence') === null, 'the marks gone');
+    assert.equal(page.status(), 'playing', 'not paused: nothing different is read');
+    parent.prepend(row.cloneNode(true));
+    await until(() => inside(page.mark('sentence'), page.$('[data-first]')), 'the marks back on the message drawn again');
+    assert.equal(page.spoken().length, 1);
+  } finally {
+    page.control('stop');
+    page.dom.window.close();
+  }
+});
+
+test('a chat that goes on while it is read is read on as it now is, never twice; a last unfinished line waits until it stops changing', async () => {
+  const site = SITES.discord;
+  const rows = site.row('1', `<p>${FIRST}</p>`) + site.row('2', '<p id="streaming">Wild swans return to the valley. They stay until the</p>');
+  const page = chatPage(site, { rows });
+  const play = async (count) => {
+    await until(() => page.spoken().length === count, `clip ${count}`);
+    const speak = page.spoken()[count - 1];
+    page.event({ event: 'started', seq: speak.seq });
+    return speak;
+  };
+  try {
+    page.control('toggle');
+    let speak = await play(1);
+    assert.deepEqual([speak.text, ...speak.prefetch], [FIRST, 'Wild swans return to the valley.'], 'the unfinished sentence is left for later');
+    // The reply streams on, and someone else writes, while the first clip is read.
+    page.$('#streaming').firstChild.appendData(' spring ends.');
+    page.$('ol').insertAdjacentHTML('beforeend', site.row('3', '<p>Then they fly south. See you soon</p>'));
+    await wait(150);
+    page.event({ event: 'ended', seq: speak.seq });
+    speak = await play(2);
+    assert.equal(speak.text, 'Wild swans return to the valley.');
+    page.event({ event: 'ended', seq: speak.seq });
+    await wait(300); // the pause between paragraphs
+    speak = await play(3);
+    assert.equal(speak.text, 'They stay until the spring ends.');
+    page.event({ event: 'ended', seq: speak.seq });
+    await wait(300);
+    speak = await play(4);
+    assert.equal(speak.text, 'Then they fly south.');
+    page.event({ event: 'ended', seq: speak.seq });
+    // "See you soon" hasn't changed since it was seen: the message is finished, and it's read too.
+    speak = await play(5);
+    assert.equal(speak.text, 'See you soon');
+    page.event({ event: 'ended', seq: speak.seq });
+    await until(() => page.info() === 'Finished', 'the end');
+    const texts = page.spoken().map((m) => m.text);
+    assert.equal(new Set(texts).size, texts.length, 'nothing read twice');
+  } finally {
+    page.control('stop');
+    page.dom.window.close();
+  }
+});
+
+test('the chat is watched only while it is read, and an ordinary page is not watched at all', async () => {
+  const chatting = chatPage(SITES.claude);
+  try {
+    assert.equal(chatting.watching.made, 0);
+    await readToSecondWord(chatting);
+    assert.equal(chatting.watching.active, 1, 'watched while reading');
+    chatting.control('stop');
+    assert.equal(chatting.watching.active, 0, 'and no longer once stopped');
+  } finally {
+    chatting.dom.window.close();
+  }
+  const article = chatPage(SITES.discord, { url: 'https://example.com/story', main: '<p data-first>The <b>copper bridge</b> crosses the river.</p><p>Wild swans return to the valley.</p>' });
+  try {
+    const speak = await readToSecondWord(article);
+    assert.equal(article.watching.made, 0, 'no watcher on an ordinary page');
+    // Drawn again all the same: the next report from the voice finds it.
+    const old = article.$('[data-first]');
+    old.replaceWith(old.cloneNode(true));
+    article.event({ event: 'progress', seq: speak.seq, time: 1.1, duration: 3 });
+    await until(() => inside(article.mark('word'), article.$('[data-first]')), 'the word on the new paragraph');
+    assert.equal(article.shown('word'), 'bridge');
+  } finally {
+    article.control('stop');
+    article.dom.window.close();
+  }
+});
+
+test('a selection whose text changes stops, saying to select it again', async () => {
+  const page = chatPage(SITES.gemini);
+  try {
+    const p = page.$('[data-last]');
+    page.window.getSelection().selectAllChildren(p);
+    page.control('selection');
+    await until(() => page.spoken().length === 1, 'the selection read');
+    assert.equal(page.spoken()[0].text, LAST);
+    page.event({ event: 'started', seq: page.spoken()[0].seq });
+    p.textContent = 'Something else entirely.';
+    await until(() => page.status() === 'idle', 'stopped');
+    await until(() => /Select it again/.test(page.info() ?? ''), 'the status line saying why');
+  } finally {
+    page.control('stop');
+    page.dom.window.close();
+  }
+});

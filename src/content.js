@@ -1,7 +1,9 @@
 // Content script: builds the reading list, drives sentence-by-sentence playback,
 // highlights the current sentence and shows the floating player.
-import { buildSentences, sentenceAt, sentencesIn, sentencesOf } from './text.js';
+import { buildSentences, extractBlocks, isCompleteSentence, sentenceAt, sentencesIn, sentencesOf } from './text.js';
 import { automaticText } from './reading-scope.js';
+import { chatSite } from './chat.js';
+import { anchored, relocate } from './rebind.js';
 import { readerBlocks } from './reader-doc.js';
 import { getSettings, speechFields, GEMINI_VOICES, KITTEN_VOICES, KOKORO_VOICES, OPENAI_VOICES, SUPERTONIC_VOICES } from './settings.js';
 import { createKindleReader, isKindleUrl, visualSentenceAt } from './kindle.js';
@@ -13,7 +15,7 @@ import { browserFacts, classifyError, diagnosticFacts, diagnosticsText, httpStat
 import { createPlayer } from './player.js';
 import { fallbackPrefs, fallbackCard, fallbackQuestion } from './fallback.js';
 import { locateInChunk, wordAt } from './word-timing.js';
-import { wordRange } from './word-ranges.js';
+import { sentenceIntact, wordRange } from './word-ranges.js';
 import { displayOf, pageCss, paragraphFill, FORCED_COLOURS } from './reading-display.js';
 import { createRuler, fadeColours } from './display-page.js';
 import { serverCost } from './local-profiles.js';
@@ -54,6 +56,12 @@ function main() {
     toMain: false, // the next clip goes back to the main voice (fallback.js fallbackPrefs goBack)
     words: null, // the clip's word timings (word-timing.js): { source, words }
     word: null, // the word a system voice last said it started: { start, end } in the clip's text
+    // Where the reading list came from, to read it again when the page redraws it (rebind.js):
+    // { selection, root (a selection's), site (chat.js), chat (its messages were found), options }.
+    scope: null,
+    stale: false, // the text being read changed on the page: reading paused, and starts again from the page
+    unbound: false, // the text being read was taken off the page (a chat scrolled away): no marks until it's back
+    heldBack: [], // a chat's last sentence left out as maybe still being written (text.js sentencesOf dropped)
   };
   // The reading list as paragraphs (paragraphs.js), worked out again only when the list changes.
   let layoutCache = { sentences: null, paragraphs: [], offsets: [0] };
@@ -148,7 +156,9 @@ function main() {
     const keys = new Map();
     const byBlock = new Map();
     state.sentences.forEach((s, i) => {
-      if (!s?.range || !s.el) return;
+      // A sentence the page has since drawn again (rebind.js) is left as it is: its Range may now
+      // cover other text.
+      if (!s?.range || !s.el || !anchored(s)) return;
       if (!byBlock.has(s.el)) byBlock.set(s.el, fadeColours(s.el));
       const found = byBlock.get(s.el);
       if (!found) return;
@@ -188,6 +198,12 @@ function main() {
   function markRest(i) {
     const s = state.sentences[i];
     if (!s) return;
+    if (!anchored(s)) {
+      // Not where it was on the page (rebind.js): no marks until it's found again.
+      CSS.highlights.delete('ai-reader-block');
+      ruler?.hide();
+      return;
+    }
     markBlock(s);
     fadeAllBut(i);
     if (!display.ruler) return;
@@ -206,17 +222,27 @@ function main() {
     CSS.highlights.set('ai-reader-block', new Highlight(block));
   }
 
-  function highlight(i) {
+  // `scroll`: follow the sentence if it's out of view (settings.autoScroll); not when only its marks
+  // are put back after the page drew it again.
+  function highlight(i, { scroll = true } = {}) {
     const s = state.sentences[i];
     if (kindle) return kindle.highlight(upcoming ? null : s);
     if (!s || !globalThis.CSS?.highlights) return;
+    if (!anchored(s)) {
+      // Its Range may now cover other text: no marks rather than wrong ones (see checkMarks).
+      CSS.highlights.delete('ai-reader-sentence');
+      clearWord();
+      markRest(i);
+      scheduleCheck();
+      return;
+    }
     const sentenceHl = new Highlight(s.range);
     sentenceHl.priority = 1;
     CSS.highlights.set('ai-reader-sentence', sentenceHl);
     // A word shown in the sentence before isn't the ruler's line any more.
     if (shownWordRange && s.range.comparePoint?.(shownWordRange.startContainer, shownWordRange.startOffset) !== 0) shownWordRange = null;
     markRest(i);
-    if (state.settings?.autoScroll) scrollToRange(s.range);
+    if (scroll && state.settings?.autoScroll) scrollToRange(s.range);
   }
 
   forcedColours?.addEventListener?.('change', () => {
@@ -286,7 +312,7 @@ function main() {
     const at = locateInChunk(state.sentences, chunk.start, chunk.end, start);
     if (!at) return -1;
     const sentence = state.sentences[at.sentence];
-    const range = wordRange(sentence, at.offset, Math.min(sentence.text.length, at.offset + end - start));
+    const range = anchored(sentence) ? wordRange(sentence, at.offset, Math.min(sentence.text.length, at.offset + end - start)) : null;
     shownWordRange = range;
     if (range) {
       const word = new Highlight(range);
@@ -356,9 +382,13 @@ function main() {
   // On a chat, only the end of its last message is checked for a sentence still being written.
   function build() {
     const scope = automaticText(document, location);
+    const dropped = [];
     state.sentences = sentencesOf(scope.blocks, {
-      lang: pageLang(), skipIncompleteLast: state.settings.skipIncompleteLast, lastBlockOnly: scope.chat, ...scope.options,
+      lang: pageLang(), skipIncompleteLast: state.settings.skipIncompleteLast, lastBlockOnly: scope.chat, dropped, ...scope.options,
     });
+    state.scope = { selection: false, root: null, site: scope.site, chat: scope.chat, options: scope.options };
+    state.heldBack = dropped.map((s) => s.text);
+    pageChanged = false;
   }
 
   // Just the selected text. Its sentences come from the part of the page around it rather than the
@@ -369,7 +399,10 @@ function main() {
     let root = selection.commonAncestorContainer;
     if (root.nodeType !== Node.ELEMENT_NODE) root = root.parentElement;
     root = root?.closest('p, blockquote, li, dd, td, th, div, article, section, main') || document.body;
-    state.sentences = sentencesIn(buildSentences(root, { lang: pageLang(), skipIncompleteLast: false, skipClipped: true }), selection);
+    const options = { skipClipped: true };
+    state.sentences = sentencesIn(buildSentences(root, { lang: pageLang(), skipIncompleteLast: false, ...options }), selection);
+    state.scope = { selection: true, root, site: chatSite(location), chat: false, options };
+    state.heldBack = [];
   }
 
   // The selected text on the page, as a Range, or null.
@@ -470,15 +503,20 @@ function main() {
     if (state.preparing) return;
     holdLifeline();
     if (kindle && i === state.sentences.length && i > 0 && state.settings?.autoTurnPages) return nextKindlePage();
+    // Reading on through a chat: what it says now after the sentence just read (refreshTail).
+    if (!first && i > 0 && followsChat()) refreshTail(i - 1, { end: i >= state.sentences.length });
     if (i < 0 || i >= state.sentences.length) return finish();
+    const quick = first || state.quick > 0;
+    let end = chunkEnd(state.sentences, i, { first: quick, single: singleSentence(), limits: limits() });
     state.idx = i;
+    // The clip's text must still be on the page as it was found, or be found again (rebind.js).
+    if (!kindle && !ensureBound(i, end)) return;
+    state.stale = false;
     voidDecision(); // reading moved on: a question about a backup no longer applies
     clearError();
     rememberPosition();
-    const quick = first || state.quick > 0;
     state.quick = first ? QUICK_START_CLIPS - 1 : Math.max(0, state.quick - 1);
     let start = i;
-    let end = chunkEnd(state.sentences, i, { first: quick, single: singleSentence(), limits: limits() });
     state.chunk = { start, end };
     const seq = ++state.seq;
     state.words = null;
@@ -651,6 +689,198 @@ function main() {
     }
   }
 
+  // --- The page drawing its text again -----------------------------------------------------------
+  // Chat apps draw a message anew when it changes, or when it's scrolled back into view: the Ranges
+  // of the reading list then point at nothing, or at other text. The sentences being read are found
+  // again (rebind.js) and their marks put back; if their text changed, or can't be told apart from
+  // other text, the reading pauses there (contentChanged), and Play reads the page as it is now.
+  // On a chat site the page is watched while reading; elsewhere the voice's reports and each clip
+  // check the marks, which costs nothing while the page stands still.
+
+  const CHECK_DELAY_MS = 100; // the page's changes in a burst (a reply streaming in) are checked once
+  const RETRY_DELAY_MS = 1000; // while the text being read isn't on the page at all
+  const CLIP_EVENTS = new Set(['started', 'nearly-ended', 'progress', 'words', 'word', 'ended']);
+  let observer = null;
+  let checkTimer = 0;
+  let pageChanged = false; // the page changed since its text was last read (refreshTail)
+
+  const followsChat = () => !kindle && !!state.scope && !state.scope.selection && state.scope.chat;
+
+  function watchPage() {
+    const want = !kindle && state.status !== 'idle' && !!state.scope?.site && typeof MutationObserver === 'function';
+    if (want && !observer) {
+      observer = new MutationObserver(() => {
+        pageChanged = true;
+        scheduleCheck();
+      });
+      observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    } else if (!want && observer) {
+      observer.disconnect();
+      observer = null;
+      clearTimeout(checkTimer);
+      checkTimer = 0;
+    }
+  }
+
+  function scheduleCheck() {
+    if (checkTimer || kindle) return;
+    checkTimer = setTimeout(checkMarks, state.unbound ? RETRY_DELAY_MS : CHECK_DELAY_MS);
+  }
+
+  // Whether the clip being read (and the sentence marked) is still on the page where it was found.
+  function checkMarks() {
+    checkTimer = 0;
+    if (kindle || state.status === 'idle' || state.preparing || state.stale || !state.chunk || !state.scope) return;
+    const from = Math.min(state.chunk.start, state.idx);
+    const to = Math.max(state.chunk.end, state.idx);
+    if (!state.unbound && intact(from, to)) return;
+    const found = rebindRange(from, to);
+    if (found === 'ok') remark();
+    else if (found === 'absent') unmark();
+    else contentChanged();
+  }
+
+  function intact(from, to) {
+    for (let n = from; n <= to; n++) if (!sentenceIntact(state.sentences[n])) return false;
+    return true;
+  }
+
+  // Before a clip is read: its sentences as they are on the page. False if they changed there (the
+  // reading is paused); a clip whose message was taken off the page is read without marks.
+  function ensureBound(from, to) {
+    if (!state.scope || intact(from, to)) return true;
+    const found = rebindRange(from, to);
+    if (found === 'ok' || found === 'absent') return true;
+    contentChanged();
+    return false;
+  }
+
+  // Finds sentences from..to again on the page (rebind.js): 'ok' once their Ranges are the page's
+  // new ones, else the problem. Only their messages are read again while those are still on the page.
+  function rebindRange(from, to) {
+    const list = state.sentences;
+    const part = list.slice(from, to + 1);
+    // A repeated sentence is told apart by its place among its twins only where the list holds all of
+    // them: the whole text read (not a selection's part), or, read again in part, one keyed message.
+    const ranked = !state.scope.selection;
+    let found = { problem: 'changed' };
+    const roots = [...new Set(part.map((s) => s.root))];
+    if (!state.scope.selection && state.scope.chat && roots.every((root) => root?.isConnected)) {
+      const fresh = freshText(roots.map((el) => ({ el, key: part.find((s) => s.root === el).key })));
+      found = relocate(list, from, to, fresh, { ranked: part.every((s) => s.key != null) });
+    }
+    if (found.problem) found = relocate(list, from, to, freshText(), { ranked });
+    if (found.problem) {
+      state.unbound = found.problem === 'absent';
+      return found.problem;
+    }
+    const next = list.slice();
+    found.sentences.forEach((sentence, n) => { next[from + n] = sentence; });
+    state.sentences = next;
+    state.unbound = false;
+    return 'ok';
+  }
+
+  // The page's text read again as sentences, none dropped: from `roots` (some of a chat's messages),
+  // or the whole text the reading came from.
+  function freshText(roots = null) {
+    const { scope } = state;
+    const read = (blocks, options) => sentencesOf(blocks, { lang: pageLang(), skipIncompleteLast: false, ...options });
+    if (roots) return read(extractBlocks(roots, scope.options), scope.options);
+    if (scope.selection) return read(extractBlocks(scope.root?.isConnected ? scope.root : document.body, scope.options), scope.options);
+    const text = automaticText(document, location);
+    return read(text.blocks, text.options);
+  }
+
+  // The sentence's marks again, where the page has it now: without scrolling (nothing moved for the
+  // reader), and the word where the voice is.
+  function remark() {
+    if (state.status === 'idle') return;
+    highlight(state.idx, { scroll: false });
+    shownWord = -1;
+    if (timedWords()) followWords(clockNow());
+    else if (state.word) systemWord(state.word.start, state.word.end);
+  }
+
+  // The text being read isn't on the page (scrolled away and taken off it): its marks go, the voice
+  // reads on, and they come back when it's there again.
+  function unmark() {
+    CSS.highlights?.delete('ai-reader-sentence');
+    CSS.highlights?.delete('ai-reader-block');
+    clearFade();
+    ruler?.hide();
+    clearWord();
+    scheduleCheck();
+  }
+
+  // The text being read changed on the page, or can't be told apart from other text any more: the
+  // reading pauses there rather than carry on with text that isn't the page's (a selection, which
+  // can't be read again, stops). Play reads the page as it is now (recover).
+  function contentChanged() {
+    clearTimeout(checkTimer);
+    checkTimer = 0;
+    if (state.selectionOnly) {
+      stop();
+      ui.setInfo('The selected text changed. Select it again to read it.');
+      return;
+    }
+    state.stale = true;
+    state.unbound = false;
+    if (state.status === 'playing' || state.status === 'loading') {
+      setStatus('paused');
+      send({ type: 'pause' });
+    }
+    clearHighlight();
+    ui.setInfo(state.scope?.chat ? 'This message changed. Press play to read on from here.' : 'The text changed here. Press play to read on.');
+  }
+
+  // After contentChanged: the page's text as it is now, and where to read on in it: the sentence that
+  // was being read if it's still there, else just after the last one before it that is.
+  function relocateAfterChange() {
+    const old = state.sentences;
+    const at = state.idx;
+    state.stale = false;
+    build();
+    for (let k = at; k >= 0 && k >= at - 50; k--) {
+      const found = relocate(old, k, k, state.sentences);
+      if (!found.problem) return Math.min(found.indexes[0] + (k === at ? 0 : 1), state.sentences.length - 1);
+    }
+    return firstVisibleSentence();
+  }
+
+  function recover(step = 0) {
+    const i = relocateAfterChange();
+    if (!state.sentences.length) return fail('No readable text found on this page.', { code: 'no-text' });
+    play(Math.max(0, Math.min(state.sentences.length - 1, i + step)));
+  }
+
+  // Reading on through a chat (not a selection), after sentence `last`: the rest of the list becomes
+  // what the chat says after it now (messages that came since, a reply that went on), while what was
+  // read stays as it was read, so nothing is read twice. At the `end` of the list, a sentence held
+  // back as maybe still being written is read if it hasn't changed since (the reply is finished).
+  function refreshTail(last, { end = false } = {}) {
+    if (!pageChanged && !(end && state.heldBack.length)) return;
+    pageChanged = false;
+    const text = automaticText(document, location);
+    if (!text.chat) return;
+    const fresh = sentencesOf(text.blocks, { lang: pageLang(), skipIncompleteLast: false, ...text.options });
+    const found = relocate(state.sentences, last, last, fresh);
+    if (found.problem) return; // not certainly there: the list stays as it is
+    const [at] = found.indexes;
+    let cut = fresh.length;
+    if (state.settings?.skipIncompleteLast) {
+      const lastBlock = fresh[cut - 1]?.blockIndex;
+      while (cut > at + 1 && !isCompleteSentence(fresh[cut - 1].text) && fresh[cut - 1].blockIndex === lastBlock) cut--;
+    }
+    const held = fresh.slice(cut).map((s) => s.text);
+    if (end && cut === at + 1 && held.length && held.join('\n') === state.heldBack.join('\n')) cut = fresh.length;
+    state.heldBack = fresh.slice(cut).map((s) => s.text);
+    // Paragraph numbers carry on from the list's (chunks.js startsNewBlock tells paragraphs apart by them).
+    const shift = state.sentences[last].blockIndex - fresh[at].blockIndex;
+    const tail = fresh.slice(at + 1, cut).map((s) => ({ ...s, blockIndex: s.blockIndex + shift }));
+    state.sentences = [...state.sentences.slice(0, last), found.sentences[0], ...tail];
+  }
+
   function pause() {
     if (state.status !== 'playing' && state.status !== 'loading') return;
     setStatus('paused');
@@ -660,6 +890,7 @@ function main() {
   async function resume() {
     if (state.status !== 'paused') return;
     if (state.decision) return ui.showNotice({ ...state.decision.card, dismissible: false }); // answer first
+    if (state.stale) return recover(); // the paused clip's text isn't on the page any more
     setStatus('loading');
     const res = await send({ type: 'resume', seq: state.seq });
     if (!res?.resumed) play(state.idx); // audio was lost (e.g. offscreen page closed while paused)
@@ -872,6 +1103,8 @@ function main() {
     state.preparing = false;
     state.seq++;
     state.chunk = null;
+    state.stale = false;
+    state.unbound = false;
     state.fallback = null; // the next reading starts with the main voice (unless one is kept)
     voidDecision();
     ui.clearNotice(); // a note about a backup was about this reading
@@ -921,10 +1154,12 @@ function main() {
   }
 
   function next() {
+    if (state.stale) return recover(1);
     if (state.idx + 1 < state.sentences.length) play(state.idx + 1);
   }
 
   function prev() {
+    if (state.stale) return recover(-1);
     play(Math.max(0, state.idx - 1));
   }
 
@@ -933,6 +1168,7 @@ function main() {
   // since the popup asked (a Kindle page turned, say).
   function seekParagraph(paragraphIndex) {
     if (state.preparing || state.disconnected || !state.sentences.length) return { error: 'Nothing to jump to yet.' };
+    if (state.stale) relocateAfterChange(); // the page's paragraphs as they are now
     const start = paragraphStart(layout().paragraphs, paragraphIndex);
     if (start < 0) return { error: 'There is no such paragraph.' };
     if (state.picking) cancelPick();
@@ -1081,6 +1317,7 @@ function main() {
 
   function setStatus(status, { report = true } = {}) {
     state.status = status;
+    watchPage();
     // The word clock runs only while the voice is heard.
     if (status === 'playing') {
       if (clock.anchored && clock.at === null) clock.at = performance.now();
@@ -1175,6 +1412,8 @@ function main() {
       return;
     }
     if (msg.seq !== state.seq) return; // stale event from an earlier sentence
+    // The clip's text changed on the page (contentChanged): paused there; its last reports change nothing.
+    if (state.stale && CLIP_EVENTS.has(msg.event)) return;
     switch (msg.event) {
       case 'started':
         if (state.status !== 'paused') setStatus('playing');
@@ -1189,6 +1428,7 @@ function main() {
         followWords(msg.time);
         followProgress(msg.time, msg.duration);
         runWordClock();
+        if (!kindle && !anchored(state.sentences[state.idx])) scheduleCheck(); // the page drew it again
         break;
       case 'levels':
         ui.setLevels(msg.levels);
@@ -1202,6 +1442,7 @@ function main() {
       case 'word':
         state.word = { start: msg.start, end: msg.end };
         systemWord(msg.start, msg.end);
+        if (!kindle && !anchored(state.sentences[state.idx])) scheduleCheck();
         break;
       case 'buffer':
         ui.setBuffer(msg);
