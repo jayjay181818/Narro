@@ -1,6 +1,7 @@
 // Content script: builds the reading list, drives sentence-by-sentence playback,
 // highlights the current sentence and shows the floating player.
-import { buildSentences, extractBlocks, findContentRoot, sentenceAt, sentencesIn } from './text.js';
+import { buildSentences, sentenceAt, sentencesIn, sentencesOf } from './text.js';
+import { automaticText } from './reading-scope.js';
 import { readerBlocks } from './reader-doc.js';
 import { getSettings, speechFields, GEMINI_VOICES, KITTEN_VOICES, KOKORO_VOICES, OPENAI_VOICES, SUPERTONIC_VOICES } from './settings.js';
 import { createKindleReader, isKindleUrl, visualSentenceAt } from './kindle.js';
@@ -351,19 +352,24 @@ function main() {
   // The language words are found in for word timings: Kindle pages are read as English (kindle.read).
   const readingLang = () => (kindle ? 'en' : pageLang());
 
+  // The page's own text (reading-scope.js: a chat's messages, or the article), as the reading list.
+  // On a chat, only the end of its last message is checked for a sentence still being written.
   function build() {
-    const root = findContentRoot();
-    state.sentences = buildSentences(root, { lang: pageLang(), skipIncompleteLast: state.settings.skipIncompleteLast });
+    const scope = automaticText(document, location);
+    state.sentences = sentencesOf(scope.blocks, {
+      lang: pageLang(), skipIncompleteLast: state.settings.skipIncompleteLast, lastBlockOnly: scope.chat, ...scope.options,
+    });
   }
 
   // Just the selected text. Its sentences come from the part of the page around it rather than the
   // main article, so text in a sidebar or a post can be read too; a sentence it only partly covers
-  // is cut to the selection. A last sentence without a full stop is kept: it was chosen.
+  // is cut to the selection. A last sentence without a full stop is kept: it was chosen. Text in a
+  // text box is read if selected, but not visually hidden text, which can't be seen to be.
   function buildSelection(selection) {
     let root = selection.commonAncestorContainer;
     if (root.nodeType !== Node.ELEMENT_NODE) root = root.parentElement;
     root = root?.closest('p, blockquote, li, dd, td, th, div, article, section, main') || document.body;
-    state.sentences = sentencesIn(buildSentences(root, { lang: pageLang(), skipIncompleteLast: false }), selection);
+    state.sentences = sentencesIn(buildSentences(root, { lang: pageLang(), skipIncompleteLast: false, skipClipped: true }), selection);
   }
 
   // The selected text on the page, as a Range, or null.
@@ -764,7 +770,7 @@ function main() {
   function readerText() {
     if (kindle) return { code: 'unsupported-page' }; // pictures of pages, recognised as they're read
     if (isPdf()) return { code: 'pdf', url: location.href };
-    const { blocks, truncated } = readerBlocks(extractBlocks(findContentRoot()));
+    const { blocks, truncated } = readerBlocks(automaticText(document, location).blocks);
     if (!blocks.length) return { code: 'no-text' };
     return { url: location.href, title: document.title, lang: document.documentElement.lang || '', blocks, truncated };
   }
