@@ -18,6 +18,7 @@ import { locateInChunk, wordAt } from './word-timing.js';
 import { sentenceIntact, wordRange } from './word-ranges.js';
 import { displayOf, pageCss, paragraphFill, FORCED_COLOURS } from './reading-display.js';
 import { createRuler, fadeColours } from './display-page.js';
+import { keepInView, visibleBox } from './follow-scroll.js';
 import { serverCost } from './local-profiles.js';
 import MODELS from './models.json';
 
@@ -223,8 +224,9 @@ function main() {
   }
 
   // `scroll`: follow the sentence if it's out of view (settings.autoScroll); not when only its marks
-  // are put back after the page drew it again.
-  function highlight(i, { scroll = true } = {}) {
+  // are put back after the page drew it again. `gentle`: reading starts or jumps here, where the
+  // reader may be looking: if it can be seen, nothing moves (follow-scroll.js).
+  function highlight(i, { scroll = true, gentle = false } = {}) {
     const s = state.sentences[i];
     if (kindle) return kindle.highlight(upcoming ? null : s);
     if (!s || !globalThis.CSS?.highlights) return;
@@ -242,7 +244,7 @@ function main() {
     // A word shown in the sentence before isn't the ruler's line any more.
     if (shownWordRange && s.range.comparePoint?.(shownWordRange.startContainer, shownWordRange.startOffset) !== 0) shownWordRange = null;
     markRest(i);
-    if (scroll && state.settings?.autoScroll) scrollToRange(s.range);
+    if (scroll && state.settings?.autoScroll) keepInView(s.range, s.el, { gentle, reduced: reducedMotion() });
   }
 
   forcedColours?.addEventListener?.('change', () => {
@@ -320,6 +322,11 @@ function main() {
       CSS.highlights.set('ai-reader-word', word);
       // The ruler moves down line by line with the words.
       if (display.ruler && ruler) ruler.follow(range, sentence.el);
+      // So does the view, through a sentence too tall to be seen whole, unless the reader just
+      // scrolled away themselves, or the marks are only being put back (remark).
+      if (state.settings?.autoScroll && !quietMarks && performance.now() - userScrolledAt > USER_SCROLL_MS) {
+        keepInView(range, sentence.el, { sentence: sentence.range, reduced: reducedMotion() });
+      }
     } else {
       CSS.highlights.delete('ai-reader-word');
     }
@@ -364,13 +371,17 @@ function main() {
   // Absent in test DOMs.
   const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-  function scrollToRange(range) {
-    const rect = range.getBoundingClientRect();
-    const margin = 80;
-    if (rect.top < margin || rect.bottom > innerHeight - margin - 80) {
-      scrollBy({ top: rect.top - innerHeight / 3, behavior: reducedMotion() ? 'auto' : 'smooth' });
-    }
-  }
+  // The reader scrolling the page themselves: the view doesn't follow the words for a moment then.
+  const USER_SCROLL_MS = 3000;
+  let userScrolledAt = -Infinity;
+  let quietMarks = false; // marks put back where the page drew them again: the view stays put
+  const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+  const userScrolled = () => { userScrolledAt = performance.now(); };
+  addEventListener('wheel', userScrolled, { capture: true, passive: true });
+  addEventListener('touchmove', userScrolled, { capture: true, passive: true });
+  addEventListener('keydown', (e) => {
+    if (SCROLL_KEYS.has(e.key) && !isEditable(e.composedPath?.()[0] ?? e.target)) userScrolled();
+  }, { capture: true, passive: true });
 
   // --- Reading list -----------------------------------------------------------------------------
 
@@ -411,13 +422,24 @@ function main() {
     return sel && sel.rangeCount && !sel.isCollapsed ? sel.getRangeAt(0).cloneRange() : null;
   }
 
+  // Where reading starts on its own: the first sentence that can be seen (in the pane its text
+  // scrolls in, on a chat), preferring one whose first line is in view to one cut off at the top.
   function firstVisibleSentence() {
     if (kindle) return 0;
+    const panes = new Map();
+    const boxes = new Map();
+    let partly = -1;
     for (let i = 0; i < state.sentences.length; i++) {
-      const r = state.sentences[i].range.getBoundingClientRect();
-      if (r.bottom > 0 && r.top < innerHeight && r.width > 0) return i;
+      const s = state.sentences[i];
+      const r = s.range.getBoundingClientRect();
+      if (!(r.width > 0)) continue;
+      if (!boxes.has(s.el)) boxes.set(s.el, visibleBox(s.el, panes));
+      const box = boxes.get(s.el);
+      if (r.bottom <= box.top || r.top >= box.bottom) continue;
+      if (r.top >= box.top - 2) return i;
+      if (partly < 0) partly = i;
     }
-    return 0;
+    return Math.max(partly, 0);
   }
 
   function selectionStart() {
@@ -526,7 +548,7 @@ function main() {
     ui.newClip();
     if (first) ui.setBuffer({ total: 1 }); // empty until the offscreen document reports
     setStatus('loading');
-    highlight(i);
+    highlight(i, { gentle: first });
     if (first && !singleSentence()) {
       // Jumping into a clip that's still cached (going back, say): play it from this sentence.
       const clip = await cachedClip(i);
