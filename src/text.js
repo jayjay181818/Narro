@@ -307,7 +307,9 @@ export function sentencesOf(blocks, { lang = 'en', skipIncompleteLast = true, la
 
 /**
  * The sentences inside `selection` (a Range), for reading just the selected text: those it only
- * partly covers are cut to where it starts and ends, and those outside it are left out.
+ * partly covers are cut to where it starts and ends, and those outside it are left out. A cut
+ * sentence keeps its whole sentence's text (`whole`) and where in it the cut starts (`cutAt`), so
+ * the same part of it can be found again when the page draws it anew (rebind.js).
  */
 export function sentencesIn(sentences, selection) {
   const out = [];
@@ -330,10 +332,30 @@ export function sentencesIn(sentences, selection) {
     const cut = range.cloneRange();
     if (before < 0) cut.setStart(selection.startContainer, selection.startOffset);
     if (after > 0) cut.setEnd(selection.endContainer, selection.endOffset);
-    const text = readText(cut, sentence.root ? unreadTest(sentence.root, sentence.read) : null).replace(/\s+/g, ' ').trim();
-    if (/[\p{L}\p{N}]/u.test(text)) out.push({ ...sentence, text, range: cut, anchor: anchorOf(cut) });
+    const unread = sentence.root ? unreadTest(sentence.root, sentence.read) : null;
+    const text = readText(cut, unread).replace(/\s+/g, ' ').trim();
+    if (!/[\p{L}\p{N}]/u.test(text)) continue;
+    const cutAt = cutOffset(sentence, cut, text, unread);
+    out.push({ ...sentence, text, range: cut, anchor: anchorOf(cut), ...(cutAt >= 0 && { whole: sentence.text, cutAt }) });
   }
   return out;
+}
+
+// Where in `sentence`'s text the text of `cut` (part of its Range) starts, or -1 if that's unsure.
+function cutOffset(sentence, cut, text, unread) {
+  const whole = sentence.text;
+  const { range } = sentence;
+  const startCut = cut.startContainer !== range.startContainer || cut.startOffset !== range.startOffset;
+  if (!startCut) return whole.startsWith(text) ? 0 : -1;
+  const endCut = cut.endContainer !== range.endContainer || cut.endOffset !== range.endOffset;
+  if (!endCut) return whole.endsWith(text) ? whole.length - text.length : -1;
+  // Cut at both ends: after the text before the cut.
+  const before = range.cloneRange();
+  before.setEnd(cut.startContainer, cut.startOffset);
+  const at = readText(before, unread).replace(/\s+/g, ' ').trimStart().length;
+  for (const n of [at, at + 1, at - 1]) if (n >= 0 && whole.startsWith(text, n)) return n;
+  const first = whole.indexOf(text);
+  return first >= 0 && first === whole.lastIndexOf(text) ? first : -1;
 }
 
 // The text of `range` that's read: without what `unread` (unreadTest) leaves out, as the whole

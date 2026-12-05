@@ -75,3 +75,45 @@ test('a sentence a selection cut short is found inside the whole one, once', () 
   const found = relocate(list, 0, 1, fresh, { ranked: false });
   assert.deepEqual(found.sentences.map((s) => s.range.toString()), ['swans return to the valley.', 'They stay.']);
 });
+
+test('a selection cut short at both ends, or in a sentence like others, is found by its whole sentence and cut where it was', () => {
+  document.body.innerHTML = '<p>It is late. The <b>copper bridge</b> crosses the river. It is <i>old</i> and grey.</p><p>Wild swans return to the valley.</p>';
+  const select = (start, startOffset, end, endOffset) => {
+    const range = document.createRange();
+    range.setStart(start, startOffset);
+    range.setEnd(end, endOffset);
+    return range;
+  };
+  const p = document.querySelector('p');
+  const b = p.querySelector('b').firstChild;
+  const i = p.querySelector('i').firstChild;
+  // From "bridge" to "old": the second sentence's end, and the start of the third (which starts as the first does).
+  const across = sentencesIn(buildSentences(p, { skipIncompleteLast: false }), select(b, 7, i, 3));
+  assert.deepEqual(across.map((s) => [s.text, s.whole, s.cutAt]), [
+    ['bridge crosses the river.', 'The copper bridge crosses the river.', 11],
+    ['It is old', 'It is old and grey.', 0],
+  ]);
+  // Inside one sentence: "copper bridge cross".
+  const inside = sentencesIn(buildSentences(p, { skipIncompleteLast: false }), select(b, 0, p.childNodes[2], 6));
+  assert.deepEqual(inside.map((s) => [s.text, s.cutAt]), [['copper bridge cross', 4]]);
+
+  // Every text node drawn again, the same.
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) node.replaceWith(document.createTextNode(node.data));
+  const fresh = buildSentences(document.querySelector('p'), { skipIncompleteLast: false });
+  const found = relocate(across, 0, 1, fresh, { ranked: false });
+  assert.deepEqual(found.indexes, [1, 2]);
+  assert.deepEqual(found.sentences.map((s) => s.range.toString()), ['bridge crosses the river.', 'It is old']);
+  const [first, second] = found.sentences;
+  assert.equal(first.range.startContainer, p.querySelector('b').firstChild, 'it starts where the selection did');
+  assert.equal(first.range.startOffset, 7);
+  assert.equal(second.range.endContainer, p.querySelector('i').firstChild, 'and ends where it did');
+  assert.equal(second.range.endOffset, 3);
+  assert.ok(found.sentences.every(anchored) && found.sentences.every(sentenceIntact));
+  assert.equal(relocate(inside, 0, 0, fresh, { ranked: false }).sentences[0].range.toString(), 'copper bridge cross');
+  // The sentence it was cut from changed: it isn't taken for another that starts the same.
+  p.querySelector('i').textContent = 'new';
+  assert.equal(relocate(across, 1, 1, buildSentences(p, { skipIncompleteLast: false }), { ranked: false }).problem, 'changed');
+});

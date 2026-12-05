@@ -188,6 +188,74 @@ for (const [name, site] of Object.entries(SITES)) {
   });
 }
 
+for (const [name, site] of Object.entries(SITES)) {
+  test(`${name}: only the word's own text node drawn again, playing or paused: the word is marked on the new node; nothing is read again`, async () => {
+    const page = chatPage(site);
+    try {
+      const speak = await readToSecondWord(page); // "copper", in <b>
+      const b = page.$('[data-first] b');
+      b.firstChild.replaceWith(page.window.document.createTextNode(b.firstChild.data));
+      await until(() => page.mark('word')?.startContainer === b.firstChild, 'the word on the new node while playing');
+      assert.equal(page.shown('word'), 'copper');
+      assert.equal(page.shown('sentence'), FIRST);
+      assert.equal(page.status(), 'playing');
+
+      page.control('pause');
+      await until(() => page.status() === 'paused', 'paused');
+      b.firstChild.replaceWith(page.window.document.createTextNode(b.firstChild.data));
+      await until(() => page.mark('word')?.startContainer === b.firstChild, 'the word on the new node while paused');
+      assert.equal(page.shown('word'), 'copper');
+      assert.equal(page.shown('sentence'), FIRST);
+      assert.equal(page.status(), 'paused');
+
+      page.control('toggle');
+      await until(() => page.messages.some((m) => m.type === 'resume'), 'resumed');
+      page.event({ event: 'started', seq: speak.seq });
+      page.event({ event: 'progress', seq: speak.seq, time: 1.1, duration: 3 });
+      assert.equal(page.shown('word'), 'bridge');
+      assert.equal(page.mark('word').startContainer, b.firstChild);
+      assert.equal(page.spoken().length, 1, 'nothing read again');
+    } finally {
+      page.control('stop');
+      page.dom.window.close();
+    }
+  });
+}
+
+test('a word drawn again with different text in the middle of the sentence being read pauses the reading', async () => {
+  const page = chatPage(SITES.chatgpt);
+  try {
+    await readToSecondWord(page);
+    const b = page.$('[data-first] b');
+    b.firstChild.replaceWith(page.window.document.createTextNode('steel bridge'));
+    await until(() => page.status() === 'paused', 'paused');
+    assert.equal(page.shown('sentence'), null);
+    assert.equal(page.shown('word'), null);
+    await until(() => /changed/.test(page.info() ?? ''), 'the status line saying why');
+  } finally {
+    page.control('stop');
+    page.dom.window.close();
+  }
+});
+
+test('on an ordinary page, only the word’s own text node drawn again: the next report from the voice marks it on the new node', async () => {
+  const article = chatPage(SITES.discord, { url: 'https://example.com/story', main: '<p data-first>The <b>copper bridge</b> crosses the river.</p><p>Wild swans return to the valley.</p>' });
+  try {
+    const speak = await readToSecondWord(article);
+    const b = article.$('[data-first] b');
+    b.firstChild.replaceWith(article.window.document.createTextNode(b.firstChild.data));
+    article.event({ event: 'progress', seq: speak.seq, time: 0.7, duration: 3 });
+    await until(() => article.mark('word')?.startContainer === b.firstChild, 'the word on the new node');
+    assert.equal(article.shown('word'), 'copper');
+    assert.equal(article.shown('sentence'), FIRST);
+    assert.equal(article.status(), 'playing');
+    assert.equal(article.watching.made, 0, 'no watcher while it plays');
+  } finally {
+    article.control('stop');
+    article.dom.window.close();
+  }
+});
+
 test('drawn again while playing, the marks move to the new text and the voice reads on undisturbed', async () => {
   const page = chatPage(SITES.discord);
   try {
@@ -207,23 +275,111 @@ test('drawn again while playing, the marks move to the new text and the voice re
   }
 });
 
-test('a message taken off the page while read loses its marks but is read on; they come back with it', async () => {
+test('a message taken off the page while read pauses the reading, and the queue hears it; asked to read on, it reads the page as it now is', async () => {
   const page = chatPage(SITES.discord);
   try {
     await readToSecondWord(page);
-    const row = page.$('#chat-messages-123-1');
-    const parent = row.parentElement;
-    row.remove(); // scrolled far away: the chat keeps only the messages near the view
-    await until(() => page.shown('sentence') === null, 'the marks gone');
-    assert.equal(page.status(), 'playing', 'not paused: nothing different is read');
-    parent.prepend(row.cloneNode(true));
-    await until(() => inside(page.mark('sentence'), page.$('[data-first]')), 'the marks back on the message drawn again');
-    assert.equal(page.spoken().length, 1);
+    page.$('#chat-messages-123-1').remove(); // scrolled far away (the chat keeps only the messages near the view), or deleted
+    await until(() => page.status() === 'paused', 'paused');
+    assert.ok(page.messages.some((m) => m.type === 'pause'), 'the voice paused');
+    assert.ok(!page.messages.some((m) => m.type === 'reader-finished'), 'the queue waits on this page');
+    assert.equal(page.shown('sentence'), null);
+    assert.equal(page.shown('word'), null);
+    await until(() => /no longer on the page/.test(page.info() ?? ''), 'the status line saying why');
+    // The reading queue asks it to read on: from what the page shows now.
+    page.control('start');
+    await until(() => page.spoken().length === 2, 'reading on');
+    assert.equal(page.spoken()[1].text, LAST);
   } finally {
     page.control('stop');
     page.dom.window.close();
   }
 });
+
+test('a message drawn again with its sentence twice, so it can’t be told which is being read, pauses the reading; Play reads on', async () => {
+  const page = chatPage(SITES.claude);
+  try {
+    await readToSecondWord(page);
+    page.$('[data-first]').insertAdjacentHTML('afterend', `<p>${FIRST}</p>`);
+    page.$('[data-first]').replaceWith(page.$('[data-first]').cloneNode(true));
+    await until(() => page.status() === 'paused', 'paused');
+    assert.ok(!page.messages.some((m) => m.type === 'reader-finished'));
+    assert.equal(page.shown('sentence'), null, 'neither copy is marked');
+    page.control('toggle');
+    await until(() => page.spoken().length === 2, 'reading on after Play');
+    for (const text of FORBIDDEN) assert.ok(!page.spoken().some((m) => m.text.includes(text)), text);
+  } finally {
+    page.control('stop');
+    page.dom.window.close();
+  }
+});
+
+const textNodes = (el) => {
+  const walker = el.ownerDocument.createTreeWalker(el, 4 /* NodeFilter.SHOW_TEXT */);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  return nodes;
+};
+// Every text node in `el` replaced by a new one with the same text, as a chat app's redraw does.
+const redrawText = (el) => { for (const node of textNodes(el)) node.replaceWith(el.ownerDocument.createTextNode(node.data)); };
+
+for (const [name, site] of Object.entries(SITES)) {
+  test(`${name}: a selection read in a message keeps its marks, cut where it was, through a redraw while paused, and reads on without repeating`, async () => {
+    const rows = site.row('1', '<p data-sel>It is late. The <b>copper bridge</b> crosses the river. It is <i>old</i> and grey.</p>') + site.row('2', `<p>${LAST}</p>`);
+    const page = chatPage(site, { rows });
+    try {
+      const p = page.$('[data-sel]');
+      const selection = page.window.document.createRange();
+      selection.setStart(p.querySelector('b').firstChild, 0); // from "copper", across nodes,
+      selection.setEnd(p.querySelector('i').firstChild, 3); // to "old"
+      page.window.getSelection().removeAllRanges();
+      page.window.getSelection().addRange(selection);
+      page.control('selection');
+      await until(() => page.spoken().length === 1, 'the selection read');
+      let speak = page.spoken()[0];
+      assert.deepEqual([speak.text, ...speak.prefetch], ['copper bridge crosses the river.', 'It is old']);
+      page.event({ event: 'started', seq: speak.seq });
+      page.event({ event: 'words', seq: speak.seq, ...timingsFor(speak.text) });
+      page.event({ event: 'progress', seq: speak.seq, time: 0.6, duration: 3 });
+      assert.equal(page.shown('word'), 'bridge');
+      page.control('pause');
+      await until(() => page.status() === 'paused', 'paused');
+
+      redrawText(p);
+      const [b, i] = [p.querySelector('b').firstChild, p.querySelector('i').firstChild];
+      await until(() => page.mark('word')?.startContainer === b, 'the word marked on the new text');
+      assert.equal(page.shown('word'), 'bridge');
+      assert.equal(page.shown('sentence'), 'copper bridge crosses the river.');
+      assert.equal(page.mark('sentence').startContainer, b, 'the sentence starts where the selection did');
+      assert.equal(page.mark('sentence').startOffset, 0);
+      assert.equal(page.status(), 'paused', 'still paused');
+
+      // Read on: the voice carries on where it was; nothing is asked for again.
+      page.control('toggle');
+      await until(() => page.messages.some((m) => m.type === 'resume'), 'resumed');
+      page.event({ event: 'started', seq: speak.seq });
+      page.event({ event: 'progress', seq: speak.seq, time: 1.1, duration: 3 });
+      assert.equal(page.shown('word'), 'crosses');
+      assert.equal(page.mark('word').startContainer, p.childNodes[2]);
+      assert.equal(page.spoken().length, 1, 'nothing read again');
+      page.event({ event: 'ended', seq: speak.seq });
+      await until(() => page.spoken().length === 2, 'the rest of the selection');
+      speak = page.spoken()[1];
+      assert.equal(speak.text, 'It is old');
+      page.event({ event: 'started', seq: speak.seq });
+      assert.equal(page.shown('sentence'), 'It is old');
+      assert.equal(page.mark('sentence').endContainer, i, 'it ends where the selection did');
+      assert.equal(page.mark('sentence').endOffset, 3);
+      page.event({ event: 'ended', seq: speak.seq });
+      await until(() => page.info() === 'Finished', 'the end of the selection');
+      assert.deepEqual(page.spoken().map((m) => m.text), ['copper bridge crosses the river.', 'It is old']);
+      assert.ok(page.messages.some((m) => m.type === 'reader-finished' && m.selection));
+    } finally {
+      page.control('stop');
+      page.dom.window.close();
+    }
+  });
+}
 
 test('a chat that goes on while it is read is read on as it now is, never twice; a last unfinished line waits until it stops changing', async () => {
   const site = SITES.discord;
@@ -268,7 +424,7 @@ test('a chat that goes on while it is read is read on as it now is, never twice;
   }
 });
 
-test('the chat is watched only while it is read, and an ordinary page is not watched at all', async () => {
+test('the chat is watched only while it is read, and an ordinary page only while paused', async () => {
   const chatting = chatPage(SITES.claude);
   try {
     assert.equal(chatting.watching.made, 0);
@@ -284,11 +440,24 @@ test('the chat is watched only while it is read, and an ordinary page is not wat
     const speak = await readToSecondWord(article);
     assert.equal(article.watching.made, 0, 'no watcher on an ordinary page');
     // Drawn again all the same: the next report from the voice finds it.
-    const old = article.$('[data-first]');
+    let old = article.$('[data-first]');
     old.replaceWith(old.cloneNode(true));
     article.event({ event: 'progress', seq: speak.seq, time: 1.1, duration: 3 });
     await until(() => inside(article.mark('word'), article.$('[data-first]')), 'the word on the new paragraph');
     assert.equal(article.shown('word'), 'bridge');
+    // Paused, the voice doesn't report: the page is watched until it reads on.
+    article.control('pause');
+    await until(() => article.status() === 'paused', 'paused');
+    assert.equal(article.watching.active, 1, 'watched while paused');
+    old = article.$('[data-first]');
+    old.replaceWith(old.cloneNode(true));
+    await until(() => inside(article.mark('word'), article.$('[data-first]')), 'the word back on the paragraph drawn again');
+    assert.equal(article.shown('word'), 'bridge');
+    article.control('toggle');
+    await until(() => article.messages.some((m) => m.type === 'resume'), 'resumed');
+    article.event({ event: 'started', seq: speak.seq });
+    await until(() => article.status() === 'playing', 'playing');
+    assert.equal(article.watching.active, 0, 'and not once it reads on');
   } finally {
     article.control('stop');
     article.dom.window.close();
@@ -310,5 +479,27 @@ test('a selection whose text changes stops, saying to select it again', async ()
   } finally {
     page.control('stop');
     page.dom.window.close();
+  }
+});
+
+test('a long comment being written beside a short article, or an unknown chat, is never read, prefetched, exported or shown in reader view', async () => {
+  const draft = `${DRAFT} ${'It goes on and on before it is posted. '.repeat(15)}`;
+  for (const url of ['https://example.com/story', 'https://chat.example/room/1']) {
+    const page = chatPage(SITES.discord, {
+      url, main: `<article><p>${FIRST}</p><p>${LAST}</p></article><div role="textbox" contenteditable="true"><p>${draft}</p></div>`,
+    });
+    try {
+      const reader = await plain(page.deliver({ type: 'reader-text' }));
+      assert.deepEqual(reader.blocks.map((b) => b.text), [FIRST, LAST], `reader view: ${url}`);
+      const exported = await plain(page.deliver({ type: 'reading-sentences' }));
+      assert.deepEqual(exported.sentences.map((s) => s.text), [FIRST, LAST], `an export: ${url}`);
+      page.control('toggle');
+      await until(() => page.spoken().length === 1, 'the first clip');
+      const sent = page.spoken().flatMap((m) => [m.text, ...m.prefetch]).join(' ');
+      assert.equal(sent, `${FIRST} ${LAST}`, `what is spoken, and fetched ahead: ${url}`);
+    } finally {
+      page.control('stop');
+      page.dom.window.close();
+    }
   }
 });

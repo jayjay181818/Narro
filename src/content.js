@@ -60,8 +60,7 @@ function main() {
     // Where the reading list came from, to read it again when the page redraws it (rebind.js):
     // { selection, root (a selection's), site (chat.js), chat (its messages were found), options }.
     scope: null,
-    stale: false, // the text being read changed on the page: reading paused, and starts again from the page
-    unbound: false, // the text being read was taken off the page (a chat scrolled away): no marks until it's back
+    stale: false, // the text being read changed on the page, or left it: reading paused, and starts again from the page
     heldBack: [], // a chat's last sentence left out as maybe still being written (text.js sentencesOf dropped)
   };
   // The reading list as paragraphs (paragraphs.js), worked out again only when the list changes.
@@ -714,13 +713,13 @@ function main() {
   // --- The page drawing its text again -----------------------------------------------------------
   // Chat apps draw a message anew when it changes, or when it's scrolled back into view: the Ranges
   // of the reading list then point at nothing, or at other text. The sentences being read are found
-  // again (rebind.js) and their marks put back; if their text changed, or can't be told apart from
-  // other text, the reading pauses there (contentChanged), and Play reads the page as it is now.
-  // On a chat site the page is watched while reading; elsewhere the voice's reports and each clip
-  // check the marks, which costs nothing while the page stands still.
+  // again (rebind.js) and their marks put back; if their text changed or left the page, or can't be
+  // told apart from other text, the reading pauses there (contentChanged), and Play reads the page as
+  // it is now. On a chat site the page is watched while reading; elsewhere only while paused (when
+  // the voice doesn't report), and otherwise the voice's reports and each clip check the marks,
+  // which costs nothing while the page stands still.
 
   const CHECK_DELAY_MS = 100; // the page's changes in a burst (a reply streaming in) are checked once
-  const RETRY_DELAY_MS = 1000; // while the text being read isn't on the page at all
   const CLIP_EVENTS = new Set(['started', 'nearly-ended', 'progress', 'words', 'word', 'ended']);
   let observer = null;
   let checkTimer = 0;
@@ -729,7 +728,8 @@ function main() {
   const followsChat = () => !kindle && !!state.scope && !state.scope.selection && state.scope.chat;
 
   function watchPage() {
-    const want = !kindle && state.status !== 'idle' && !!state.scope?.site && typeof MutationObserver === 'function';
+    const want = !kindle && !!state.scope && typeof MutationObserver === 'function'
+      && (state.scope.site ? state.status !== 'idle' : state.status === 'paused');
     if (want && !observer) {
       observer = new MutationObserver(() => {
         pageChanged = true;
@@ -746,7 +746,7 @@ function main() {
 
   function scheduleCheck() {
     if (checkTimer || kindle) return;
-    checkTimer = setTimeout(checkMarks, state.unbound ? RETRY_DELAY_MS : CHECK_DELAY_MS);
+    checkTimer = setTimeout(checkMarks, CHECK_DELAY_MS);
   }
 
   // Whether the clip being read (and the sentence marked) is still on the page where it was found.
@@ -755,11 +755,10 @@ function main() {
     if (kindle || state.status === 'idle' || state.preparing || state.stale || !state.chunk || !state.scope) return;
     const from = Math.min(state.chunk.start, state.idx);
     const to = Math.max(state.chunk.end, state.idx);
-    if (!state.unbound && intact(from, to)) return;
+    if (intact(from, to)) return;
     const found = rebindRange(from, to);
     if (found === 'ok') remark();
-    else if (found === 'absent') unmark();
-    else contentChanged();
+    else contentChanged(found);
   }
 
   function intact(from, to) {
@@ -767,13 +766,13 @@ function main() {
     return true;
   }
 
-  // Before a clip is read: its sentences as they are on the page. False if they changed there (the
-  // reading is paused); a clip whose message was taken off the page is read without marks.
+  // Before a clip is read: its sentences as they are on the page. False if they aren't (the reading
+  // is paused).
   function ensureBound(from, to) {
     if (!state.scope || intact(from, to)) return true;
     const found = rebindRange(from, to);
-    if (found === 'ok' || found === 'absent') return true;
-    contentChanged();
+    if (found === 'ok') return true;
+    contentChanged(found);
     return false;
   }
 
@@ -792,14 +791,10 @@ function main() {
       found = relocate(list, from, to, fresh, { ranked: part.every((s) => s.key != null) });
     }
     if (found.problem) found = relocate(list, from, to, freshText(), { ranked });
-    if (found.problem) {
-      state.unbound = found.problem === 'absent';
-      return found.problem;
-    }
+    if (found.problem) return found.problem;
     const next = list.slice();
     found.sentences.forEach((sentence, n) => { next[from + n] = sentence; });
     state.sentences = next;
-    state.unbound = false;
     return 'ok';
   }
 
@@ -818,27 +813,23 @@ function main() {
   // reader), and the word where the voice is.
   function remark() {
     if (state.status === 'idle') return;
-    highlight(state.idx, { scroll: false });
-    shownWord = -1;
-    if (timedWords()) followWords(clockNow());
-    else if (state.word) systemWord(state.word.start, state.word.end);
+    quietMarks = true;
+    try {
+      highlight(state.idx, { scroll: false });
+      shownWord = -1;
+      if (timedWords()) followWords(clockNow());
+      else if (state.word) systemWord(state.word.start, state.word.end);
+    } finally {
+      quietMarks = false;
+    }
   }
 
-  // The text being read isn't on the page (scrolled away and taken off it): its marks go, the voice
-  // reads on, and they come back when it's there again.
-  function unmark() {
-    CSS.highlights?.delete('ai-reader-sentence');
-    CSS.highlights?.delete('ai-reader-block');
-    clearFade();
-    ruler?.hide();
-    clearWord();
-    scheduleCheck();
-  }
-
-  // The text being read changed on the page, or can't be told apart from other text any more: the
-  // reading pauses there rather than carry on with text that isn't the page's (a selection, which
-  // can't be read again, stops). Play reads the page as it is now (recover).
-  function contentChanged() {
+  // The text being read changed on the page, left it (a chat drops messages scrolled far away, or one
+  // was deleted), or can't be told apart from other text any more (rebind.js `problem`): the reading
+  // pauses there rather than carry on with text that isn't the page's (a selection, which can't be
+  // read again, stops). The reading queue hears it's paused, and waits. Play, or the queue asking to
+  // read on, reads the page as it is now (recover).
+  function contentChanged(problem = 'changed') {
     clearTimeout(checkTimer);
     checkTimer = 0;
     if (state.selectionOnly) {
@@ -847,13 +838,13 @@ function main() {
       return;
     }
     state.stale = true;
-    state.unbound = false;
     if (state.status === 'playing' || state.status === 'loading') {
       setStatus('paused');
       send({ type: 'pause' });
     }
     clearHighlight();
-    ui.setInfo(state.scope?.chat ? 'This message changed. Press play to read on from here.' : 'The text changed here. Press play to read on.');
+    ui.setInfo(problem === 'absent' ? 'This message is no longer on the page. Press play to read on from what is shown.'
+      : state.scope?.chat ? 'This message changed. Press play to read on from here.' : 'The text changed here. Press play to read on.');
   }
 
   // After contentChanged: the page's text as it is now, and where to read on in it: the sentence that
@@ -1126,7 +1117,6 @@ function main() {
     state.seq++;
     state.chunk = null;
     state.stale = false;
-    state.unbound = false;
     state.fallback = null; // the next reading starts with the main voice (unless one is kept)
     voidDecision();
     ui.clearNotice(); // a note about a backup was about this reading

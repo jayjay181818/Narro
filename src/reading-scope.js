@@ -2,24 +2,23 @@
 // clips fetched ahead of it), for an export and for reader view alike, so they never differ.
 //
 // On a chat site (chat.js), its messages. Elsewhere, the article (text.js findContentRoot). Never
-// text being typed (a message or comment draft) or visually hidden text (screen-reader copies and
-// labels); except that a page that's mostly an editor's text (a note open for editing, a page in
-// design mode) is read as before, since that text is its article.
+// text being typed (a message or comment draft, however long) or visually hidden text (screen-
+// reader copies and labels). Text in an editor is read when the reader says so: by selecting it, or
+// when the page itself is the editor (in design mode, or its article inside the editable region).
 
 import { chatSite, messageBodies, readOptions } from './chat.js';
 import { EDITABLE, extractBlocks, findContentRoot } from './text.js';
 
 const isShown = (el) => !el.closest('[hidden], [aria-hidden="true"]') && (!el.checkVisibility || el.checkVisibility({ visibilityProperty: true }));
-const letters = (blocks) => blocks.reduce((sum, block) => sum + block.text.trim().length, 0);
 
-// How much shown text the page's text boxes hold, each counted once.
-function editableLetters(doc) {
-  let sum = 0;
-  for (const el of doc.body.querySelectorAll(EDITABLE)) {
-    if (el.parentElement?.closest(EDITABLE) || !isShown(el)) continue;
-    sum += el.textContent.trim().length;
-  }
-  return sum;
+// On a chat site whose messages weren't found (a conversation still loading, a page that isn't one,
+// a design Narro doesn't know yet): its main region's text (its article, if it holds one), if it has
+// one; never the rest of the app (conversation lists and menus that aren't marked as navigation).
+function chatFallback(doc) {
+  const main = [...doc.querySelectorAll('main, [role="main"]')].find(isShown);
+  if (!main) return [];
+  const root = findContentRoot(doc, { skipEditable: true });
+  return [main.contains(root) ? root : main];
 }
 
 /**
@@ -31,17 +30,11 @@ export function automaticText(doc = document, location = doc.defaultView?.locati
   if (site) {
     const options = readOptions(site);
     const bodies = messageBodies(doc, site);
-    const roots = bodies.length ? bodies : [findContentRoot(doc, { skipEditable: true })];
+    const roots = bodies.length ? bodies : chatFallback(doc);
     return { blocks: extractBlocks(roots, options), roots, options, site, chat: bodies.length > 0 };
   }
-  const options = { skipEditable: true, skipClipped: true };
   const root = findContentRoot(doc, { skipEditable: true });
   const editing = doc.designMode === 'on' || !!root.closest(EDITABLE);
-  if (!editing) {
-    const blocks = extractBlocks(root, options);
-    if (editableLetters(doc) <= letters(blocks)) return { blocks, roots: [root], options, site: null, chat: false };
-  }
-  const whole = findContentRoot(doc);
-  const read = { skipClipped: true };
-  return { blocks: extractBlocks(whole, read), roots: [whole], options: read, site: null, chat: false };
+  const options = editing ? { skipClipped: true } : { skipEditable: true, skipClipped: true };
+  return { blocks: extractBlocks(root, options), roots: [root], options, site: null, chat: false };
 }

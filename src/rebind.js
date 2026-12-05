@@ -8,35 +8,41 @@
 // anchor }); the page itself is only touched to make Ranges.
 
 import { anchorOf } from './text.js';
-import { textPositions, unreadFor } from './word-ranges.js';
+import { nodesOnPage, textPositions, unreadFor } from './word-ranges.js';
 
 /**
- * Whether the sentence's Range is where it was put (text.js anchorOf): the page replacing or rewriting
- * a text node it's in moves its boundaries. A quick test, for every update; word-ranges.js
+ * Whether the sentence's Range is where it was put (text.js anchorOf), and its words are in the text
+ * nodes they were found in: the page replacing or rewriting a text node it's in moves its boundaries,
+ * or takes its words away from between them. A quick test, for every update; word-ranges.js
  * sentenceIntact also checks its characters.
  */
 export function anchored(sentence) {
   const { range, anchor: a } = sentence ?? {};
   return !!range && !!a && range.startContainer === a.sc && range.startOffset === a.so && range.endContainer === a.ec
-    && range.endOffset === a.eo && a.sc.isConnected && a.ec.isConnected;
+    && range.endOffset === a.eo && a.sc.isConnected && a.ec.isConnected && nodesOnPage(sentence);
 }
 
 // Sentences named by the same key (one chat message), or all those without one.
 const sameKey = (a, b) => (a.key ?? null) === (b.key ?? null);
 
+// The whole sentence's text: a sentence a selection cut short (text.js sentencesIn) is found by the
+// sentence it's part of, and cut where it was.
+const wholeText = (sentence) => sentence.whole ?? sentence.text;
+
 // Which of `fresh` the list's sentence `i` is, as { index, offset } (offset: where its text starts
 // in that sentence, for a sentence a selection cut short), or a problem.
 function find(list, i, fresh, { ranked }) {
   const sentence = list[i];
+  const own = wholeText(sentence);
   const group = [];
   fresh.forEach((candidate, index) => { if (sameKey(candidate, sentence)) group.push(index); });
   // A message named by a key that isn't on the page any more: scrolled out of view (and taken off the
-  // page by the site), or deleted. Nothing to mark, but nothing different to read either.
+  // page by the site), or deleted.
   if (!group.length) return { problem: sentence.key != null ? 'absent' : 'changed' };
-  let candidates = group.filter((index) => fresh[index].text === sentence.text);
+  let candidates = group.filter((index) => fresh[index].text === own);
   let partial = false;
-  if (!candidates.length) {
-    // Cut by a selection: part of a sentence, found once in it.
+  if (!candidates.length && sentence.whole == null) {
+    // Cut by a selection where it isn't known how: part of a sentence, found once in it.
     candidates = group.filter((index) => {
       const at = fresh[index].text.indexOf(sentence.text);
       return at >= 0 && at === fresh[index].text.lastIndexOf(sentence.text);
@@ -46,7 +52,7 @@ function find(list, i, fresh, { ranked }) {
   if (!candidates.length) return { problem: 'changed' };
   if (candidates.length > 1 && ranked && !partial) {
     // The same text more than once: the n-th in the list is the n-th on the page, if there are as many.
-    const twins = list.filter((other) => sameKey(other, sentence) && other.text === sentence.text);
+    const twins = list.filter((other) => sameKey(other, sentence) && wholeText(other) === own);
     if (twins.length === candidates.length) candidates = [candidates[twins.indexOf(sentence)]];
   }
   if (candidates.length > 1) {
@@ -57,13 +63,13 @@ function find(list, i, fresh, { ranked }) {
     };
     const [before, after] = [near(-1), near(1)];
     candidates = candidates.filter((index) => {
-      const fits = (other, step) => !other || (fresh[index + step]?.text === other.text && sameKey(fresh[index + step], other));
+      const fits = (other, step) => !other || (fresh[index + step]?.text === wholeText(other) && sameKey(fresh[index + step], other));
       return fits(before, -1) && fits(after, 1);
     });
     if (candidates.length !== 1) return { problem: 'ambiguous' };
   }
   const [index] = candidates;
-  return { index, offset: partial ? fresh[index].text.indexOf(sentence.text) : 0 };
+  return { index, offset: partial ? fresh[index].text.indexOf(sentence.text) : sentence.cutAt ?? 0 };
 }
 
 // The sentence `list[i]` at `fresh[index]` (from `offset` in its text): the list's text, block and

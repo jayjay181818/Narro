@@ -45,7 +45,7 @@ export function textPositions(range, text, unread = unreadByTag) {
       const ch = node.data[offset];
       const wanted = text[index];
       // A space in the spoken text stands for a run of any whitespace on the page.
-      if (wanted === ' ' ? SPACE.test(ch) : ch === wanted) {
+      if (sameChar(ch, wanted)) {
         positions[index++] = { node, offset };
         skipped = 0;
       } else if (++skipped > MAX_SKIPPED) {
@@ -60,11 +60,30 @@ export function textPositions(range, text, unread = unreadByTag) {
 /** The test for text a sentence's words can't be on: what it was read without, if text.js says. */
 export const unreadFor = (sentence) => (sentence?.root ? unreadTest(sentence.root, sentence.read) : unreadByTag);
 
+/**
+ * Whether the text nodes the sentence's characters were last found in (textPositions) are all still
+ * on the page: a page drawing again just some of a sentence's text (one word's node, say) leaves its
+ * Range's boundaries where they were, but not its words. True if they haven't been looked for.
+ */
+export function nodesOnPage(sentence) {
+  const positions = positionsCache.get(sentence);
+  if (!positions) return true;
+  let last = null;
+  for (const { node } of positions) {
+    if (node === last) continue;
+    if (!node.isConnected) return false;
+    last = node;
+  }
+  return true;
+}
+
+const sameChar = (ch, wanted) => (wanted === ' ' ? SPACE.test(ch ?? '') : ch === wanted);
+
 /** Each character of the sentence's text on the page (textPositions), or null; worked out again
  * when the page has since taken out a node they were in. */
 function positionsOf(sentence) {
   let positions = positionsCache.get(sentence);
-  if (positions && !(positions[0].node.isConnected && positions[positions.length - 1].node.isConnected)) positions = undefined;
+  if (positions && !nodesOnPage(sentence)) positions = undefined;
   if (positions === undefined) {
     try {
       positions = textPositions(sentence.range, sentence.text, unreadFor(sentence));
@@ -97,15 +116,19 @@ export function wordRange(sentence, from, to) {
 /**
  * Whether the page still shows the sentence's text where its Range is: its boundaries are where they
  * were put (text.js anchorOf; the page replacing or rewriting a text node moves them) and its
- * characters are still there, in order.
+ * characters are still there, in order: in the same text nodes, once they have been looked for.
  */
 export function sentenceIntact(sentence) {
   const { range, anchor: a } = sentence ?? {};
   if (!range || !a) return false;
   if (range.startContainer !== a.sc || range.startOffset !== a.so || range.endContainer !== a.ec || range.endOffset !== a.eo) return false;
-  if (!a.sc.isConnected || !a.ec.isConnected) return false;
+  if (!a.sc.isConnected || !a.ec.isConnected || !nodesOnPage(sentence)) return false;
+  const known = positionsCache.get(sentence);
+  if (known) return known.every(({ node, offset }, i) => sameChar(node.data[offset], sentence.text[i]));
   try {
-    return textPositions(range, sentence.text, unreadFor(sentence)) !== null;
+    const positions = textPositions(range, sentence.text, unreadFor(sentence));
+    positionsCache.set(sentence, positions);
+    return positions !== null;
   } catch {
     return false;
   }

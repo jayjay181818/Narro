@@ -113,11 +113,28 @@ test('behind a consent dialog that hides the page from screen readers, a chat is
   assert.deepEqual(texts(window), []);
 });
 
-test('a chat page without messages found falls back to the page, never its draft', () => {
-  const window = page('https://claude.ai/new', `<main><h1>Good evening</h1>${composer}</main>`);
-  const { chat, blocks } = read(window);
-  assert.equal(chat, false);
-  assert.deepEqual(blocks.map((b) => b.text), ['Good evening']);
+test('a chat page without messages found reads its main region only: never the draft, however long, or the app around it', () => {
+  const longDraft = `<div role="textbox" contenteditable="true"><p>${DRAFT} ${'It goes on and on before it is sent. '.repeat(12)}</p></div>`;
+  const titles = `<p>${'Earlier conversation about where the swans go in the spring. '.repeat(3)}</p>`;
+  const routes = [
+    // A new chat: a greeting and the box to write in.
+    ['https://claude.ai/new', `<div class="sidebar">${titles}</div><main><h1>Good evening</h1>${longDraft}</main>`],
+    // A conversation still loading: the list of chats beside it isn't marked as navigation.
+    ['https://chatgpt.com/c/abc', `<div class="sidebar">${titles}</div><main><div class="thread"></div>${longDraft}</main>`],
+    ['https://gemini.google.com/app/abc', `<bard-sidenav>${titles}</bard-sidenav><main><div class="greeting">Hello again</div>${longDraft}</main>`],
+    // An empty channel.
+    ['https://discord.com/channels/1/2', `<div class="channels">${titles}</div><main><h3>Welcome to the channel</h3><p>This is the start of the channel.</p>${longDraft}</main>`],
+    // No main region at all: nothing is read rather than the app around the chat.
+    ['https://claude.ai/chat/abc', `<div class="sidebar">${titles}</div><div class="chat">${longDraft}</div>`],
+  ];
+  for (const [url, body] of routes) {
+    const { chat, blocks } = read(page(url, body));
+    assert.equal(chat, false, url);
+    assert.ok(!blocks.some((b) => b.text.includes('unfinished') || b.text.includes('Earlier conversation')), url);
+  }
+  // A page of the site that isn't a chat (a shared chat of plain paragraphs, say) is read from its main region.
+  const article = page('https://claude.ai/share/0001', `<div class="sidebar">${titles}</div><main><p>${'Wild swans return to the valley every spring. '.repeat(3)}</p>${longDraft}</main>`);
+  assert.deepEqual(texts(article), ['Wild swans return to the valley every spring. '.repeat(3).trim()]);
 });
 
 test('a message being edited in place is left out; the others are read', () => {
@@ -140,13 +157,22 @@ test('an article is read without a comment being written under it, or its screen
   assert.ok(!blocks.some((text) => text.includes(DRAFT) || text.includes('opens in')));
 });
 
-test('a page that is mostly text open for editing is still read, as before', () => {
+test('text open for editing is never read by itself, however much of the page it is; a page that is itself the editor is', () => {
+  // A long comment being written under a short article.
+  const comment = `<div contenteditable="true"><p>${DRAFT} ${'It goes on and on before it is posted. '.repeat(15)}</p></div>`;
+  const post = page('https://example.com/post', `<main><article><h1>Swans</h1><p>Wild swans return to the valley.</p></article>${comment}</main>`);
+  assert.deepEqual(texts(post), ['Swans', 'Wild swans return to the valley.']);
+  // Notes open for editing beside a line of the app: the notes are read when selected.
   const block = (text) => `<div contenteditable="true"><p>${text} ${'It goes on for a while to be a real note. '.repeat(2)}</p></div>`;
   const notes = page('https://notes.example/page', `<main><p>Last edited today.</p>${block('First note.')}${block('Second note.')}</main>`);
-  assert.equal(texts(notes).length, 3, 'the notes are the article');
+  assert.ok(!texts(notes).some((text) => text.includes('note')));
+  // The page is the editor: in design mode, or editable as a whole.
   const design = page('https://example.com/edit', `<main><p>${'A page in design mode is all editable. '.repeat(3)}</p></main>`);
   design.document.designMode = 'on';
   assert.equal(texts(design).length, 1);
+  const editable = page('https://example.com/edit', `<main><p>${'The whole page is open for editing. '.repeat(3)}</p></main>`);
+  editable.document.body.setAttribute('contenteditable', 'true');
+  assert.equal(texts(editable).length, 1);
 });
 
 test('a selection inside a draft reads the draft; a selection across a clipped copy leaves the copy out', () => {

@@ -3,8 +3,8 @@
 // with no words of its interface (which change with the language), and each gets the key that names
 // it on the page where the site gives one, so a message drawn again can be found again (content.js).
 //
-// A site whose markup isn't recognised (a new design, or a page of the site that isn't a chat) is
-// read like any page, still without text being typed or visually hidden text (text.js).
+// A site whose markup isn't recognised (a new design, a conversation still loading) is read from
+// its main region only, still without text being typed or visually hidden text (reading-scope.js).
 
 import { inSkippedRegion } from './text.js';
 
