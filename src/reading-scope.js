@@ -3,8 +3,9 @@
 //
 // On a chat site (chat.js), its messages. Elsewhere, the article (text.js findContentRoot). Never
 // text being typed (a message or comment draft, however long) or visually hidden text (screen-
-// reader copies and labels). Text in an editor is read when the reader says so: by selecting it, or
-// when the page itself is the editor (in design mode, or its article inside the editable region).
+// reader copies and labels). Text in an editor is read when the reader says so, by selecting it, or
+// when the page itself is the editor: in design mode, or with the whole page open for editing (an
+// editor in part of the page, however large, is read by selecting its text).
 
 import { chatSite, messageBodies, readOptions } from './chat.js';
 import { EDITABLE, extractBlocks, findContentRoot } from './text.js';

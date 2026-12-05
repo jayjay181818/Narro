@@ -296,6 +296,82 @@ test('a message taken off the page while read pauses the reading, and the queue 
   }
 });
 
+test('a message taken off the page and drawn again a moment later is read on, without pausing or repeating', async () => {
+  const page = chatPage(SITES.discord);
+  try {
+    await readToSecondWord(page);
+    const row = page.$('#chat-messages-123-1');
+    const parent = row.parentElement;
+    row.remove(); // some redraws take the message away before drawing it again
+    await wait(300);
+    parent.prepend(row.cloneNode(true));
+    await until(() => inside(page.mark('sentence'), page.$('[data-first]')), 'the marks back on the message');
+    await until(() => inside(page.mark('word'), page.$('[data-first]')), 'the word too (the voice has gone on meanwhile)');
+    await wait(700); // past the time it's given to come back
+    assert.equal(page.status(), 'playing');
+    assert.ok(!page.messages.some((m) => m.type === 'pause'));
+    assert.equal(page.spoken().length, 1);
+  } finally {
+    page.control('stop');
+    page.dom.window.close();
+  }
+});
+
+test('with the view following the text: reading starts at the first sentence the chat pane shows, without moving; the pane follows a tall sentence’s words, except just after the reader scrolls, and never for marks put back', async () => {
+  const page = chatPage(SITES.claude, { settings: { ...OPENAI, autoScroll: true } });
+  const { window } = page;
+  try {
+    // The chat pane: 200px tall at 100px from the top, its text scrolled so the first message is above it.
+    const pane = page.$('#pane');
+    pane.style.overflowY = 'auto';
+    const scrolls = [];
+    let top = 0;
+    Object.defineProperties(pane, {
+      scrollHeight: { value: 3000 }, clientHeight: { value: 200 },
+      scrollTop: { get: () => top, set: (v) => { top = v; } },
+    });
+    pane.getBoundingClientRect = () => ({ top: 100, bottom: 300, left: 0, right: 600, width: 600, height: 200 });
+    pane.scrollTo = ({ top: to, behavior }) => { scrolls.push({ to, behavior }); top = to; };
+    window.scrollTo = (options) => scrolls.push({ page: options });
+    const rect = (t, h = 20) => ({ top: t, bottom: t + h, left: 10, right: 300, width: 290, height: h });
+    // The second message is a tall one: its first line in the pane, its later words below it.
+    const where = { [FIRST]: rect(20), [LAST]: rect(150, 1000), Wild: rect(150), swans: rect(400), return: rect(400) };
+    window.Range.prototype.getBoundingClientRect = function () { return where[this.toString()] ?? rect(150); };
+    window.Range.prototype.getClientRects = function () { return [this.toString() === LAST ? rect(150) : this.getBoundingClientRect()]; };
+
+    page.control('toggle');
+    await until(() => page.spoken().length === 1, 'the first clip');
+    const speak = page.spoken()[0];
+    assert.equal(speak.text, LAST, 'the first sentence the pane shows');
+    page.event({ event: 'started', seq: speak.seq });
+    page.event({ event: 'words', seq: speak.seq, ...timingsFor(speak.text) });
+    page.event({ event: 'progress', seq: speak.seq, time: 0.1, duration: 3 });
+    assert.equal(page.shown('word'), 'Wild');
+    assert.deepEqual(scrolls, [], 'nothing moves where reading starts in view');
+
+    page.event({ event: 'progress', seq: speak.seq, time: 0.6, duration: 3 });
+    assert.equal(page.shown('word'), 'swans');
+    assert.equal(scrolls.length, 1, 'the word below the pane’s band brings the pane along');
+    assert.ok(!('page' in scrolls[0]), 'the pane scrolls, not the page');
+    assert.equal(scrolls[0].behavior, 'smooth');
+
+    // Drawn again: the marks are put back where they are, and nothing moves for it.
+    const old = page.$('[data-last]');
+    old.replaceWith(old.cloneNode(true));
+    await until(() => inside(page.mark('word'), page.$('[data-last]')), 'the word marked anew');
+    assert.equal(scrolls.length, 1);
+
+    // The reader scrolls: the view doesn't follow the words for a moment.
+    window.dispatchEvent(new window.WheelEvent('wheel', { deltaY: 100 }));
+    page.event({ event: 'progress', seq: speak.seq, time: 1.1, duration: 3 });
+    assert.equal(page.shown('word'), 'return');
+    assert.equal(scrolls.length, 1);
+  } finally {
+    page.control('stop');
+    page.dom.window.close();
+  }
+});
+
 test('a message drawn again with its sentence twice, so it can’t be told which is being read, pauses the reading; Play reads on', async () => {
   const page = chatPage(SITES.claude);
   try {

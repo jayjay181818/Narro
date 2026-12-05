@@ -720,10 +720,19 @@ function main() {
   // which costs nothing while the page stands still.
 
   const CHECK_DELAY_MS = 100; // the page's changes in a burst (a reply streaming in) are checked once
+  // A message taken off the page may be drawn again at once (some redraws take it away first): it's
+  // given this long to come back, without marks, before the reading pauses.
+  const ABSENT_GRACE_MS = 600;
   const CLIP_EVENTS = new Set(['started', 'nearly-ended', 'progress', 'words', 'word', 'ended']);
   let observer = null;
   let checkTimer = 0;
   let pageChanged = false; // the page changed since its text was last read (refreshTail)
+  let absence = null; // { over }: the text being read was found off the page, and is given time to come back
+
+  function endAbsence() {
+    clearTimeout(absence?.timer);
+    absence = null;
+  }
 
   const followsChat = () => !kindle && !!state.scope && !state.scope.selection && state.scope.chat;
 
@@ -755,8 +764,24 @@ function main() {
     if (kindle || state.status === 'idle' || state.preparing || state.stale || !state.chunk || !state.scope) return;
     const from = Math.min(state.chunk.start, state.idx);
     const to = Math.max(state.chunk.end, state.idx);
-    if (intact(from, to)) return;
+    if (intact(from, to)) {
+      endAbsence();
+      return;
+    }
     const found = rebindRange(from, to);
+    if (found === 'absent' && !absence?.over) {
+      if (!absence) {
+        const wait = { over: false };
+        wait.timer = setTimeout(() => {
+          wait.over = true;
+          if (absence === wait) checkMarks();
+        }, ABSENT_GRACE_MS);
+        absence = wait;
+        clearHighlight();
+      }
+      return;
+    }
+    endAbsence();
     if (found === 'ok') remark();
     else contentChanged(found);
   }
@@ -832,6 +857,7 @@ function main() {
   function contentChanged(problem = 'changed') {
     clearTimeout(checkTimer);
     checkTimer = 0;
+    endAbsence();
     if (state.selectionOnly) {
       stop();
       ui.setInfo('The selected text changed. Select it again to read it.');
@@ -1117,6 +1143,7 @@ function main() {
     state.seq++;
     state.chunk = null;
     state.stale = false;
+    endAbsence();
     state.fallback = null; // the next reading starts with the main voice (unless one is kept)
     voidDecision();
     ui.clearNotice(); // a note about a backup was about this reading
