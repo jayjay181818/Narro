@@ -243,7 +243,10 @@ function main() {
     // A word shown in the sentence before isn't the ruler's line any more.
     if (shownWordRange && s.range.comparePoint?.(shownWordRange.startContainer, shownWordRange.startOffset) !== 0) shownWordRange = null;
     markRest(i);
-    if (scroll && state.settings?.autoScroll) keepInView(s.range, s.el, { gentle, reduced: reducedMotion() });
+    if (scroll && state.settings?.autoScroll) keepInView(s.range, s.el, {
+      gentle, reduced: reducedMotion(),
+      stillReading: () => state.settings?.autoScroll && state.sentences[state.idx] === s && CSS.highlights.has('ai-reader-sentence'),
+    });
   }
 
   forcedColours?.addEventListener?.('change', () => {

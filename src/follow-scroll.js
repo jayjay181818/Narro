@@ -100,8 +100,8 @@ function scrollTo(target, top, behavior, isPage) {
   if (Math.abs(goal - now) < 2) return 0;
   const last = asked.get(target);
   const time = performance.now();
-  if (last && Math.abs(last.top - goal) < SAME_PLACE && time - last.at < SETTLE_MS) return goal - now;
-  asked.set(target, { top: goal, at: time });
+  if (behavior === 'smooth' && last?.behavior === 'smooth' && Math.abs(last.top - goal) < SAME_PLACE && time - last.at < SETTLE_MS) return goal - now;
+  asked.set(target, { top: goal, at: time, behavior });
   if (typeof target.scrollTo === 'function') target.scrollTo({ top: goal, behavior });
   else if (!isPage) target.scrollTop = goal;
   return goal - now;
@@ -112,7 +112,7 @@ function scrollTo(target, top, behavior, isPage) {
  * around it and then the page. `sentence`: the Range of the sentence when `range` is the word being
  * read in it. `reduced`: the reader asked for less motion, so it jumps rather than glides.
  */
-export function keepInView(range, el, { gentle = false, sentence = null, reduced = false } = {}) {
+export function keepInView(range, el, { gentle = false, sentence = null, reduced = false, stillReading = null } = {}) {
   const win = el?.ownerDocument?.defaultView;
   if (!range || !win) return;
   const word = !!sentence;
@@ -141,4 +141,18 @@ export function keepInView(range, el, { gentle = false, sentence = null, reduced
   const band = readingBand(view, { page: true, viewportHeight: win.innerHeight, line: height });
   const delta = scrollDelta({ whole, line, box: view, band, gentle, word });
   if (delta) scrollTo(win, win.scrollY + delta, behavior, true);
+  if (jump && stillReading) {
+    // A chat may pin itself to the latest message just after our jump. Check once after
+    // its handlers settle, yielding immediately to anyone navigating the page.
+    const interaction = new win.AbortController();
+    const cancel = () => interaction.abort();
+    for (const event of ['wheel', 'pointerdown', 'touchstart', 'keydown']) {
+      win.addEventListener(event, cancel, { capture: true, passive: true, signal: interaction.signal });
+    }
+    win.setTimeout(() => {
+      const interrupted = interaction.signal.aborted;
+      cancel();
+      if (!interrupted && el.isConnected && stillReading()) keepInView(range, el, { gentle: true, reduced });
+    }, 180);
+  }
 }

@@ -128,3 +128,19 @@ test('a jump to a clipped message is immediate even when ordinary reading scroll
   keepInView(at(1500), el);
   assert.equal(scrolls.pane[1].behavior, 'smooth');
 });
+
+test('a chat snapping back after a jump is corrected once, unless the reader moved or stopped', () => {
+  for (const action of ['snap', 'wheel', 'stop']) {
+    const { window, el, pane, at, scrolls } = paneWorld();
+    const timers = [];
+    window.setTimeout = (fn) => timers.push(fn);
+    keepInView(at(900), el, { gentle: true, stillReading: () => action !== 'stop' });
+    assert.equal(scrolls.pane.length, 1);
+    pane.scrollTop = 0;
+    if (action === 'wheel') window.dispatchEvent(new window.Event('wheel'));
+    timers.shift()();
+    assert.equal(scrolls.pane.length, action === 'snap' ? 2 : 1, action);
+    assert.equal(timers.length, 0, 'the reader never repeatedly fights the site');
+    window.close();
+  }
+});

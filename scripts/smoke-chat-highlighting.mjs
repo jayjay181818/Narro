@@ -98,8 +98,20 @@ try {
         const m = await marks();
         return m.text === first && m.word === currentWord && m.inFirst;
       }, 'page reading to restore a word when only its text node is replaced', { timeout: 3000 });
+      await page.evaluate(() => {
+        const pane = document.querySelector('#pane');
+        const oldTop = pane.scrollTop;
+        // Chat apps can restore their own position on the first scroll event after a redraw.
+        pane.addEventListener('scroll', () => {
+          pane.scrollTo({ top: oldTop, behavior: 'instant' });
+          pane.dataset.restored = 'true';
+        }, { once: true });
+      });
       await control('seek-paragraph', { paragraphIndex: 1 });
-      await until(async () => { const m = await marks(); return m.text === last && m.scroll > 0 && m.visible; }, 'scroll within the message pane');
+      await until(async () => {
+        const m = await marks();
+        return m.text === last && m.scroll > 0 && m.visible && await page.$eval('#pane', (p) => p.dataset.restored === 'true');
+      }, 'keep the selected paragraph visible after the message pane restores its scroll');
       await until(async () => (await readerState())?.status === 'playing', 'second message playing');
       await page.evaluate(() => { document.querySelector('[data-last]').textContent = 'A different message replaced this one.'; });
       await until(async () => (await readerState())?.status === 'paused', 'pause on changed message');
