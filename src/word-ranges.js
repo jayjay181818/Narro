@@ -2,7 +2,7 @@
 // a DOM Range, for highlighting the word being spoken. The sentence's own Range gives the text
 // nodes; text.js leaves some of their text out of what's read (footnote markers, hidden spans), so
 // the spoken characters are matched against the page's in order, skipping what isn't read.
-import { unreadTest } from './text.js';
+import { readText, unreadTest } from './text.js';
 
 // Text under these is never read (see text.js SKIP_TAGS and isSkipped), so it can't be matched.
 // For a sentence text.js made, its own test (unreadTest) is used instead: the same rules it was
@@ -123,6 +123,14 @@ export function sentenceIntact(sentence) {
   if (!range || !a) return false;
   if (range.startContainer !== a.sc || range.startOffset !== a.so || range.endContainer !== a.ec || range.endOffset !== a.eo) return false;
   if (!a.sc.isConnected || !a.ec.isConnected || !nodesOnPage(sentence)) return false;
+  // An insertion between two original nodes leaves all cached characters intact.
+  // Check what would be read now, allowing the same omissions as extractBlocks.
+  const normalize = (text) => text.replace(/\s+/g, ' ').trim();
+  if (normalize(range.toString()) !== sentence.text) {
+    const unread = unreadFor(sentence);
+    const visible = readText(range, (node) => !node.data.trim() || unread(node));
+    if (normalize(visible) !== sentence.text) return false;
+  }
   const known = positionsCache.get(sentence);
   if (known) return known.every(({ node, offset }, i) => sameChar(node.data[offset], sentence.text[i]));
   try {

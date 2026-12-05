@@ -41,7 +41,7 @@ function find(list, i, fresh, { ranked }) {
   if (!group.length) return { problem: sentence.key != null ? 'absent' : 'changed' };
   let candidates = group.filter((index) => fresh[index].text === own);
   let partial = false;
-  if (!candidates.length && sentence.whole == null) {
+  if (!candidates.length && sentence.partialSelection) {
     // Cut by a selection where it isn't known how: part of a sentence, found once in it.
     candidates = group.filter((index) => {
       const at = fresh[index].text.indexOf(sentence.text);

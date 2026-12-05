@@ -238,6 +238,20 @@ test('a word drawn again with different text in the middle of the sentence being
   }
 });
 
+test('adding words between intact text nodes pauses instead of speaking the old sentence', async () => {
+  const page = chatPage(SITES.chatgpt);
+  try {
+    await readToSecondWord(page);
+    page.$('[data-first] b').before('newly painted ');
+    await until(() => page.status() === 'paused', 'pause on inserted words');
+    assert.equal(page.shown('sentence'), null);
+    assert.equal(page.spoken().length, 1);
+  } finally {
+    page.control('stop');
+    page.dom.window.close();
+  }
+});
+
 test('on an ordinary page, only the word’s own text node drawn again: the next report from the voice marks it on the new node', async () => {
   const article = chatPage(SITES.discord, { url: 'https://example.com/story', main: '<p data-first>The <b>copper bridge</b> crosses the river.</p><p>Wild swans return to the valley.</p>' });
   try {

@@ -4,6 +4,11 @@ What changed in each version of this fork of [Narro](https://github.com/swrdfish
 to 1.3.1 are the original project's; see its releases for those. [FORK_CHANGES.md](FORK_CHANGES.md)
 explains the fork's changes in more depth.
 
+## Unreleased
+
+- On Discord, ChatGPT, Claude and Gemini, automatic reading follows message text and skips unsent drafts, hidden copies and chat controls. Select text explicitly to read part of a draft.
+- Sentence and word highlights follow the conversation when a site redraws a message. If the passage changes or disappears, Narro pauses so you can choose where to resume. Auto-scroll follows the text inside the message pane.
+
 ## 2.0.0 (3 December 2026)
 
 - Follow each spoken word and choose colours for the word, sentence and paragraph. Use a reading ruler or dim the surrounding text. Word timing uses the voice's timing data where available and estimates it for other recorded speech.

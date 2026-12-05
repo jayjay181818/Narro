@@ -336,7 +336,8 @@ export function sentencesIn(sentences, selection) {
     const text = readText(cut, unread).replace(/\s+/g, ' ').trim();
     if (!/[\p{L}\p{N}]/u.test(text)) continue;
     const cutAt = cutOffset(sentence, cut, text, unread);
-    out.push({ ...sentence, text, range: cut, anchor: anchorOf(cut), ...(cutAt >= 0 && { whole: sentence.text, cutAt }) });
+    out.push({ ...sentence, text, range: cut, anchor: anchorOf(cut),
+      ...(cutAt >= 0 ? { whole: sentence.text, cutAt } : { partialSelection: true }) });
   }
   return out;
 }
@@ -360,7 +361,7 @@ function cutOffset(sentence, cut, text, unread) {
 
 // The text of `range` that's read: without what `unread` (unreadTest) leaves out, as the whole
 // sentence's text is, so a cut sentence's words still match the page (word-ranges.js).
-function readText(range, unread) {
+export function readText(range, unread) {
   if (!unread) return range.toString();
   const root = range.commonAncestorContainer;
   if (root.nodeType === Node.TEXT_NODE) return unread(root) ? '' : root.data.slice(range.startOffset, range.endOffset);

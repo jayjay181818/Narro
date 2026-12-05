@@ -121,6 +121,7 @@ test('a chat page without messages found reads its main region only: never the d
     ['https://claude.ai/new', `<div class="sidebar">${titles}</div><main><h1>Good evening</h1>${longDraft}</main>`],
     // A conversation still loading: the list of chats beside it isn't marked as navigation.
     ['https://chatgpt.com/c/abc', `<div class="sidebar">${titles}</div><main><div class="thread"></div>${longDraft}</main>`],
+    ['https://chatgpt.com/c/abc', `<main contenteditable="true"><p>${DRAFT}</p></main>`],
     ['https://gemini.google.com/app/abc', `<bard-sidenav>${titles}</bard-sidenav><main><div class="greeting">Hello again</div>${longDraft}</main>`],
     // An empty channel.
     ['https://discord.com/channels/1/2', `<div class="channels">${titles}</div><main><h3>Welcome to the channel</h3><p>This is the start of the channel.</p>${longDraft}</main>`],

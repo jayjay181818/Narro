@@ -94,7 +94,9 @@ function scrollTo(target, top, behavior, isPage) {
   const now = target === doc?.defaultView ? target.scrollY : target.scrollTop;
   const max = isPage ? (doc.scrollingElement?.scrollHeight ?? doc.documentElement.scrollHeight) - target.innerHeight
     : target.scrollHeight - target.clientHeight;
-  const goal = Math.round(Math.max(0, Math.min(Math.max(0, max), top)));
+  const reversed = !isPage && doc.defaultView.getComputedStyle(target).flexDirection === 'column-reverse';
+  const limit = Math.max(0, max);
+  const goal = Math.round(reversed ? Math.max(-limit, Math.min(0, top)) : Math.max(0, Math.min(limit, top)));
   if (Math.abs(goal - now) < 2) return 0;
   const last = asked.get(target);
   const time = performance.now();
@@ -118,10 +120,15 @@ export function keepInView(range, el, { gentle = false, sentence = null, reduced
   let whole = rectOf((sentence ?? range).getBoundingClientRect());
   let line = rectOf(rects[0] ?? range.getBoundingClientRect());
   if (!(whole.bottom > whole.top) && !(line.bottom > line.top)) return; // not laid out: nothing to follow
-  const behavior = reduced ? 'auto' : 'smooth';
+  const panes = scrollPanes(el);
+  const visible = shownBy(panes, win.innerHeight);
+  // A virtualised chat can cancel a smooth jump and pin the reader to the bottom.
+  // Go directly to an offscreen starting line. Keep normal tracking smooth once there.
+  const jump = gentle && (line.bottom <= visible.top || line.top >= visible.bottom);
+  const behavior = win.document.hidden || jump ? 'instant' : reduced ? 'auto' : 'smooth';
   const height = line.bottom - line.top;
   const view = { top: 0, bottom: win.innerHeight };
-  for (const pane of scrollPanes(el)) {
+  for (const pane of panes) {
     const box = paneBox(pane, view);
     if (!(box.bottom > box.top)) continue;
     const band = readingBand(box, { page: false, viewportHeight: win.innerHeight, line: height });

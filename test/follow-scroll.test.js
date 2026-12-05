@@ -103,3 +103,28 @@ test('text not laid out (in a closed part of the page) is not followed', () => {
   keepInView(nowhere, el);
   assert.equal(scrolls.pane.length + scrolls.page.length, 0);
 });
+
+test('a reversed message pane can scroll above zero', () => {
+  const { pane, el, scrolls, at } = paneWorld();
+  pane.style.display = 'flex';
+  pane.style.flexDirection = 'column-reverse';
+  keepInView(at(-320), el);
+  assert.equal(scrolls.pane.length, 1);
+  assert.equal(scrolls.pane[0].top, Math.round(-320 - 400 / 3));
+  assert.equal(scrolls.page.length, 0);
+});
+
+test('a background tab follows the sentence without waiting for a scroll animation', () => {
+  const { window, el, scrolls, at } = paneWorld();
+  Object.defineProperty(window.document, 'hidden', { value: true });
+  keepInView(at(900), el);
+  assert.equal(scrolls.pane[0].behavior, 'instant');
+});
+
+test('a jump to a clipped message is immediate even when ordinary reading scrolls smoothly', () => {
+  const { el, scrolls, at } = paneWorld();
+  keepInView(at(900), el, { gentle: true });
+  assert.equal(scrolls.pane[0].behavior, 'instant');
+  keepInView(at(1500), el);
+  assert.equal(scrolls.pane[1].behavior, 'smooth');
+});

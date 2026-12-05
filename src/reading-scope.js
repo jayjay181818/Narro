@@ -16,7 +16,7 @@ const isShown = (el) => !el.closest('[hidden], [aria-hidden="true"]') && (!el.ch
 // a design Narro doesn't know yet): its main region's text (its article, if it holds one), if it has
 // one; never the rest of the app (conversation lists and menus that aren't marked as navigation).
 function chatFallback(doc) {
-  const main = [...doc.querySelectorAll('main, [role="main"]')].find(isShown);
+  const main = [...doc.querySelectorAll('main, [role="main"]')].find((el) => !el.closest(EDITABLE) && isShown(el));
   if (!main) return [];
   const root = findContentRoot(doc, { skipEditable: true });
   return [main.contains(root) ? root : main];
