@@ -1,6 +1,6 @@
 {
   "name": "narro",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Chrome extension that reads web pages aloud with AI voices, in the cloud or entirely in your browser.",
   "license": "MIT AND GPL-3.0-or-later",
   "keywords": [
