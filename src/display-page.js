@@ -1,6 +1,7 @@
 // The parts of the reading display that need the page itself, shared by the content script and the
 // settings page's preview: the colours a faded sentence is mixed from, and the reading ruler.
 import { FORCED_COLOURS, isComputedColour, rulerColours } from './reading-display.js';
+import { scrollPanes, shownBy } from './follow-scroll.js';
 
 const TRANSPARENT = /^(?:transparent|rgba\(0, 0, 0, 0\)|.*\/ 0\))$/;
 
@@ -47,7 +48,7 @@ export function createRuler(parent = document.documentElement) {
   const root = host.attachShadow({ mode: 'closed' });
   root.innerHTML = `<style>${RULER_CSS}</style><div class="band" hidden></div>`;
   const band = root.querySelector('.band');
-  let target = null; // { range, block }
+  let target = null; // { range, block, panes }: panes, the block's scroll panes (follow-scroll.js)
   let frame = 0;
 
   function place() {
@@ -56,7 +57,9 @@ export function createRuler(parent = document.documentElement) {
     const rects = target.range.getClientRects();
     const line = rects[0] ?? target.range.getBoundingClientRect();
     const column = target.block?.getBoundingClientRect() ?? line;
-    if (!line.height || line.bottom < 0 || line.top > innerHeight) {
+    // Out of view: off the page, or scrolled out of the pane it's in (a chat's).
+    const shown = shownBy(target.panes, innerHeight);
+    if (!line.height || line.bottom < shown.top || line.top > shown.bottom) {
       band.hidden = true;
       return;
     }
@@ -83,7 +86,7 @@ export function createRuler(parent = document.documentElement) {
     /** Puts the band over the first line of `range`, as wide as `block` (an element). */
     follow(range, block) {
       if (!host.isConnected) parent.append(host);
-      target = { range, block };
+      target = { range, block, panes: block === target?.block ? target.panes : (block ? scrollPanes(block) : []) };
       if (block !== watched) {
         reflow?.disconnect();
         if (block) reflow?.observe(block);
