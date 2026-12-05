@@ -89,6 +89,15 @@ try {
       for (const text of forbidden) assert.ok(!prose.includes(text), 'reader view includes UI or draft text');
       await page.evaluate(() => { const p = document.querySelector('[data-first]'); p.replaceWith(p.cloneNode(true)); });
       await until(async () => { const m = await marks(); return m.text === first && m.word && m.inFirst; }, 'paused highlights to follow the replacement');
+      const currentWord = (await marks()).word;
+      await page.evaluate(() => {
+        const node = CSS.highlights.get('ai-reader-word').values().next().value.startContainer;
+        node.replaceWith(node.cloneNode(true));
+      });
+      await until(async () => {
+        const m = await marks();
+        return m.text === first && m.word === currentWord && m.inFirst;
+      }, 'page reading to restore a word when only its text node is replaced', { timeout: 3000 });
       await control('seek-paragraph', { paragraphIndex: 1 });
       await until(async () => { const m = await marks(); return m.text === last && m.scroll > 0 && m.visible; }, 'scroll within the message pane');
       await until(async () => (await readerState())?.status === 'playing', 'second message playing');
