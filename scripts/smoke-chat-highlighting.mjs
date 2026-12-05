@@ -2,7 +2,7 @@
 // All four site documents are synthetic and are supplied by request interception.
 // The extension runs in a fresh Chrome profile. Only the loopback speech server is reachable.
 import assert from 'node:assert/strict';
-import { launchWithExtension, openSettings, startServer, tabIdOf, until, wait } from './smoke-kit.mjs';
+import { launchWithExtension, openSettings, startServer, tabIdOf, until } from './smoke-kit.mjs';
 
 const sites = [
   {
@@ -97,6 +97,36 @@ try {
       const submitted = server.speech.slice(speechStart).join(' ');
       for (const text of forbidden) assert.ok(!submitted.includes(text), 'unexpected text submitted to the speech server');
       assert.ok(!submitted.includes('A different message'), 'replaced text was submitted');
+      await control('stop');
+
+      // Read only the end of the bold text and the start of the following text node.
+      // Chat renderers may replace either node without changing the message.
+      await page.evaluate(() => {
+        const p = document.querySelector('[data-first]');
+        const range = new Range();
+        range.setStart(p.querySelector('b').firstChild, 'copper '.length);
+        range.setEnd(p.lastChild, ' crosses'.length);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+      });
+      await control('selection');
+      await until(async () => {
+        const m = await marks();
+        return m.text === 'bridge crosses' && m.inFirst && m.word;
+      }, 'read the exact selection across formatting');
+      await control('pause');
+      const paused = await marks();
+      const requests = server.speech.length;
+      await page.evaluate(() => {
+        const b = document.querySelector('[data-first] b');
+        b.firstChild.replaceWith(b.firstChild.cloneNode());
+      });
+      await until(async () => {
+        const m = await marks();
+        return m.text === paused.text && m.word === paused.word && m.inFirst;
+      }, 'selected sentence and word to follow an identical text-node replacement', { timeout: 3000 });
+      assert.equal((await readerState())?.status, 'paused');
+      assert.equal(server.speech.length, requests, 'a redraw resubmitted speech');
       await control('stop');
       console.log(site.name + ': passed');
     } catch (error) {
