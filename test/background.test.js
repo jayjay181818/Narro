@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fakeChrome } from './helpers/fake-chrome.js';
 import { fakeArea } from './helpers/fake-storage.js';
 import { readFileSync } from 'node:fs';
-import { USAGE_KEY, newRecordId } from '../src/usage.js';
+import { USAGE_KEY, dayKey, newRecordId } from '../src/usage.js';
 
 const MODELS = readFileSync(new URL('../src/models.json', import.meta.url), 'utf8');
 
@@ -93,11 +93,12 @@ test('Usage: a system voice counts the time it spoke as heard, leaving out pause
 
 // --- Spending ----------------------------------------------------------------------------------------
 
-const today = () => Object.values(local.peek(USAGE_KEY).days).at(-1);
-
-test('Spending: clips are priced from models.json when recorded', async () => {
+test('Spending: clips are priced from models.json when recorded', async (t) => {
+  const pricedAt = new Date(2026, 11, 3, 12).getTime();
+  t.mock.method(Date, 'now', () => pricedAt);
+  const today = () => local.peek(USAGE_KEY)?.days[dayKey(pricedAt)];
   const before = today()?.['gemini|gemini-3.8-flash-tts']?.micros ?? 0;
-  await send({ target: 'background', type: 'usage-record', record: clip({ ms: 60_000, startedAt: new Date(2026, 11, 3, 12).getTime() }) }, senders.offscreen);
+  await send({ target: 'background', type: 'usage-record', record: clip({ ms: 60_000 }) }, senders.offscreen);
   assert.equal(today()['gemini|gemini-3.8-flash-tts'].micros - before, 13_500);
   // ElevenLabs bills the text: 500 characters of Flash at $0.04 per 1,000.
   await send({ target: 'background', type: 'usage-record', record: clip({ engine: 'elevenlabs', model: 'eleven_flash_v2_5', chars: 500, ms: 2000 }) }, senders.offscreen);
