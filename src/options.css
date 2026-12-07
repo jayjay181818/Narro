@@ -52,6 +52,17 @@ body { background: var(--canvas); }
 .now.compact .round { width: 32px; height: 32px; }
 .now.compact .round.play { width: 34px; height: 34px; }
 
+/* A newer release (update-check.js): a banner over the section, as wide as it, and Check now with what
+   it found beside it (wrapping under it in a narrow window). */
+.update-notice { max-width: 940px; }
+.update-notice .banner-icon { color: var(--green-text); }
+.update-notice p { margin: 0; font-weight: 600; }
+.update-notice a.btn { text-decoration: none; }
+.update-asks { display: grid; gap: 14px; }
+.update-asks > .switch-row { max-width: 680px; }
+.update-check-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.update-check-row button[aria-disabled=true] { opacity: .6; cursor: progress; }
+
 /* The status line stays in view at the foot of the window while it has something to say. */
 #status {
   position: sticky; bottom: 14px; justify-self: start; max-width: 940px; padding: 8px 12px; border-radius: 8px;

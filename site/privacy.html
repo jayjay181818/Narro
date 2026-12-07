@@ -22,7 +22,7 @@
   <main id="main">
     <section class="section policy">
       <h1>Privacy policy</h1>
-      <p class="section-lede">Effective December 3, 2026. Narro is an open-source Chrome extension that reads the current webpage aloud. This policy covers the version published at <a href="https://github.com/jayjay181818/Narro">github.com/jayjay181818/Narro</a>, a fork of <a href="https://github.com/swrdfish/Narro">Narro by swrdfish</a>.</p>
+      <p class="section-lede">Effective December 7, 2026. Narro is an open-source Chrome extension that reads the current webpage aloud. This policy covers the version published at <a href="https://github.com/jayjay181818/Narro">github.com/jayjay181818/Narro</a>, a fork of <a href="https://github.com/swrdfish/Narro">Narro by swrdfish</a>.</p>
 
       <h2>What Narro handles</h2>
       <p>Narro reads the text on the page you choose to read, along with the page title and URL needed to operate the player and remember your place. It stores your voice settings, up to 200 reading positions and counts of the speech it makes (see <a href="#usage">Usage counts</a>) in Chrome&rsquo;s local extension storage on your computer.</p>
@@ -65,11 +65,14 @@
       </ul>
       <p>What a saved server costs to use (Unknown, Free or Paid), which you can set in the settings, stays on this computer. It&rsquo;s never in a backup or in Chrome sync, and neither can mark a server as free.</p>
 
+      <h2>New versions</h2>
+      <p>A copy of Narro loaded from a release zip or a build doesn&rsquo;t update itself, so about once a day, when you open its popup or settings page, it asks GitHub&rsquo;s public API for the newest release&rsquo;s version number. It doesn&rsquo;t ask on the day it&rsquo;s installed or updated. As with any website, GitHub receives your IP address and browser. The request carries nothing else: no API key, no cookies, no page address, and not Narro&rsquo;s extension ID. It&rsquo;s sent from a sandboxed page, so Chrome names no extension as its origin. Narro keeps when it last asked, the version that asked, the newest version found and any version you put off with <strong>Not now</strong> in Chrome&rsquo;s local extension storage on your computer, never in a backup or in Chrome sync. You can turn this off under <strong>Shortcuts &amp; help</strong> in the settings, and then nothing is asked unless you press <strong>Check now</strong>. A copy installed from a store updates itself and never asks.</p>
+
       <h2>Model downloads</h2>
       <p>On-device voices download their model files from Hugging Face on first use and cache them in your browser. These downloads do not include the text you read. Kitten TTS 2 downloads only the files for the model, language and weights you choose, at the versions Narro pins. Japanese for Kitten TTS 2 Mini also reads a dictionary that comes with Narro, so nothing more is downloaded for it.</p>
 
       <h2>Sharing, retention, and security</h2>
-      <p>Narro does not sell, rent, or use your data for advertising. It does not transmit data except as described above: to provide the voice you selected, and to Chrome sync if you turn it on. Reading positions remain on your device until removed by Chrome&rsquo;s extension storage or by uninstalling Narro. Usage counts remain until they&rsquo;re 400 days old, you delete them, or you uninstall Narro.</p>
+      <p>Narro does not sell, rent, or use your data for advertising. It does not transmit data except as described above: to provide the voice you selected, to Chrome sync if you turn it on, and to ask GitHub for the newest version number. Reading positions remain on your device until removed by Chrome&rsquo;s extension storage or by uninstalling Narro. Usage counts remain until they&rsquo;re 400 days old, you delete them, or you uninstall Narro.</p>
       <p>The use of information received from Google APIs will adhere to the <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use/">Chrome Web Store User Data Policy, including the Limited Use requirements</a>.</p>
 
       <h2>This website</h2>

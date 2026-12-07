@@ -28,6 +28,7 @@ What is kept, and where:
 | Where the player sits on each site | `chrome.storage.local`, items `playerPlacements` (by site) and `playerPosition` (before 1.7) | Never: the sites are browsing history |
 | How long passphrase-protected keys stay unlocked | `chrome.storage.local`, item `secretPolicy` | Never: it's part of how this computer keeps its keys |
 | What the reader, the key vault and engine choice keep while Chrome runs | `chrome.storage.session` | Never |
+| When Narro last asked GitHub for the latest release, the version of Narro that asked, the release found (its version and tag), and the version put off with Not now (`src/update-check.js`) | `chrome.storage.local`, item `updateCheck` | Never; the request itself carries none of it, and is sent from a sandboxed page (`src/update-frame.js`), so not even the extension's ID |
 
 Every setting in `settings` is either on the list in `src/preferences.js` (which says whether it
 syncs), a saved server's (only when chosen, without keys), or never a key; a test fails for a
@@ -44,6 +45,7 @@ the service worker and any number of settings tabs take turns. The lock names ar
 | `narro-usage` | the `usage` item |
 | `narro-secrets` | the settings and the API keys (`src/secrets.js`): every settings write |
 | `narro-sync` | the synced copy and the `prefSync` state (taken before `narro-secrets`, never inside it) |
+| `narro-update-check` | the `updateCheck` item (`src/update-check.js`): the day's check is stamped under it before GitHub is asked, and only the check holding the stamp writes its answer |
 
 Settings are written only through `settings.js`: `updateSettings(change)` and
 `updateSettingsAndKeys(change, { bindServerKeys })` read the settings as stored, apply `change`,
@@ -309,6 +311,7 @@ The one list of what may leave this computer. Preferences travel flat, as
 | `modelIdleMinutes` | whole minutes, 0–240 | yes | no: this computer's memory |
 | `system.voiceName` | text up to 200 characters | yes | no: the system's voices |
 | `budget.monthlyLimit`, `budget.warnAt`, `budget.whenReached` | as in spending.js (`whenReached`: `warn`, `stop` or `fallback`) | yes; loosened by a restore only with a yes | no: usage is per computer |
+| `notifyUpdates` | boolean | yes | yes |
 
 Never listed, so never in a backup or in sync: any `apiKey`, `localServer`, `kitten.remembered`
 (each Kitten model's last voice, kept on this computer), a saved server's `cost`, reading positions,

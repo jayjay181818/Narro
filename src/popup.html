@@ -116,6 +116,16 @@
       <span class="hint" id="foot-hint"></span>
       <button type="button" class="link" id="settings-link">All settings</button>
     </footer>
+
+    <!-- A newer release than this copy, for a copy loaded from a zip (update-check.js). Last of all,
+         so showing it never moves the controls above. -->
+    <p class="update-line" id="update-line" hidden>
+      <a id="update-link" target="_blank" rel="noopener"></a>
+      <button type="button" class="link-button" id="update-later">Not now</button>
+    </p>
+    <!-- Says so when a check finds a newer release while the popup is open: always there, and empty
+         until then, so screen readers are already listening. -->
+    <p class="sr-only" role="status" aria-live="polite" id="update-said"></p>
   </main>
 
   <!-- The voice chooser (voice-picker.js). -->

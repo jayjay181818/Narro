@@ -11,6 +11,8 @@ import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import { createSecretStore, indexedDbDeviceKeys, inProcessLocks } from '../src/secrets.js';
 import { storageArea, combinedOnChanged, fakeIndexedDB } from './fake-chrome.js';
+import { askGitHub } from '../src/update-frame.js';
+import { FRAME_ANSWER, FRAME_PAGE } from '../src/update-check.js';
 
 export const MODELS = JSON.parse(readFileSync(new URL('../src/models.json', import.meta.url), 'utf8'));
 
@@ -94,11 +96,13 @@ export async function browserProfile({
  * none is given). Returns the window, helpers, and what the page asked of Chrome. `models` is what
  * the page reads as models.json; with `clock` ({ now }), new Date() and Date.now() on the page give
  * clock.now, which stays put until the test moves it. Unless `ready` is false, it returns once the
- * page has finished starting (its controls drawn and listening).
+ * page has finished starting (its controls drawn and listening). `manifest` is what
+ * chrome.runtime.getManifest gives; without one the page has no getManifest, and never checks for a
+ * newer release. `fetch` answers the page's requests and those of the frame it asks GitHub from.
  */
 export async function openPage(page, {
   profile = null, hash = '', tab = { id: 7, url: 'https://example.com/story', windowId: 1, title: 'Story' }, selectionWords = 0, pdf = false,
-  fetch = null, confirm = () => true, reply = () => ({}), platform = 'win', models = MODELS, clock = null, ready = true, scriptError = '', ...options
+  fetch = null, confirm = () => true, reply = () => ({}), platform = 'win', models = MODELS, clock = null, ready = true, scriptError = '', manifest = null, ...options
 } = {}) {
   profile ??= await browserProfile(options);
   const html = readFileSync(new URL(`../src/${page}`, import.meta.url), 'utf8');
@@ -150,6 +154,9 @@ export async function openPage(page, {
       id: 'narro',
       getURL: (path) => `chrome-extension://narro/${path}`,
       getPlatformInfo: async () => ({ os: platform }),
+      // Only with `manifest` (as chrome.runtime.getManifest gives it): pages without it never check for
+      // a newer release (update-check.js).
+      ...(manifest ? { getManifest: () => structuredClone(manifest) } : {}),
       openOptionsPage: () => { record.opened += 1; },
       onMessage: { addListener: (fn) => record.listeners.add(fn), removeListener: (fn) => record.listeners.delete(fn) },
       sendMessage: async (message) => {
@@ -184,6 +191,24 @@ export async function openPage(page, {
     tts: { getVoices: async () => [] },
     windows: { update: async () => {} },
   };
+  // update-frame.html, the sandboxed page that asks GitHub for the latest release: JSDOM loads no
+  // frame, so its script's work is done here, with update-frame.js's own askGitHub over `fetch`
+  // (recorded in record.frameRequests), and its message sent from the frame, with an opaque origin.
+  record.frameRequests = [];
+  new window.MutationObserver((changes) => {
+    for (const frame of changes.flatMap((change) => [...change.addedNodes])) {
+      if (frame.localName !== 'iframe' || frame.src !== `chrome-extension://narro/${FRAME_PAGE}`) continue;
+      const frameFetch = async (url, init = {}) => {
+        record.frameRequests.push({ url: String(url), init });
+        if (fetch) return fetch(String(url), init);
+        throw new TypeError('Failed to fetch');
+      };
+      askGitHub(frameFetch).then((release) => {
+        if (!frame.isConnected) return;
+        window.dispatchEvent(new window.MessageEvent('message', { data: { [FRAME_ANSWER]: release }, origin: 'null', source: frame.contentWindow }));
+      });
+    }
+  }).observe(window.document, { childList: true, subtree: true });
   window.eval(script);
 
   const { document } = window;

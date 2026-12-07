@@ -70,6 +70,7 @@ including their text, address, custom voice or the provider's response.
 | Whole paragraphs for the Realtime models | One request per paragraph, up to 1,000 characters, instead of four sentences or 400 characters: better intonation and fewer sessions. |
 | Read just the selection | A toolbar button and a right-click item read only the highlighted text, then stop. |
 | Hardened workflows | Releases are built without a write token, verifiable, and noted from the changelog. See [Workflows](#workflows). |
+| Update notice | An unpacked copy never updates itself. About once a day it asks GitHub for the fork's newest release and says when one is out. See [Update notice](#update-notice). |
 | Windows build fix | The build wrote broken paths on Windows. |
 | Wider `.gitignore` | Keeps credentials and local files out of commits. |
 | Local server: your own voice names | For servers that don't list their voices ([issue #1](https://github.com/swrdfish/Narro/issues/1)). See [Local server](#local-server). |
@@ -263,6 +264,38 @@ as an error after reading started, and a model the server didn't list couldn't b
   page only; the popup's **Manage servers** link goes there.
 
 This completes the design reviewed for issue #1.
+
+## Update notice
+
+`src/update-check.js` decides, `src/update-frame.js` asks, and the popup (a line under its footer)
+and the settings page (a banner over every section, and **Updates** under Shortcuts & help) show it.
+
+- **Who asks.** Only a copy whose manifest has no `update_url`: unpacked, from a release zip or a
+  build. A store copy shows its version and says the browser keeps it up to date, nothing else.
+- **When.** Never the day a version first opens (an install or an update starts its day then), then
+  at most once a day, when the popup or the settings page opens, under the lock
+  `narro-update-check`. The time is stored before GitHub is asked, so a check that fails or hangs
+  also waits a day. `settings.notifyUpdates` (synced like other preferences) turns the automatic
+  check and the notice off; it's read again under the lock, so a check waiting its turn obeys it.
+  **Check now** asks at once, switch on or off, and says what it found beside the button without
+  touching "Not now".
+- **From where.** The request is made by `update-frame.html`, a sandboxed page the popup or the
+  settings page frames for the check and then removes. Its origin is opaque, so Chrome sends
+  `Origin: null`. From an extension page it would send `Origin: chrome-extension://<id>`, and an
+  unpacked copy's ID comes from the folder it's loaded from: the same on every check, so able to tie
+  them together. The sandbox's content security policy allows connections to `api.github.com` only.
+- **What's sent.** `GET https://api.github.com/repos/jayjay181818/Narro/releases/latest` with
+  `credentials: 'omit'`, `referrerPolicy: 'no-referrer'`, `cache: 'no-store'`, no headers of Narro's
+  own and a 10-second time-out. GitHub's API allows any origin, so no host permission is needed.
+  GitHub sees the address and browser, as with any request.
+- **What's kept.** Only the tag, when it's `v?N.N.N` and the answer says outright that the release is
+  neither a draft nor a pre-release. The release page's address is made from a constant and that
+  tag, never taken from the answer. An answer is written only by the check whose time is still
+  stored, so one overtaken by a later check (the clock moved back, or Check now) is dropped. "Not
+  now" puts off that version; a newer one shows again, and putting off an older one on another page
+  never lowers it.
+- **Experimental releases** are published as GitHub pre-releases (see [Workflows](#workflows)), so
+  the notice never offers one.
 
 ## Workflows
 

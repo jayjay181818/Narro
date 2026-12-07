@@ -24,6 +24,7 @@ import { enhanceSelect } from './select.js';
 import { icon, updateRangeFill, rateText, clampRate, readingTime } from './ui.js';
 import { isPdfUrl } from './pdf-text.js';
 import { setUpQueue } from './queue-ui.js';
+import { followUpdateNotice } from './update-check.js';
 
 const $ = (selector) => document.querySelector(selector);
 let settings;
@@ -388,7 +389,40 @@ function setUpPageTools() {
   });
 }
 
+// A newer release (update-check.js): a line under the footer, drawn from what's stored before the
+// popup is shown; a check, if the day's is due, never holds it up, and its answer only adds the line.
+function setUpUpdateLine() {
+  const line = $('#update-line');
+  const link = $('#update-link');
+  let first = true;
+  const notice = followUpdateNotice({
+    chrome,
+    getSettings,
+    show(found) {
+      line.hidden = !found;
+      // Found by a check while the popup is open, it's said too; what was known as it opened is just there.
+      $('#update-said').textContent = found && !first ? `Narro ${found.latest} is out.` : '';
+      first = false;
+      if (!found) return;
+      link.textContent = `Narro ${found.latest} is out`;
+      link.href = found.url;
+    },
+  });
+  link.addEventListener('click', (event) => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return; // the browser's own new tab
+    event.preventDefault();
+    Promise.resolve(chrome.tabs.create({ url: link.href })).catch(() => {});
+    window.close();
+  });
+  $('#update-later').addEventListener('click', () => {
+    line.hidden = true;
+    $('#settings-link').focus();
+    notice.dismiss().catch(() => {});
+  });
+}
+
 async function init() {
+  setUpUpdateLine();
   today = new Date();
   settings = await getSettings();
   isMac = (await chrome.runtime.getPlatformInfo().catch(() => ({}))).os === 'mac';

@@ -176,6 +176,9 @@ export const PREFERENCES = Object.freeze({
       return budget.monthlyLimit > 0 && stopsAtLimit(budget.whenReached) && !stopsAtLimit(v);
     },
   },
+  // Whether Narro asks GitHub, once a day, for the latest version (update-check.js): the person's
+  // choice, the same on every computer. What it found is kept apart and never leaves.
+  notifyUpdates: { check: bool(), sync: true },
 });
 
 /** The preference paths for a backup ('backup') or for Chrome sync ('sync'). */

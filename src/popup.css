@@ -42,6 +42,12 @@ body { background: var(--bg); }
   padding-top: 10px; border-top: 1px solid var(--border); font-size: 12.5px;
 }
 
+/* A newer release (update-check.js): one quiet line under the footer, a green dot for what's new. */
+.update-line { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: -4px; font-size: 12.5px; }
+.update-line a { display: inline-flex; align-items: center; gap: 7px; min-width: 0; font-weight: 600; }
+.update-line a::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+.update-line .link-button { color: var(--muted); }
+
 /* The voice chooser (voice-picker.js), over the popup. */
 dialog {
   width: calc(100vw - 24px); max-width: 420px; max-height: calc(100vh - 24px); padding: 14px;
