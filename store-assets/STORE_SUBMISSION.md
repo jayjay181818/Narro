@@ -57,10 +57,10 @@ Tellry is free and MIT-licensed, a fork of Narro by swrdfish. Source code, issue
 
 ## Assets to upload
 
-- `narro-promo-440x280.png` — required small promo tile (440×280).
-- `narro-reading-1280x800.png` — product screenshot 1 (1280×800): reading with sentence highlighting.
-- `narro-voices-1280x800.png` — product screenshot 2 (1280×800): the popup and voice choices.
-- `narro-marquee-1400x560.png` — marquee promo tile (1400×560).
+- `tellry-promo-440x280.png` — required small promo tile (440×280).
+- `tellry-reading-1280x800.png` — product screenshot 1 (1280×800): reading with sentence highlighting.
+- `tellry-voices-1280x800.png` — product screenshot 2 (1280×800): the popup and voice choices.
+- `tellry-marquee-1400x560.png` — marquee promo tile (1400×560).
 - `../icons/icon-128.png` — store icon (128×128).
 
 ## Privacy tab
@@ -71,13 +71,14 @@ Read the user-selected current webpage aloud, with sentence highlighting and pla
 
 **Permission justifications**
 
-- `storage`: save voice settings, locally stored API keys, playback state, and up to 200 local reading positions.
+- `storage`: save voice settings, locally stored API keys, playback state, usage counts and up to 200 local reading positions. `chrome.storage.sync` is used only after the user turns on Chrome sync: preferences, and, each only when chosen, usage counts and API keys encrypted with the user's passphrase.
+- `alarms`: wake the service worker to retry a Chrome sync that failed, to send this computer's usage counts to Chrome sync at most every 15 minutes (only when chosen), and to lock passphrase-protected API keys after the idle time the user sets.
 - `activeTab`: access only the tab the user explicitly chooses to read.
 - `scripting`: inject Tellry's reader and highlighting code into that user-selected tab.
 - `offscreen`: synthesize and play audio while the extension service worker is inactive.
 - `tts`: offer Chrome's installed system voices.
 - `contextMenus`: let the user start reading from selected text.
-- Optional host access: make speech requests only to the cloud voice provider selected by the user, or contact the user-configured localhost speech server. Requested only when the user selects that engine. (On-device voice models download from Hugging Face, which needs no host permission.)
+- Optional host access: make speech requests only to the cloud voice provider selected by the user, or to a speech server at the address the user enters (on this computer or their own network). Optional access to other sites (`http://*/*`, `https://*/*`) is requested per site, only when the user adds a page to the reading queue that Tellry must open and read in the background, or points it at a server on their network. Each is requested only when the user chooses that engine or page. (On-device voice models download from Hugging Face, which needs no host permission.)
 
 **Remote code**
 
@@ -85,7 +86,7 @@ Select **No, I am not using remote code**. All executable extension logic is pac
 
 **Data disclosure**
 
-Declare the website content that Tellry sends to a user-selected cloud speech provider as necessary to provide the read-aloud feature. Keep the dashboard disclosure consistent with the privacy policy. API keys and reading positions are stored locally; Tellry does not operate analytics or an account service.
+Declare **Website content** (the text Tellry sends to a user-selected cloud speech provider) and **Authentication information** (the user's own API key, sent only to that provider) as handled, both necessary for the read-aloud feature and never sold or used for anything else. Keep the dashboard disclosure consistent with the privacy policy. API keys, reading positions and usage counts are stored locally; with Chrome sync on, preferences, and when chosen usage counts and passphrase-encrypted keys, go through the user's own Chrome sync. Tellry does not operate analytics, servers or an account service.
 
 ## Test instructions for reviewers
 
@@ -97,6 +98,6 @@ Declare the website content that Tellry sends to a user-selected cloud speech pr
 
 ## Release checklist
 
-- Upload `../narro-0.1.0.zip`.
-- Publish the `site/` changes to GitHub Pages before submission so the privacy URL is live.
+- Run `npm run package` and upload `../tellry-<version>.zip` (the version in `manifest.json`). Upload it as built, with no `key` in its manifest.
+- Publish the `site/` changes to GitHub Pages before submission so the privacy URL (https://jayjay181818.github.io/Tellry/privacy.html) is live.
 - Confirm the package version and every listing claim match the uploaded ZIP.

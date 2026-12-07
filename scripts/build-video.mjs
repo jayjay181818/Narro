@@ -188,17 +188,17 @@ ffmpeg(
   // High profile, level 4.1: plays in Safari and on older iPhones, not just in Chrome.
   '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-profile:v', 'high', '-level', '4.1', '-pix_fmt', 'yuv420p',
   '-c:a', 'aac', '-b:a', '160k',
-  '-shortest', '-movflags', '+faststart', `${out}/narro-demo-1080p.mp4`,
+  '-shortest', '-movflags', '+faststart', `${out}/tellry-demo-1080p.mp4`,
 );
 // Smaller copy for the README (GitHub caps video uploads at 10 MB on free plans).
 ffmpeg(
-  '-i', `${out}/narro-demo-1080p.mp4`, '-vf', 'scale=1280:-2',
+  '-i', `${out}/tellry-demo-1080p.mp4`, '-vf', 'scale=1280:-2',
   '-c:v', 'libx264', '-preset', 'slow', '-crf', '24', '-profile:v', 'high', '-level', '4.1', '-pix_fmt', 'yuv420p',
   '-c:a', 'aac', '-b:a', '128k',
-  '-movflags', '+faststart', `${out}/narro-demo-readme-720p.mp4`,
+  '-movflags', '+faststart', `${out}/tellry-demo-readme-720p.mp4`,
 );
 // The landing page serves the 1080p video from docs/ (copied in by scripts/build-site.mjs).
-cpSync(`${out}/narro-demo-1080p.mp4`, 'docs/demo.mp4');
+cpSync(`${out}/tellry-demo-1080p.mp4`, 'docs/demo.mp4');
 rmSync(work, { recursive: true, force: true });
-console.log(`Wrote ${out}/narro-demo-1080p.mp4 and narro-demo-readme-720p.mp4 (${duration.toFixed(1)}s),`
+console.log(`Wrote ${out}/tellry-demo-1080p.mp4 and tellry-demo-readme-720p.mp4 (${duration.toFixed(1)}s),`
   + ' and docs/demo.mp4, demo.vtt, demo-poster.jpg, demo-readme.jpg');
