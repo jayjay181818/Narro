@@ -213,11 +213,18 @@ test('the export holds no clip once it is written: memory stays flat however lon
     const { exportAudio } = await import(${JSON.stringify(new URL('../src/audio-export.js', import.meta.url).href)});
     const held = [];
     let written = 0;
-    const sample = () => { globalThis.gc(); held.push(process.memoryUsage().arrayBuffers / 2 ** 20); };
+    // Two collections a turn apart: an ArrayBuffer's memory can be given back a moment after the
+    // collection that finds it unused, and under load a single pass sometimes measured it as held.
+    const sample = async () => {
+      globalThis.gc();
+      await new Promise((resolve) => setImmediate(resolve));
+      globalThis.gc();
+      held.push(process.memoryUsage().arrayBuffers / 2 ** 20);
+    };
     const outcome = await exportAudio({
       clips: Array.from({ length: 300 }, (_, i) => ({ text: 'clip ' + i })),
       sampleRate: 24000,
-      sink: { write: async (b) => { written += b.byteLength; if (written % (20 << 20) < b.byteLength) sample(); }, close: async () => ({ file: null, bytes: written }), discard: async () => {} },
+      sink: { write: async (b) => { written += b.byteLength; if (written % (20 << 20) < b.byteLength) await sample(); }, close: async () => ({ file: null, bytes: written }), discard: async () => {} },
       encoder: { encode: async () => new Uint8Array(1 << 20).fill(1), flush: async () => new Uint8Array(0) },
       getClip: async () => new Blob(['x']),
       decode: async () => new Float32Array(2400),

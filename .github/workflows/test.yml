@@ -15,7 +15,8 @@ permissions:
 concurrency:
   # A newer push to the same pull request or branch replaces a run still in progress.
   group: test-${{ github.ref }}
-  cancel-in-progress: true
+  # On master every merge is tested, even when the next one comes quickly.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:

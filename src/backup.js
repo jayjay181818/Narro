@@ -82,11 +82,11 @@ export function createBackup(settings, { servers = false, now = Date.now(), vers
 /** The backup as the text of a file. */
 export const backupText = (backup) => `${JSON.stringify(backup, null, 2)}\n`;
 
-/** A file name for a backup made at `now`, such as narro-backup-2026-12-03.json (local date). */
+/** A file name for a backup made at `now`, such as tellry-backup-2026-12-03.json (local date). */
 export function backupFileName(now = Date.now()) {
   const d = new Date(now);
   const pad = (n) => String(n).padStart(2, '0');
-  return `narro-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+  return `tellry-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
 }
 
 /**

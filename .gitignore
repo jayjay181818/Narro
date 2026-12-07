@@ -17,6 +17,10 @@ store-assets/video/out/
 *.p12
 *.pfx
 
+# Local working files: audits and image drafts that aren't part of the project.
+SECURITY_AUDIT_*.md
+codex-images/
+
 # Editor and agent folders, and logs.
 .vscode/
 .idea/

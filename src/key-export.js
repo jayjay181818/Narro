@@ -137,11 +137,11 @@ export async function exportKeys(passphrase, { servers = true, now = Date.now(),
   return { file: { ...header, data: toBase64(data) }, counts };
 }
 
-/** A file name for exported keys, such as narro-keys-2026-12-03.json (local date). */
+/** A file name for exported keys, such as tellry-keys-2026-12-03.json (local date). */
 export function keysFileName(now = Date.now()) {
   const d = new Date(now);
   const pad = (n) => String(n).padStart(2, '0');
-  return `narro-keys-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+  return `tellry-keys-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
 }
 
 /**

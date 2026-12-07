@@ -180,7 +180,7 @@ test('CSV downloads the period and voice shown', async () => {
   await choose(byId('voice'), 'openai|gpt-realtime-2.1-mini');
   $('[data-action="csv"]').click();
   assert.equal(downloads.length, 1);
-  assert.equal(downloads[0].name, 'narro-usage-2026-12.csv');
+  assert.equal(downloads[0].name, 'tellry-usage-2026-12.csv');
   assert.equal(downloads[0].type, 'text/csv');
   assert.equal(downloads[0].text.trimEnd().split('\r\n').length, 2);
 });
@@ -354,7 +354,7 @@ test('other computers: shown with this one only when chosen, never in the limit,
   const file = JSON.parse(downloads.at(-1).text);
   assert.equal(file.format, USAGE_FILE_FORMAT);
   assert.deepEqual(file.computers.map((c) => c.name), ['Study Mac', 'Windows PC']);
-  assert.match(downloads.at(-1).name, /^narro-usage-\d{4}-\d{2}-\d{2}\.json$/);
+  assert.match(downloads.at(-1).name, /^tellry-usage-\d{4}-\d{2}-\d{2}\.json$/);
 
   $('[data-action="forget-computer"]').click();
   await wait(60);

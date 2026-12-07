@@ -284,8 +284,8 @@ export function usageFile({ local, now = Date.now(), locks = defaultLocks(), nav
   }, locks);
 }
 
-/** A file name for usage, such as narro-usage-2026-12-07.json (local date). */
-export const usageFileName = (now = Date.now()) => `narro-usage-${dayKey(now)}.json`;
+/** A file name for usage, such as tellry-usage-2026-12-07.json (local date). */
+export const usageFileName = (now = Date.now()) => `tellry-usage-${dayKey(now)}.json`;
 
 /**
  * Reads a usage file, changing nothing: [{ id, name, at, days }]. Throws UsageFileError 'not-usage'

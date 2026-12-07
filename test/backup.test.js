@@ -76,7 +76,7 @@ test('a backup holds every preference on the list, as set', () => {
   assert.equal(backup.preferences.rate, 1.3);
   assert.equal(backup.preferences['openai.instructions'], 'Calm,\nslow narration.');
   assert.equal(backup.preferences['budget.whenReached'], 'stop');
-  assert.equal(backupFileName(NOW), 'narro-backup-2026-12-03.json');
+  assert.equal(backupFileName(NOW), 'tellry-backup-2026-12-03.json');
 });
 
 test('server addresses lose user names, passwords, queries and fragments; other schemes are refused', () => {

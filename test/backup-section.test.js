@@ -114,7 +114,7 @@ test('a backup holds preferences only unless servers are chosen, and never a key
   const { click, byId, downloads, $ } = await fixture();
   await click('[data-action="backup"]');
   assert.equal(downloads.length, 1);
-  assert.equal(downloads[0].name, 'narro-backup-2026-12-03.json');
+  assert.equal(downloads[0].name, 'tellry-backup-2026-12-03.json');
   assert.doesNotMatch(downloads[0].text, /CANARY|apiKey/);
   assert.equal(JSON.parse(downloads[0].text).servers, undefined);
   assert.match($('[role=status]').textContent, /^Downloaded a backup of \d+ preferences\.$/);
@@ -325,7 +325,7 @@ test('keys file: passphrases must match; the file is encrypted; the fields are e
   await click('[data-action="keys-export"]');
   assert.equal(byId('exportError').textContent, '');
   assert.equal(downloads.length, 1);
-  assert.equal(downloads[0].name, 'narro-keys-2026-12-03.json');
+  assert.equal(downloads[0].name, 'tellry-keys-2026-12-03.json');
   assert.doesNotMatch(downloads[0].text, /CANARY|192\.168|sk-/);
   assert.equal(byId('keys-pass').value, '');
   assert.equal(byId('keys-pass2').value, '');
