@@ -14,6 +14,7 @@
 // to the same key; another key, a reset or the browser closing drops them.
 
 import { GEMINI_VOICES } from './settings.js';
+import { anySignal } from './any-signal.js';
 import { serverMessage } from './engines.js';
 
 export const GEMINI_VOICES_URL = 'https://generativelanguage.googleapis.com/v1beta/voices';
@@ -103,7 +104,7 @@ async function getJson(url, apiKey, signal, fetch) {
     res = await fetch(url.href, {
       headers: { 'x-goog-api-key': apiKey },
       redirect: 'error',
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      signal: anySignal([signal, timeout]),
     });
   } catch (error) {
     if (signal?.aborted) throw Object.assign(new Error('Gemini: cancelled.'), { cancelled: true });

@@ -1,5 +1,11 @@
 # Third-party notices
 
+**Corresponding Source.** For each released version, the complete source of this extension,
+including its GPL components, is published with the release at
+https://github.com/jayjay181818/Tellry/releases/tag/v<version>: the extension's source, and
+`tellry-espeak-source-<version>.tar.gz` for `dist/espeak/`. It stays available for at least three
+years after that version is last distributed.
+
 Tellry's own source files are released under the MIT License (see `LICENSE`), except
 `src/phonemizer-port.js` and the eSpeak NG and Echogarden code in `scripts/espeak-ng/` (`patches/`,
 `echogarden-0.3.5-pre.js`), which are under the GPL, version 3 or later (Echogarden's package states GPL-3.0; see below), and the ported

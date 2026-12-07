@@ -11,7 +11,7 @@ Read the current webpage aloud with natural AI or on-device voices, with sentenc
 **Detailed description** (plain text; paste as is)
 
 ```text
-Tellry reads the web page you're on aloud in a natural voice and highlights each sentence as it's spoken, so you can listen, follow along, or look away and keep going. Use a voice that runs entirely in your browser, with no account and nothing sent anywhere, or a cloud voice with your own API key.
+Tellry reads the web page you're on aloud in a natural voice and highlights each sentence as it's spoken, so you can listen, follow along, or look away and keep going. Use a voice that runs entirely in your browser (a one-time model download, then no text leaves your computer, and no account), or a cloud voice with your own API key.
 
 LISTEN TO ANY PAGE
 • Click the Tellry icon and press Read this page. Tellry finds the article and skips menus, sidebars and footers.
@@ -31,6 +31,7 @@ No account, no API key, and the text never leaves your computer. Each model down
 • Kokoro: natural English voices, the default (92 MB download on CPU, 326 MB with WebGPU).
 • Supertonic 2: 10 voices in English, Spanish, French, Portuguese and Korean (263 MB).
 • Piper: voices in many languages, including German, French, Spanish, Italian, Portuguese and Hindi (63–121 MB per voice).
+• Kitten TTS 2: small, quick voices in several languages.
 They use about 700 MB to 1 GB of memory while reading. Kokoro and Supertonic use your graphics card through WebGPU when it's available. The settings show the exact download and memory for your choice.
 
 CLOUD VOICES, WITH YOUR OWN KEY
@@ -39,10 +40,10 @@ CLOUD VOICES, WITH YOUR OWN KEY
 • Google Gemini text-to-speech voices.
 • OpenRouter: one key for speech models from many providers.
 • Or any OpenAI-compatible speech server on your own computer, such as Kokoro-FastAPI.
-• Your computer's built-in system voices work too.
+• Your computer's built-in system voices work too (some are online voices, marked as such).
 
-LISTEN TO KINDLE BOOKS
-Kindle Cloud Reader shows pages as images, so most read-aloud tools can't read them. Tellry recognises the text on the page you have open, on your computer, then reads it with your chosen voice and turns the page for you. A sentence split across two pages is read once, in full. English only for now. Tellry is not affiliated with or endorsed by Amazon; check that your use complies with Amazon's terms.
+KINDLE CLOUD READER
+Tellry can read the book page you have open in Kindle Cloud Reader: it recognises the text on your computer, reads it with your chosen voice and turns to the next page. It never saves, copies or exports book text. English only for now. Tellry is not affiliated with or endorsed by Amazon.
 
 PRIVATE BY DEFAULT
 • With an in-browser voice, nothing you read leaves your computer.
@@ -52,7 +53,7 @@ PRIVATE BY DEFAULT
 Privacy policy: https://jayjay181818.github.io/Tellry/privacy.html
 
 FREE AND OPEN SOURCE
-Tellry is free and MIT-licensed, a fork of Narro by swrdfish. Source code, issues and ideas: https://github.com/jayjay181818/Tellry
+Tellry is free and open source: its own code is MIT-licensed, and some bundled components (eSpeak NG and a port of phonemizer) are GPL-3.0-or-later. Source code for every version, including those components: https://github.com/jayjay181818/Tellry/releases. Tellry is an independent fork of the open-source Narro by swrdfish, and isn't made or endorsed by Narro's author.
 ```
 
 ## Assets to upload
@@ -67,22 +68,22 @@ Tellry is free and MIT-licensed, a fork of Narro by swrdfish. Source code, issue
 
 **Single purpose**
 
-Read the user-selected current webpage aloud, with sentence highlighting and playback controls.
+Text-to-speech for web content: Tellry reads aloud the page, selection, PDF or queued pages the user chooses, with sentence highlighting, playback controls and optional export of that speech to MP3.
 
 **Permission justifications**
 
 - `storage`: save voice settings, locally stored API keys, playback state, usage counts and up to 200 local reading positions. `chrome.storage.sync` is used only after the user turns on Chrome sync: preferences, and, each only when chosen, usage counts and API keys encrypted with the user's passphrase.
-- `alarms`: wake the service worker to retry a Chrome sync that failed, to send this computer's usage counts to Chrome sync at most every 15 minutes (only when chosen), and to lock passphrase-protected API keys after the idle time the user sets.
-- `activeTab`: access only the tab the user explicitly chooses to read.
-- `scripting`: inject Tellry's reader and highlighting code into that user-selected tab.
-- `offscreen`: synthesize and play audio while the extension service worker is inactive.
+- `alarms`: wake the service worker to retry a Chrome sync that failed, to send this computer's usage counts to Chrome sync at most every 15 minutes (only when chosen), to lock passphrase-protected API keys after the idle time the user sets, and to expire a saved MP3 cost quote after ten minutes.
+- `activeTab`: access only the tab the user explicitly chooses to read, and, on Kindle Cloud Reader only, take a screenshot of the visible tab (tabs.captureVisibleTab) so the page's text can be recognised on the device.
+- `scripting`: inject Tellry's reader and highlighting code into that user-selected tab, and into pages the user added to the reading queue.
+- `offscreen`: play synthesized audio, run the on-device voice models, recognise Kindle page text and encode MP3 exports in workers while the service worker is inactive.
 - `tts`: offer Chrome's installed system voices.
-- `contextMenus`: let the user start reading from selected text.
-- Optional host access: make speech requests only to the cloud voice provider selected by the user, or to a speech server at the address the user enters (on this computer or their own network). Optional access to other sites (`http://*/*`, `https://*/*`) is requested per site, only when the user adds a page to the reading queue that Tellry must open and read in the background, or points it at a server on their network. Each is requested only when the user chooses that engine or page. (On-device voice models download from Hugging Face, which needs no host permission.)
+- `contextMenus`: context-menu items to read the selection aloud, start reading from a point, open reader view, open a linked PDF, and add a page or link to the reading queue.
+- Optional host access: make speech requests only to the cloud voice provider selected by the user, or to a speech server at the address the user enters (on this computer or their own network). Optional access to other sites (`http://*/*`, `https://*/*`) is requested per site, only when the user adds a page to the reading queue that Tellry must open and read in the background, opens a PDF from a site in reader view, or points it at a server on their network. Each is requested only when the user chooses that engine or page. (On-device voice models download from Hugging Face, which needs no host permission.)
 
 **Remote code**
 
-Select **No, I am not using remote code**. All executable extension logic is packaged in the ZIP. Tellry downloads voice-model data from Hugging Face only after the user selects an on-device voice; model data is not executed as extension code.
+Select **No, I am not using remote code**. All executable extension logic is packaged in the ZIP. Tellry downloads voice-model data from Hugging Face only after the user selects an on-device voice: ONNX weights and JSON or binary data, pinned by SHA-256 in model-pins.json and run by the bundled ONNX Runtime. No JavaScript or WebAssembly is downloaded. The GitHub update check (update-frame.html) is turned off whenever the manifest has an update_url, which every store install has.
 
 **Data disclosure**
 
@@ -95,6 +96,9 @@ Declare **Website content** (the text Tellry sends to a user-selected cloud spee
 3. Test with **System voices** for an immediate, network-free option.
 4. Cloud providers require the reviewer's own API key; select an engine, grant the optional host permission prompt, enter a key, and click **Read this page**.
 5. Select text, right-click, and choose **Read aloud from here** to test the context-menu flow.
+6. Right-click a page and choose **Add page to reading queue**, then play the queue from the popup: Chrome asks for access to that one site the first time.
+7. Open a PDF link with **Open in reader view** from the context menu: Chrome asks for access to that site.
+8. Kindle Cloud Reader support needs the reviewer's own Amazon account: open a book at read.amazon.com and press **Read this page**.
 
 ## Release checklist
 

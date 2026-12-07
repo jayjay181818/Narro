@@ -10,6 +10,13 @@ explains the fork's changes in more depth.
 - **Usage & spend** can show what you used on all your computers. Download a usage file and merge it on another computer, which works in any Chromium browser, including ones without Chrome sync. Or turn on **Also sync usage** under **Backups & sync** to share counts through Chrome sync. Choose **All computers** or **This computer** to see either. Each computer's counts are kept apart and added up only for showing; the spending limit still counts each computer alone. Name this computer, and forget another, under **Other computers**.
 - **API keys in Chrome sync**: put your keys in Chrome sync, encrypted on this computer with a passphrase of at least 12 characters, and take them on another computer with the same passphrase. Google holds only the encrypted copy. Nothing goes automatically: a key changed later is sent when you put the keys there again. Turning sync off and deleting the synced copy removes them too.
 - Chrome sync only reaches copies of Tellry that share an extension ID: copies installed from the Chrome Web Store do, while copies loaded unpacked from different folders don't. Browsers without Google sync, such as Helium, keep synced data on the computer; use the usage and keys files there.
+- Fixed: pressing Stop while the voice was getting ready could still send that sentence (possibly to a paid voice), and a stopped reading queue started its page once the page finished loading. Both now stay stopped.
+- Fixed: on Chrome 116 to 123, cloud voices, the server test and voice lists failed before sending anything.
+- Fixed: a saved server's key goes only to the address it's kept for, even if the server is changed while a sentence is being prepared.
+- Fixed: turning sync off said this computer's usage was deleted from Chrome sync even when Chrome refused; it now says so and tries again. A usage copy dated in the future can no longer freeze another computer's counts. Deleting the synced copy also deletes every computer's usage and any keys put there.
+- Hardened: only Tellry's own pages can drive its background audio page, player events and the reader view; Chrome sync storage is closed to page scripts.
+- Downloaded backups, keys files and usage files are now named `tellry-…`. Files made before still import.
+- The privacy policy now says that each cloud request carries that provider's key, that some system voices are online voices, that Kindle pages are captured as an image to recognise their text, and that PDFs are fetched with your cookies for their site.
 
 ## 2.1.0 (7 December 2026, experimental)
 

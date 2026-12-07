@@ -16,7 +16,8 @@
 // chrome.storage.sync, KEYS_SYNC_ITEM: { v: 1, from: 'Mac', at: 1796300000000, file: { …keys file… } }
 
 import { exportKeys, readKeys, importKeys, KeyFileError } from './key-export.js';
-import { SYNC_STATE_KEY } from './pref-sync.js';
+import { SYNC_STATE_KEY, SYNC_LOCK } from './pref-sync.js';
+import { withLock, defaultLocks } from './locks.js';
 
 export const KEYS_SYNC_ITEM = 'narroKeys';
 export const SYNC_PASSPHRASE_MIN_LENGTH = 12;
@@ -48,21 +49,32 @@ export async function syncedKeys({ local, sync }) {
  * 'too-large' (too many server keys for one sync item) or 'unavailable'.
  * @returns {Promise<{ keys: number, servers: number }>}
  */
-export async function sendKeysToSync({ local, sync, passphrase, servers = true, from = '', now = Date.now(), iterations, keys } = {}) {
+export async function sendKeysToSync({
+  local, sync, passphrase, servers = true, from = '', now = Date.now(), iterations, keys, locks = defaultLocks(),
+} = {}) {
   if (!(await prefSyncOn(local))) throw syncOff();
   if (typeof passphrase !== 'string' || [...passphrase].length < SYNC_PASSPHRASE_MIN_LENGTH) {
     throw new KeyFileError('weak-passphrase', `For keys kept in Chrome sync, use a passphrase of at least ${SYNC_PASSPHRASE_MIN_LENGTH} characters.`);
   }
   const { file, counts } = await exportKeys(passphrase, { servers, now, ...(iterations ? { iterations } : {}), ...(keys ? { keys } : {}) });
   const item = { v: VERSION, from: String(from).slice(0, 40), at: now, file };
-  if (KEYS_SYNC_ITEM.length + JSON.stringify(item).length > (sync.QUOTA_BYTES_PER_ITEM || DEFAULT_ITEM_QUOTA)) {
+  // Chrome counts an item's bytes, not its characters (a computer's name may not be ASCII).
+  if (new TextEncoder().encode(KEYS_SYNC_ITEM + JSON.stringify(item)).length > (sync.QUOTA_BYTES_PER_ITEM || DEFAULT_ITEM_QUOTA)) {
     throw new KeyFileError('too-large', 'Too many keys for Chrome sync. Leave out the servers\' keys, or use a keys file.');
   }
-  try {
-    await sync.set({ [KEYS_SYNC_ITEM]: item });
-  } catch {
-    throw new KeyFileError('unavailable', 'Chrome sync didn\'t take the keys. Try again later.');
-  }
+  // Encrypting takes a moment, and sync may have been turned off meanwhile: it's checked again, and
+  // the keys written, in the same hold as turning sync off (pref-sync.js disableSync), so keys can't
+  // land in Chrome sync after it was turned off and their copy deleted.
+  await withLock(SYNC_LOCK, async () => {
+    if (!(await prefSyncOn(local))) throw syncOff();
+    try {
+      await sync.set({ [KEYS_SYNC_ITEM]: item });
+    } catch (error) {
+      throw /quota|MAX_/i.test(error?.message ?? '')
+        ? new KeyFileError('too-large', 'Chrome sync has no room for the keys. Leave out the servers\' keys, or use a keys file.')
+        : new KeyFileError('unavailable', 'Chrome sync didn\'t take the keys. Try again later.');
+    }
+  }, locks);
   return counts;
 }
 
@@ -81,9 +93,12 @@ export async function takeKeysFromSync({ local, sync, passphrase } = {}) {
   return importKeys(await readKeys(JSON.stringify(item.file), passphrase));
 }
 
-/** Deletes the keys from Chrome sync, for every computer. Keys already taken stay where they are. */
-export async function removeKeysFromSync({ sync } = {}) {
-  await sync.remove(KEYS_SYNC_ITEM);
+/**
+ * Deletes the keys from Chrome sync, for every computer. Keys already taken stay where they are. In
+ * the same hold as sending them, so a send under way finishes first and is deleted too.
+ */
+export function removeKeysFromSync({ sync, locks = defaultLocks() } = {}) {
+  return withLock(SYNC_LOCK, () => sync.remove(KEYS_SYNC_ITEM), locks);
 }
 
 /** Whether a chrome.storage change in the sync area is about the keys. */

@@ -48,7 +48,7 @@ the service worker and any number of settings tabs take turns. The lock names ar
 | `narro-usage` | the `usage` item |
 | `narro-secrets` | the settings and the API keys (`src/secrets.js`): every settings write |
 | `narro-sync` | the synced copy and the `prefSync` state (taken before `narro-secrets`, never inside it) |
-| `narro-usage-share` | `usageComputer`, `usageElsewhere`, `usageShare` and this computer's `narroUsage.*` items (`src/usage-share.js`) |
+| `narro-usage-share` | `usageComputer`, `usageElsewhere`, `usageShare` and the `narroUsage.*` items (`src/usage-share.js`) |
 | `narro-update-check` | the `updateCheck` item (`src/update-check.js`): the day's check is stamped under it before GitHub is asked, and only the check holding the stamp writes its answer |
 
 Settings are written only through `settings.js`: `updateSettings(change)` and
@@ -517,21 +517,27 @@ never added to `usage`: a newer copy of a computer (a higher `at`) replaces the 
 computer's own copy is always left out, and at most 16 other computers are kept. The usage page adds
 them up only to show "All computers" (`combineUsage`); the spending limit reads `usage` alone.
 
-On the wire (files and sync), a day's buckets are packed: each `'engine|model'` is an array of
-counts in `WIRE_FIELDS` order (fields are only ever added at the end), trailing zeros left off.
+In a usage file, a day's buckets are packed: each `'engine|model'` is an array of counts in
+`WIRE_FIELDS` order (fields are only ever added at the end), trailing zeros left off. Chrome sync
+carries the same counts in binary (`encodeCounts`): varints, with lengths of audio in whole seconds.
 Everything read back goes through `usage.js` `cleanDays`, as this computer's counts do.
 
 - **Usage file** (`usageFile`, `mergeUsageFile`): `{ format: 'narro-usage', version: 1,
   exportedAt, computers: [{ id, name, at, days }] }`, this computer's counts as of the download and
   every other computer's last copy, so files can be passed along.
 - **Chrome sync** (`setUsageSync`, `shareUsage`, `collectUsage`): only with preference sync on and
-  usage chosen on this computer; otherwise `chrome.storage.sync` isn't touched for usage. Each
-  computer writes only its own items: `narroUsage.<id>` `{ v: 1, name, at, parts, sum }` and up to
+  usage chosen on this computer; otherwise `chrome.storage.sync` isn't touched for usage (except to
+  finish deleting this computer's items, below). Each computer writes only its own items (forgetting
+  another computer here deletes its items too, so it stops taking room): `narroUsage.<id>`
+  `{ v: 1, name, at, parts, sum }`, where `at` only ever moves forward, and up to
   three parts `narroUsage.<id>.<n>`, its packed counts gzip-compressed and base64-encoded, split to
   fit Chrome's 8 KB items. If they don't fit three items, the oldest months are left out (`left`).
   The service worker sends at most every 15 minutes, and only counts that changed; another
   computer's copy is read when Chrome sync reports it, and taken only once all its parts match its
-  header. Turning usage sync off removes this computer's items.
+  header. A copy dated more than a day ahead of this computer's clock is set aside. Turning usage
+  sync off removes this computer's items before noting it off; if Chrome refuses, the removal is
+  owed (`pendingRemoval`), the page says so, and the service worker tries again. Turning sync off
+  with its synced copy deleted also deletes every computer's usage and any keys put there.
 
 ## API keys in Chrome sync (`src/key-sync.js`)
 
@@ -544,7 +550,8 @@ the synced copy deleted. A key changed later goes only when the keys are put in 
 ## API keys in a file (`src/key-export.js`)
 
 Only when asked for, apart from backups, and encrypted with a passphrase the person chooses (at
-least `PASSPHRASE_MIN_LENGTH`, 8, characters). Never synced.
+least `PASSPHRASE_MIN_LENGTH`, 8, characters). The file itself is never synced; the same encrypted
+format goes to Chrome sync only when asked (see API keys in Chrome sync).
 
 ```json
 { "format": "narro-keys", "version": 1, "createdAt": "2026-12-03T12:00:00.000Z",

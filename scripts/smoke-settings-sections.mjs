@@ -266,7 +266,7 @@ try {
   assert.deepEqual(await storage(b, 'sync'), {}, 'Chrome sync untouched while sync is off');
   await click(b, '#section-backups-backupServers');
   await click(b, '[data-action="backup"]');
-  const backupPath = await waitForFile(/^narro-backup-.*\.json$/);
+  const backupPath = await waitForFile(/^tellry-backup-.*\.json$/);
   const backupText = readFileSync(backupPath, 'utf8');
   assert.doesNotMatch(backupText, /synthetic|apiKey|user:pw|token=/);
   assert.match(backupText, /"baseUrl": "http:\/\/127\.0\.0\.1:8880\/v1"/);
@@ -342,7 +342,7 @@ try {
   await b.type('#section-backups-keys-pass', FILE_PASS);
   await b.type('#section-backups-keys-pass2', FILE_PASS);
   await click(b, '[data-action="keys-export"]');
-  const keysPath = await waitForFile(/^narro-keys-.*\.json$/, 30_000);
+  const keysPath = await waitForFile(/^tellry-keys-.*\.json$/, 30_000);
   const keysText = readFileSync(keysPath, 'utf8');
   assert.match(keysText, /"format": "narro-keys"/);
   assert.doesNotMatch(keysText, /synthetic|127\.0\.0\.1/);

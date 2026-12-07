@@ -354,9 +354,14 @@ After a rebuild, reload Tellry at `chrome://extensions`, then reload the tab you
    For a version people should try before it becomes the usual download, head it
    `## <version> (<date>, experimental)`: the release is published as a pre-release, its notes
    say it's experimental, and GitHub keeps the previous release as the latest.
-2. Run `npm version <version>`. It updates `package.json` and `manifest.json`, commits, and tags
+2. Commit that change first: `npm version` refuses to run with uncommitted changes.
+3. Run `npm version <version>`. It updates `package.json` and `manifest.json`, commits, and tags
    `v<version>`.
-3. Push the commit and the tag: `git push --follow-tags`.
+4. Push the commit and the tag: `git push --follow-tags`.
+
+Or through a pull request: on a `release/<version>` branch, run `npm version <version>
+--no-git-tag-version`, edit the changelog, commit, and merge the pull request once its tests pass;
+then tag the merge commit `v<version>` (`git tag -a v<version> -m "Tellry <version>"`) and push the tag.
 
 The tag starts the Release workflow. It tests and packages the extension, then publishes the release
 with the extension ZIP and a separate `tellry-espeak-source-<version>.tar.gz` containing the source

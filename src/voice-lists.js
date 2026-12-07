@@ -20,6 +20,7 @@ import {
 } from './settings.js';
 import { parseVoiceList, voiceChoices as serverVoiceChoices, voiceNamesFrom, modelIdsFrom } from './local-server.js';
 import { costText } from './cost.js';
+import { anySignal } from './any-signal.js';
 import { ENGINE_NAMES, CLOUD_ENGINES, IN_BROWSER_ENGINES, engineCost, engineIcon, modelName } from './engine-info.js';
 import { activeProfile, profileLabel } from './local-profiles.js';
 import {
@@ -373,8 +374,7 @@ export async function loadLocalServerLists(server, { signal, fetch: get = fetch,
   const base = String(server?.baseUrl ?? '').replace(/\/+$/, '');
   if (!base) return { voices: [], models: [] };
   const headers = server.apiKey ? { Authorization: `Bearer ${server.apiKey}` } : {};
-  const signals = [AbortSignal.timeout(timeout), signal].filter(Boolean);
-  const combined = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
+  const combined = anySignal([AbortSignal.timeout(timeout), signal]);
   const read = async (path, pick) => {
     try {
       const res = await get(`${base}${path}`, { headers, signal: combined });

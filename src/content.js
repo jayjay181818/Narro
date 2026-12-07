@@ -1406,11 +1406,13 @@ function main() {
     pause,
   };
 
-  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     // In Tellry's own reader page (reader.html), this script also hears what Tellry's pages send each
     // other, such as the player's events on their way to the service worker (target: 'background'),
     // which are for whichever tab is reading. Only what was sent to this tab is for it.
     if (msg.target) return;
+    // There it also hears what content scripts in other tabs send: never from a web page.
+    if (sender?.tab && !sender.url?.startsWith(chrome.runtime.getURL(''))) return;
     if (msg.type === 'ping') {
       // The reading queue checks the tab still shows its page. Whether text is selected is for the
       // popup's "Read selection" where it can't look itself (Tellry's reader page), and whether this

@@ -109,8 +109,8 @@ test('CSV: a row a day a voice, in the period and voice chosen', () => {
   assert.equal(lines[2], '2026-12-03,openai,gpt-realtime-2.1-mini,10,0,11,3000,200,5,0,150,0.120000,0');
   assert.ok(csv.endsWith('\r\n'));
   assert.equal(usageCsv(STORE, { period: '2026-12', voice: 'kokoro|', now: NOW }).trimEnd().split('\r\n').length, 2);
-  assert.equal(csvFileName('2026-11', NOW), 'narro-usage-2026-11.csv');
-  assert.equal(csvFileName(LAST_12_MONTHS, NOW), 'narro-usage-last-12-months.csv');
+  assert.equal(csvFileName('2026-11', NOW), 'tellry-usage-2026-11.csv');
+  assert.equal(csvFileName(LAST_12_MONTHS, NOW), 'tellry-usage-last-12-months.csv');
 });
 
 test('CSV: a model name never becomes a spreadsheet formula', () => {

@@ -38,7 +38,7 @@ test('exported keys are encrypted: no key, password, token or address is readabl
   for (const canary of [KEY, SERVER_KEY, 'key-gpu', 'CANARY', '192.168.1.20', '10.0.0.5', 'apiKey']) assert.ok(!text.includes(canary), canary);
   assert.equal(file.format, 'narro-keys');
   assert.equal(file.cipher.name, 'AES-GCM');
-  assert.equal(keysFileName(NOW), 'narro-keys-2026-12-03.json');
+  assert.equal(keysFileName(NOW), 'tellry-keys-2026-12-03.json');
   assert.equal(env.local.writes.length + env.session.writes.length, 0, 'exporting writes nothing');
 });
 

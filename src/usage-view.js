@@ -226,8 +226,8 @@ export function usageCsv(store, { period, voice = ALL_VOICES, now = Date.now() }
   return `${rows.join('\r\n')}\r\n`;
 }
 
-/** A file name for a period's CSV: narro-usage-2026-12.csv, narro-usage-last-12-months.csv. */
+/** A file name for a period's CSV: tellry-usage-2026-12.csv, tellry-usage-last-12-months.csv. */
 export function csvFileName(period, now = Date.now()) {
   const range = periodRange(period, now);
-  return range.kind === 'year' ? 'narro-usage-last-12-months.csv' : `narro-usage-${range.month}.csv`;
+  return range.kind === 'year' ? 'tellry-usage-last-12-months.csv' : `tellry-usage-${range.month}.csv`;
 }

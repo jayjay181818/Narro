@@ -247,7 +247,7 @@ try {
   await c.waitForFunction(() => !!document.querySelector('#section-backups-backupServers'));
   await c.$eval('#section-backups-backupServers', (el) => el.click());
   await c.$eval('[data-action="backup"]', (el) => el.click());
-  const backupPath = await waitForFile(/^narro-backup-.*\.json$/);
+  const backupPath = await waitForFile(/^tellry-backup-.*\.json$/);
   const backupText = readFileSync(backupPath, 'utf8');
   const backup = JSON.parse(backupText);
   assert.equal(backup.servers.profiles.length, 2);

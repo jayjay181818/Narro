@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   thisComputer, renameComputer, defaultComputerName, cleanName, packDays, unpackDays, otherComputers, combineUsage,
   forgetComputer, usageFile, readUsageFile, mergeUsageFile, usageSyncStatus, setUsageSync, shareUsage, collectUsage,
-  packForSync, encodeCounts, decodeCounts, isUsageSyncChange, UsageFileError, COMPUTER_KEY, ELSEWHERE_KEY, SHARE_STATE_KEY, SYNC_PREFIX, MAX_PARTS,
+  packForSync, encodeCounts, decodeCounts, isUsageSyncChange, removeAllUsageFromSync, SHARE_MINUTES, UsageFileError, COMPUTER_KEY, ELSEWHERE_KEY, SHARE_STATE_KEY, SYNC_PREFIX, MAX_PARTS,
   MAX_COMPUTERS, USAGE_FILE_FORMAT,
 } from '../src/usage-share.js';
 import { USAGE_KEY, emptyBucket, loadUsage, dayKey } from '../src/usage.js';
@@ -171,12 +171,16 @@ test('two computers share their counts through Chrome sync, each writing only it
   assert.equal(sync.writes(), writes);
   // New counts on A reach B with a newer copy.
   await a.local.set({ [USAGE_KEY]: usageStore({ [TODAY]: { 'kokoro|': bucket({ clips: 6, attempts: 6 }) } }) });
-  assert.equal((await shareUsage({ local: a.local, sync, now: NOW + 4, nav: mac })).sent, true);
-  assert.equal((await collectUsage({ local: b.local, sync, now: NOW + 5, nav: win })).taken.updated, 1);
+  // Not again within SHARE_MINUTES of the last copy; after that, the new counts go.
+  const soon = await shareUsage({ local: a.local, sync, now: NOW + 60_000, nav: mac });
+  assert.deepEqual([soon.sent, soon.waiting], [false, true]);
+  const later = NOW + SHARE_MINUTES * 60_000 + 4;
+  assert.equal((await shareUsage({ local: a.local, sync, now: later, nav: mac })).sent, true);
+  assert.equal((await collectUsage({ local: b.local, sync, now: later + 1, nav: win })).taken.updated, 1);
   assert.equal((await otherComputers(b.local))[0].days[TODAY]['kokoro|'].clips, 6);
 
   const status = await usageSyncStatus(a.local);
-  assert.deepEqual(status, { enabled: true, syncedAt: NOW + 4, error: null, left: [] });
+  assert.deepEqual(status, { enabled: true, syncedAt: later, error: null, left: [], pendingRemoval: false });
 
   // Off on A: its copy leaves Chrome sync; B keeps the last one it took.
   await setUsageSync({ local: a.local, sync, enabled: false, now: NOW + 6, nav: mac });
@@ -336,4 +340,90 @@ test('nothing a usage file or synced copy holds can reach Object.prototype', asy
   const unpacked = unpackDays(JSON.parse('{"__proto__":{"polluted":[1]},"2026-12-07":{"__proto__":[1]}}'));
   assert.equal({}.polluted, undefined);
   assert.deepEqual(Object.keys(unpacked), ['2026-12-07']);
+});
+
+test('a copy dated in the future never freezes a computer\'s counts; a sender\'s dates only move forward', async () => {
+  const { local } = computer();
+  const id = 'f'.repeat(32);
+  const file = (at, clips) => JSON.stringify({ format: USAGE_FILE_FORMAT, version: 1, computers: [{ id, at, name: 'Laptop', days: { [TODAY]: { 'kokoro|': [clips, 0, clips] } } }] });
+  // Dated far ahead: set aside.
+  assert.equal((await mergeUsageFile(file(9e15, 1), { local, now: NOW })).older, 1);
+  assert.equal((await otherComputers(local)).length, 0);
+  // An hour ahead is a clock running fast: taken.
+  assert.equal((await mergeUsageFile(file(NOW + 3_600_000, 2), { local, now: NOW })).added, 1);
+  // A far-future copy kept by an older Tellry gives way to the next real one.
+  await local.set({ [ELSEWHERE_KEY]: { format: 1, computers: { [id]: { name: 'Laptop', at: 9e15, via: 'file', days: {} } } } });
+  assert.equal((await mergeUsageFile(file(NOW + 10, 3), { local, now: NOW })).updated, 1);
+  assert.equal((await otherComputers(local))[0].days[TODAY]['kokoro|'].clips, 3);
+  // Two entries for one computer in a file: the newest counts, wherever it is.
+  const twice = JSON.stringify({ format: USAGE_FILE_FORMAT, version: 1, computers: [{ id: 'e'.repeat(32), at: NOW + 5, days: { [TODAY]: { 'kokoro|': [9] } } }, { id: 'e'.repeat(32), at: NOW, days: {} }] });
+  await mergeUsageFile(twice, { local, now: NOW });
+  assert.equal((await otherComputers(local)).find((c) => c.id === 'e'.repeat(32)).days[TODAY]['kokoro|'].clips, 9);
+
+  // A computer whose clock went back: its next copy is still dated after the last, so it's taken.
+  const sync = sharedSync();
+  const a = computer({ [TODAY]: { 'kokoro|': bucket({ clips: 2, attempts: 2 }) } });
+  const b = computer({}, { nav: win });
+  await setUsageSync({ local: b.local, sync, enabled: true, now: NOW, nav: win });
+  await setUsageSync({ local: a.local, sync, enabled: true, now: NOW + 3_600_000, nav: mac }); // an hour fast
+  await collectUsage({ local: b.local, sync, now: NOW, nav: win });
+  await a.local.set({ [USAGE_KEY]: usageStore({ [TODAY]: { 'kokoro|': bucket({ clips: 7, attempts: 7 }) } }) });
+  assert.equal((await shareUsage({ local: a.local, sync, now: NOW + SHARE_MINUTES * 60_000 * 5, nav: mac })).sent, true); // the clock is right again, and earlier
+  assert.equal((await collectUsage({ local: b.local, sync, now: NOW + 1, nav: win })).taken.updated, 1);
+  assert.equal((await otherComputers(b.local))[0].days[TODAY]['kokoro|'].clips, 7);
+});
+
+test('turning usage sync off: the copy goes first; if Chrome refuses, it says so and tries again; off when it wasn\'t on touches nothing', async () => {
+  const sync = sharedSync();
+  const a = computer({ [TODAY]: { 'kokoro|': bucket({ clips: 2, attempts: 2 }) } });
+  await setUsageSync({ local: a.local, sync, enabled: true, now: NOW, nav: mac });
+  const id = a.local.peek(COMPUTER_KEY).id;
+  const realRemove = sync.remove;
+  sync.remove = async () => { throw new Error('MAX_WRITE_OPERATIONS_PER_MINUTE quota exceeded'); };
+  await assert.rejects(setUsageSync({ local: a.local, sync, enabled: false, now: NOW, nav: mac }), /quota/);
+  assert.equal((await usageSyncStatus(a.local)).pendingRemoval, true, 'owed, and the page can say so');
+  assert.ok(sync.peek(`${SYNC_PREFIX}${id}`), 'still there for now');
+  sync.remove = realRemove;
+  // The service worker's next go deletes it, even with usage sync off.
+  assert.deepEqual(await shareUsage({ local: a.local, sync, now: NOW + 1, nav: mac }), { off: true });
+  assert.equal(sync.peek(`${SYNC_PREFIX}${id}`), undefined);
+  assert.equal((await usageSyncStatus(a.local)).pendingRemoval, false);
+  // Off again, with nothing of this computer's in sync: Chrome sync isn't touched.
+  await setUsageSync({ local: a.local, sync: forbiddenArea(), enabled: false, now: NOW + 2, nav: mac });
+});
+
+test('a copy deleted by another computer is sent again; the room check doesn\'t count the preferences and keys twice', async () => {
+  const sync = sharedSync();
+  const a = computer({ [TODAY]: { 'kokoro|': bucket({ clips: 2, attempts: 2 }) } });
+  const b = computer({}, { nav: win });
+  await setUsageSync({ local: a.local, sync, enabled: true, now: NOW, nav: mac });
+  await setUsageSync({ local: b.local, sync, enabled: true, now: NOW, nav: win });
+  const id = a.local.peek(COMPUTER_KEY).id;
+  await forgetComputer(b.local, id, { sync });
+  assert.equal(sync.peek(`${SYNC_PREFIX}${id}`), undefined);
+  assert.equal((await shareUsage({ local: a.local, sync, now: NOW + 1, nav: mac })).sent, true, 'sent again at once, though nothing changed');
+  assert.ok(sync.peek(`${SYNC_PREFIX}${id}`));
+
+  // Preferences and keys at their full 8 KB each, plus another computer: this copy still fits.
+  const { SYNC_RESERVE } = await import('../src/usage-share.js');
+  const roomy = sharedSync();
+  const bytes = async (keys) => {
+    const items = await roomy.get(keys);
+    return Object.entries(items).reduce((sum, [key, value]) => sum + key.length + JSON.stringify(value).length, 0);
+  };
+  roomy.getBytesInUse = bytes;
+  await roomy.set({ narroPrefs: 'p'.repeat(8000), narroKeys: 'k'.repeat(8000) });
+  await roomy.set({ [`${SYNC_PREFIX}${'d'.repeat(32)}.0`]: 'x'.repeat(8000) });
+  roomy.QUOTA_BYTES = (await bytes(null)) + SYNC_RESERVE - 16_000 + 2000; // room for this copy, once the reserve isn't counted twice
+  const c = computer({ [TODAY]: { 'kokoro|': bucket({ clips: 2, attempts: 2 }) } });
+  const result = await setUsageSync({ local: c.local, sync: roomy, enabled: true, now: NOW, nav: mac });
+  assert.equal(result.error, null);
+  assert.equal(result.sent, true);
+});
+
+test('deleting every computer\'s usage from Chrome sync leaves the rest', async () => {
+  const sync = sharedSync();
+  await sync.set({ narroPrefs: { v: 1 }, narroKeys: { v: 1 }, [`${SYNC_PREFIX}${'a'.repeat(32)}`]: {}, [`${SYNC_PREFIX}${'a'.repeat(32)}.0`]: 'x', [`${SYNC_PREFIX}${'b'.repeat(32)}`]: {} });
+  assert.equal(await removeAllUsageFromSync({ sync }), 3);
+  assert.deepEqual(Object.keys(await sync.get(null)).sort(), ['narroKeys', 'narroPrefs']);
 });

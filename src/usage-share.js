@@ -29,7 +29,8 @@
 import {
   loadUsage, cleanDays, emptyBucket, newRecordId, dayBefore, dayKey, KEEP_DAYS,
 } from './usage.js';
-import { SYNC_STATE_KEY } from './pref-sync.js';
+import { SYNC_STATE_KEY, SYNC_ITEM } from './pref-sync.js';
+import { KEYS_SYNC_ITEM } from './key-sync.js';
 import { withLock, defaultLocks } from './locks.js';
 
 export const COMPUTER_KEY = 'usageComputer';
@@ -165,6 +166,8 @@ function withinWindow(days, now) {
 // --- Other computers ---------------------------------------------------------------------------------
 
 const cleanAt = (at) => (Number.isFinite(at) && at > 0 ? Math.round(at) : 0);
+// How far ahead of this computer's clock another computer's copy may be dated (clocks differ a little).
+const DAY_AHEAD = 86_400_000;
 
 /** The other computers' counts as stored, checked: { format, computers: { id: { name, at, via, days } } }. */
 export function readElsewhere(raw) {
@@ -219,8 +222,14 @@ async function takeCopies(local, incoming, { via, now, own }) {
       result.own++;
       continue;
     }
+    // A copy dated more than a day ahead of this computer's clock is set aside: kept, it would make
+    // every real copy after it look older, and freeze that computer's counts here.
+    if (copy.at > now + DAY_AHEAD) {
+      result.older++;
+      continue;
+    }
     const kept = store.computers[copy.id];
-    if (kept && kept.at >= copy.at) {
+    if (kept && kept.at >= copy.at && kept.at <= now + DAY_AHEAD) {
       result.older++;
       continue;
     }
@@ -275,8 +284,8 @@ export function usageFile({ local, now = Date.now(), locks = defaultLocks(), nav
   }, locks);
 }
 
-/** A file name for usage, such as narro-usage-2026-12-07.json (local date). */
-export const usageFileName = (now = Date.now()) => `narro-usage-${dayKey(now)}.json`;
+/** A file name for usage, such as tellry-usage-2026-12-07.json (local date). */
+export const usageFileName = (now = Date.now()) => `tellry-usage-${dayKey(now)}.json`;
 
 /**
  * Reads a usage file, changing nothing: [{ id, name, at, days }]. Throws UsageFileError 'not-usage'
@@ -297,10 +306,13 @@ export function readUsageFile(text) {
   const computers = [];
   for (const computer of raw.computers.slice(0, MAX_COMPUTERS + 1)) {
     if (!computer || typeof computer !== 'object' || !isComputerId(computer.id)) continue;
-    if (computers.some((c) => c.id === computer.id)) continue;
     const at = cleanAt(computer.at);
     if (!at) continue;
-    computers.push({ id: computer.id, name: cleanName(computer.name), at, days: unpackDays(computer.days) });
+    const same = computers.findIndex((c) => c.id === computer.id);
+    if (same >= 0 && computers[same].at >= at) continue; // the same computer twice: the newest copy counts
+    const entry = { id: computer.id, name: cleanName(computer.name), at, days: unpackDays(computer.days) };
+    if (same >= 0) computers[same] = entry;
+    else computers.push(entry);
   }
   return computers;
 }
@@ -321,9 +333,12 @@ export async function mergeUsageFile(text, { local, now = Date.now(), locks = de
 // --- Chrome sync -------------------------------------------------------------------------------------
 
 function cleanShareState(raw) {
-  const state = { enabled: false, sentSum: null, sentParts: 0, syncedAt: 0, error: null, left: [] };
+  const state = { enabled: false, sentSum: null, sentParts: 0, sentAt: 0, syncedAt: 0, error: null, left: [], pendingRemoval: false };
   if (!raw || typeof raw !== 'object') return state;
   state.enabled = raw.enabled === true;
+  // Usage sync was turned off but Chrome refused to delete this computer's copy: tried again later.
+  state.pendingRemoval = !state.enabled && raw.pendingRemoval === true;
+  if (Number.isFinite(raw.sentAt)) state.sentAt = raw.sentAt;
   if (typeof raw.sentSum === 'string') state.sentSum = raw.sentSum;
   if (Number.isInteger(raw.sentParts) && raw.sentParts > 0 && raw.sentParts <= MAX_PARTS) state.sentParts = raw.sentParts;
   if (Number.isFinite(raw.syncedAt)) state.syncedAt = raw.syncedAt;
@@ -344,7 +359,11 @@ const prefSyncOn = async (local) => (await local.get(SYNC_STATE_KEY))[SYNC_STATE
 export async function usageSyncStatus(local) {
   const state = await readShareState(local);
   const on = state.enabled && (await prefSyncOn(local));
-  return { enabled: on, syncedAt: on ? state.syncedAt : 0, error: on ? state.error : null, left: on ? state.left : [] };
+  return {
+    enabled: on, syncedAt: on ? state.syncedAt : 0, error: on ? state.error : null, left: on ? state.left : [],
+    // This computer's copy is still in Chrome sync, after usage sync was turned off: Tellry tries again.
+    pendingRemoval: state.pendingRemoval,
+  };
 }
 
 const headerKey = (id) => `${SYNC_PREFIX}${id}`;
@@ -567,20 +586,34 @@ async function send(local, sync, now, nav) {
     return { sent: false, error: state.error };
   }
   const sum = `${fingerprint(packed.text)}:${packed.parts}:${me.name}`;
-  if (sum === previous.sentSum && !previous.error) {
+  // Nothing new since the last copy, and it's still there (another computer may have forgotten this
+  // one, deleting it from Chrome sync): nothing to send.
+  if (sum === previous.sentSum && !previous.error && (await sync.get(headerKey(me.id)))[headerKey(me.id)]) {
     await saveShareState(local, state, previous);
     return { sent: false, error: null };
   }
+  // At most one copy every SHARE_MINUTES, however often the service worker starts; the first copy, a
+  // copy that failed, and one that went missing go at once.
+  const missing = !(await sync.get(headerKey(me.id)))[headerKey(me.id)];
+  if (previous.sentSum && !previous.error && !missing && now < previous.syncedAt + SHARE_MINUTES * 60_000) {
+    await saveShareState(local, state, previous);
+    return { sent: false, error: null, waiting: true };
+  }
+  // A copy's date only moves forward, so other computers take it even if this clock went back.
+  const at = Math.max(now, previous.sentAt + 1);
   const items = {
-    [headerKey(me.id)]: { v: SYNC_VERSION, name: me.name, at: now, parts: packed.parts, sum: fingerprint(packed.text) },
+    [headerKey(me.id)]: { v: SYNC_VERSION, name: me.name, at, parts: packed.parts, sum: fingerprint(packed.text) },
   };
   for (let i = 0; i < packed.parts; i++) items[partKey(me.id, i)] = packed.text.slice(i * packed.partChars, (i + 1) * packed.partChars);
   // Chrome sync's total is shared by every computer's usage, the preferences and any keys: this
-  // computer's counts go only if SYNC_RESERVE is still free after them.
+  // computer's counts go only if SYNC_RESERVE, the most the preferences and keys can take, still
+  // fits beside them (counting what the preferences and keys take now within it, not twice).
   if (typeof sync.getBytesInUse === 'function') {
     try {
-      const [used, ours] = await Promise.all([sync.getBytesInUse(null), sync.getBytesInUse(itemKeys(me.id))]);
-      if (used - ours + itemBytes(items) > (sync.QUOTA_BYTES || DEFAULT_TOTAL_QUOTA) - SYNC_RESERVE) {
+      const [used, ours, reserved] = await Promise.all([
+        sync.getBytesInUse(null), sync.getBytesInUse(itemKeys(me.id)), sync.getBytesInUse([SYNC_ITEM, KEYS_SYNC_ITEM]),
+      ]);
+      if (used - ours - reserved + itemBytes(items) > (sync.QUOTA_BYTES || DEFAULT_TOTAL_QUOTA) - SYNC_RESERVE) {
         state.error = 'full';
         await saveShareState(local, state, previous);
         return { sent: false, error: state.error };
@@ -600,7 +633,7 @@ async function send(local, sync, now, nav) {
   const stale = [];
   for (let i = packed.parts; i < MAX_PARTS; i++) stale.push(partKey(me.id, i));
   await Promise.resolve(sync.remove(stale)).catch(() => {});
-  Object.assign(state, { sentSum: sum, sentParts: packed.parts, syncedAt: now, error: null });
+  Object.assign(state, { sentSum: sum, sentParts: packed.parts, sentAt: at, syncedAt: now, error: null });
   await saveShareState(local, state, previous);
   return { sent: true, error: null };
 }
@@ -642,6 +675,10 @@ async function receive(local, sync, now, nav) {
 export function shareUsage({ local, sync, now = Date.now(), locks = defaultLocks(), nav } = {}) {
   return withLock(SHARE_LOCK, async () => {
     const state = await readShareState(local);
+    if (state.pendingRemoval) {
+      await removeOwn(local, sync, state, nav).catch(() => {});
+      return { off: true };
+    }
     if (!state.enabled || !(await prefSyncOn(local))) return { off: true };
     const sent = await send(local, sync, now, nav);
     let taken = null;
@@ -663,22 +700,57 @@ export function collectUsage({ local, sync, now = Date.now(), locks = defaultLoc
   }, locks);
 }
 
+// Under SHARE_LOCK: deletes this computer's copy from Chrome sync, then notes usage sync off. If
+// Chrome refuses, the removal is owed (`pendingRemoval`): the service worker tries again, and the
+// page says so, rather than saying it's gone.
+async function removeOwn(local, sync, previous, nav) {
+  const { id } = await computerHere(local, nav);
+  try {
+    await sync.remove(itemKeys(id));
+  } catch (error) {
+    await saveShareState(local, { ...cleanShareState(null), pendingRemoval: true, error: 'unavailable' }, previous);
+    throw error;
+  }
+  await saveShareState(local, cleanShareState(null), previous);
+}
+
 /**
  * Turns usage sync on or off on this computer. On needs preference sync on (pref-sync.js), and
  * sends this computer's counts and takes the others' at once. Off removes this computer's counts
- * from Chrome sync (the other computers keep the last copy they took, until forgotten there).
+ * from Chrome sync (the other computers keep the last copy they took, until forgotten there), and
+ * throws if Chrome refuses: the removal is then tried again later (`pendingRemoval`). Off when usage
+ * sync wasn't on touches nothing.
  */
 export async function setUsageSync({ local, sync, enabled, now = Date.now(), locks = defaultLocks(), nav } = {}) {
-  if (enabled && !(await prefSyncOn(local))) throw new Error('Turn on Chrome sync first.');
-  const id = await withLock(SHARE_LOCK, async () => {
+  if (enabled) {
+    const started = await withLock(SHARE_LOCK, async () => {
+      // Checked in the hold: sync turned off in another tab meanwhile means usage stays off.
+      if (!(await prefSyncOn(local))) return false;
+      const previous = await readShareState(local);
+      await saveShareState(local, { ...previous, enabled: true, pendingRemoval: false, sentSum: null }, previous);
+      return true;
+    }, locks);
+    if (!started) throw new Error('Turn on Chrome sync first.');
+    return shareUsage({ local, sync, now, locks, nav });
+  }
+  await withLock(SHARE_LOCK, async () => {
     const previous = await readShareState(local);
-    const state = enabled ? { ...previous, enabled: true, sentSum: null } : cleanShareState(null);
-    await saveShareState(local, state, previous);
-    return (await computerHere(local, nav)).id;
+    if (!previous.enabled && !previous.pendingRemoval) return; // nothing of this computer's in sync
+    await removeOwn(local, sync, previous, nav);
   }, locks);
-  if (enabled) return shareUsage({ local, sync, now, locks, nav });
-  await sync.remove(itemKeys(id));
   return { off: true };
+}
+
+/**
+ * Deletes every computer's usage from Chrome sync (turning sync off with its synced copy deleted).
+ * Each computer still keeps the copies it took, until forgotten there.
+ */
+export function removeAllUsageFromSync({ sync, locks = defaultLocks() } = {}) {
+  return withLock(SHARE_LOCK, async () => {
+    const keys = Object.keys(await sync.get(null)).filter((key) => key.startsWith(SYNC_PREFIX));
+    if (keys.length) await sync.remove(keys);
+    return keys.length;
+  }, locks);
 }
 
 /** Whether a chrome.storage change in the sync area holds another computer's usage. */

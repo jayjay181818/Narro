@@ -687,3 +687,20 @@ test('moving keys out of old settings is done once, whichever page starts first'
   assert.equal(local.writes.length, writes + 1, 'later reads and saves move nothing again');
   assert.equal(await another().get('openai'), 'sk-old');
 });
+
+test('a saved server\'s key goes only with the address it is kept for now: a server moved meanwhile gets none', async () => {
+  const keys = { use: async (id) => (id === 'profile:desk' ? 'server-key' : '') };
+  const desk = (baseUrl) => ({
+    engine: 'localServer',
+    localServer: { baseUrl, model: 'kokoro', voice: 'af_heart' },
+    localServerProfiles: [{ id: 'desk', name: 'Desk', baseUrl, model: 'kokoro', voice: 'af_heart' }],
+    activeLocalProfile: 'desk',
+  });
+  const read = desk('http://10.0.0.5:8880/v1');
+  // Stored settings still put the server there: the key goes.
+  assert.equal((await withEngineKey(read, keys, { stored: async () => desk('http://10.0.0.5:8880/v1') })).localServer.apiKey, 'server-key');
+  // Moved to another address since `read` was taken: refused, so the key can't reach the old one.
+  await assert.rejects(withEngineKey(read, keys, { stored: async () => desk('https://elsewhere.example/v1') }), (error) => error.code === 'server-moved');
+  // And the other way round: settings read with the new address, stored still the old.
+  await assert.rejects(withEngineKey(desk('https://elsewhere.example/v1'), keys, { stored: async () => read }), (error) => error.code === 'server-moved');
+});

@@ -37,6 +37,10 @@ const kindleRequests = new Map();
 // sure nothing has opened them to content scripts. Then move any keys an older Tellry left in the
 // settings, now rather than at the first save.
 chrome.storage.session.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' })?.catch(() => {});
+// Chrome sync too: it holds the synced preferences, other computers' usage and any encrypted keys,
+// and the content script never reads it. (chrome.storage.local stays readable there: the page
+// script reads the settings, without keys, and the reading positions from it.)
+chrome.storage.sync.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' })?.catch(() => {});
 secrets.migrate().catch((error) => console.error('Tellry: moving API keys out of the settings failed.', error));
 
 // The idle lock (Passphrase mode): the alarm wakes this worker when the keys are due to lock. Reads
@@ -422,6 +426,9 @@ async function handleFromTab(msg, tabId, title) {
   const settings = await getSettings();
   switch (msg.type) {
     case 'speak': {
+      // This sentence's turn, taken before anything is awaited: a Stop, or a newer sentence, that
+      // arrives while it's being set up means it never starts.
+      const turn = ++speechTurn;
       await claimTab(tabId);
       await chrome.storage.session.set({ [SPEAKING_KEY]: { tabId, seq: msg.seq } });
       const saved = (await chrome.storage.session.get(FALLBACK_KEY))[FALLBACK_KEY];
@@ -437,11 +444,11 @@ async function handleFromTab(msg, tabId, title) {
       const backup = await backupShown(tabId, settings, voice);
       if (voice.engine === 'system') {
         await toOffscreen({ cmd: 'stop' }, { create: false });
+        if (turn !== speechTurn) return { ok: true }; // stopped, or another sentence asked for, meanwhile
         systemSpeak(tabId, msg.seq, msg.text, voice, pageLang(msg.lang));
         return { ok: true, backup };
       } else {
         chrome.tts.stop();
-        const turn = ++speechTurn;
         // Only the key of the voice in use goes to the player. While keys are locked, a backup that
         // needs none of them reads on; with none, the page offers to unlock, as before.
         let speech;
@@ -453,7 +460,14 @@ async function handleFromTab(msg, tabId, title) {
           throw error;
         }
         if (turn !== speechTurn) return { ok: true }; // stopped, or another sentence asked for, meanwhile
-        await toOffscreen({ cmd: 'speak', tabId, seq: msg.seq, text: msg.text, prefetch: msg.prefetch, startAt: msg.startAt, title, settings: speech, lang: pageLang(msg.lang) });
+        // Starting the offscreen document takes a moment, and a Stop in it finds no document to stop:
+        // the turn is checked again once it's there, right before the sentence is sent.
+        await ensureOffscreen();
+        if (turn !== speechTurn) return { ok: true };
+        await sendOffscreen({
+          cmd: 'speak', tabId, seq: msg.seq, text: msg.text, prefetch: Array.isArray(msg.prefetch) ? msg.prefetch.slice(0, 3) : undefined,
+          startAt: msg.startAt, title, settings: speech, lang: pageLang(msg.lang),
+        });
       }
       return { ok: true, backup }; // the voice reading, so the player can say so
     }
@@ -485,6 +499,7 @@ async function handleFromTab(msg, tabId, title) {
     }
     case 'prefetch':
       if (Array.isArray(msg.texts)) {
+        const turn = speechTurn; // a Stop meanwhile: nothing is made ahead after all
         const voice = await readingVoice(tabId, settings);
         if (voice.engine === 'system') return { ok: true };
         const changes = keyChanges;
@@ -492,7 +507,10 @@ async function handleFromTab(msg, tabId, title) {
           if (error instanceof SecretsLockedError) return null; // nothing to warm while locked
           throw error;
         });
-        if (speech && changes === keyChanges) await toOffscreen({ cmd: 'prefetch', texts: msg.texts.slice(0, 3), settings: speech, lang: pageLang(msg.lang) });
+        if (speech && changes === keyChanges && turn === speechTurn) {
+          await ensureOffscreen();
+          if (turn === speechTurn) await sendOffscreen({ cmd: 'prefetch', texts: msg.texts.slice(0, 3), settings: speech, lang: pageLang(msg.lang) });
+        }
       }
       return { ok: true };
     case 'pause':
@@ -570,6 +588,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   if (msg.target === 'background' && msg.type === 'tts-event') {
+    if (!fromOffscreen(sender)) return; // only the player's own events reach a tab
     const { tabId, target, type, ...rest } = msg;
     // A failure a backup voice could get past (rest.reason) is decided here first.
     if (rest.event === 'error' && rest.reason) speechFailed(tabId, rest).catch(() => toTab(tabId, { type: 'tts-event', ...rest }));
@@ -635,7 +654,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       .then((result) => sendResponse(result ?? { ok: true }), (e) => sendResponse({ error: e.message }));
     return true;
   }
-  if (msg.type === 'start-reading') {
+  // The popup's and the reader page's Read button: never a web page's content script.
+  if (msg.type === 'start-reading' && isNarroPage(sender)) {
     startReading(msg.tabId, msg.mode).then(sendResponse, (e) => sendResponse({ error: e.message }));
     return true;
   }
@@ -1167,8 +1187,10 @@ syncSoon();
 // chrome.storage.sync isn't touched for usage.
 const shareSoon = reconciler(() => shareUsage({ local: chrome.storage.local, sync: chrome.storage.sync }), { delay: 2000 });
 const collectSoon = reconciler(() => collectUsage({ local: chrome.storage.local, sync: chrome.storage.sync }), { delay: 3000 });
+// Also while a copy is still owed a deletion from Chrome sync (usage sync turned off, Chrome refused).
+const sharing = (state) => state?.enabled === true || state?.pendingRemoval === true;
 function followShareState(state) {
-  if (state?.enabled === true) {
+  if (sharing(state)) {
     // Kept if already set, so the time to the next send isn't put back by every send.
     Promise.resolve().then(() => chrome.alarms?.get(SHARE_ALARM)).then((alarm) => {
       if (!alarm) chrome.alarms?.create(SHARE_ALARM, { periodInMinutes: SHARE_MINUTES });
@@ -1186,5 +1208,5 @@ chrome.alarms?.onAlarm.addListener((alarm) => {
 });
 chrome.storage.local.get(SHARE_STATE_KEY).then((items) => {
   followShareState(items?.[SHARE_STATE_KEY]);
-  if (items?.[SHARE_STATE_KEY]?.enabled === true) shareSoon();
+  if (sharing(items?.[SHARE_STATE_KEY])) shareSoon();
 }).catch(() => {});
