@@ -141,15 +141,15 @@ export const DATA_SECTIONS_CSS = `
 .ds-link { text-decoration: underline; text-underline-offset: 2px; }
 .data-section .ds-access { justify-self: start; }
 
-/* The keys file, folded away until wanted */
-.ds-keys > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
-.ds-keys > summary::-webkit-details-marker { display: none; }
-.ds-keys > summary::before {
+/* The keys file and keys in Chrome sync, folded away until wanted */
+.ds-fold > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
+.ds-fold > summary::-webkit-details-marker { display: none; }
+.ds-fold > summary::before {
   content: ''; width: 7px; height: 7px; margin: 0 2px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0;
   transform: rotate(-45deg); transition: transform .15s;
 }
-.ds-keys[open] > summary::before { transform: rotate(45deg); }
-.ds-keys > summary:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; border-radius: 4px; }
-.ds-keys[open] { gap: 12px; }
-.ds-keys input[type=file] { min-height: 0; padding: 6px; font-size: 12px; }
+.ds-fold[open] > summary::before { transform: rotate(45deg); }
+.ds-fold > summary:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; border-radius: 4px; }
+.ds-fold[open] { gap: 12px; }
+.ds-fold input[type=file] { min-height: 0; padding: 6px; font-size: 12px; }
 `;
