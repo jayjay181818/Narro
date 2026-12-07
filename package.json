@@ -30,7 +30,8 @@
     "test": "node --test test/*.test.js",
     "site": "node scripts/build-site.mjs",
     "site:preview": "node scripts/preview-site.mjs",
-    "video": "node scripts/build-video.mjs"
+    "video": "npm --prefix store-assets/remotion run render",
+    "video:capture": "node scripts/capture-demo.mjs"
   },
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",

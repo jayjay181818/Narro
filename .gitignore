@@ -4,7 +4,7 @@ dist/
 site-dist/
 tellry-*.zip
 /tellry-espeak-source-*.tar.gz
-store-assets/video/out/
+store-assets/remotion/out/
 
 # Secrets and machine-specific settings: never commit these.
 .env

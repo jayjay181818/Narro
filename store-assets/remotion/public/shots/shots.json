@@ -1,0 +1,201 @@
+{
+  "view": {
+    "width": 1280,
+    "height": 720,
+    "deviceScaleFactor": 2
+  },
+  "sentences": [
+    {
+      "shot": "read-0",
+      "sentence": 0,
+      "paragraph": 0,
+      "of": 21
+    },
+    {
+      "shot": "read-1",
+      "sentence": 1,
+      "paragraph": 1,
+      "of": 21
+    },
+    {
+      "shot": "read-2",
+      "sentence": 2,
+      "paragraph": 2,
+      "of": 21
+    },
+    {
+      "shot": "read-3",
+      "sentence": 3,
+      "paragraph": 3,
+      "of": 21
+    },
+    {
+      "shot": "read-4",
+      "sentence": 4,
+      "paragraph": 3,
+      "of": 21
+    },
+    {
+      "shot": "read-5",
+      "sentence": 5,
+      "paragraph": 3,
+      "of": 21
+    },
+    {
+      "shot": "read-6",
+      "sentence": 6,
+      "paragraph": 4,
+      "of": 21
+    },
+    {
+      "shot": "read-7",
+      "sentence": 7,
+      "paragraph": 4,
+      "of": 21
+    },
+    {
+      "shot": "read-8",
+      "sentence": 8,
+      "paragraph": 4,
+      "of": 21
+    }
+  ],
+  "popup-idle": {
+    "width": 360,
+    "height": 530
+  },
+  "popupIdleRects": {
+    "#read": {
+      "x": 14,
+      "y": 58,
+      "width": 332,
+      "height": 44
+    },
+    "#pick": {
+      "x": 14,
+      "y": 108,
+      "width": 332,
+      "height": 34
+    },
+    "#voice": {
+      "x": 14,
+      "y": 318.25,
+      "width": 332,
+      "height": 54.234375
+    },
+    "#rate": {
+      "x": 54,
+      "y": 413.609375,
+      "width": 252,
+      "height": 22
+    },
+    "#presets": {
+      "x": 14,
+      "y": 446.609375,
+      "width": 332,
+      "height": 28
+    },
+    "#rate-out": {
+      "x": 315.96875,
+      "y": 451.1875,
+      "width": 30.03125,
+      "height": 18.84375
+    },
+    "#open-reader": {
+      "x": 14,
+      "y": 154,
+      "width": 163.46875,
+      "height": 28
+    }
+  },
+  "popup-reading": {
+    "width": 360,
+    "height": 568
+  },
+  "popupReadingRects": {
+    "#now": {
+      "x": 14,
+      "y": 58,
+      "width": 332,
+      "height": 92
+    },
+    "#voice": {
+      "x": 14,
+      "y": 326.25,
+      "width": 332,
+      "height": 54.234375
+    },
+    "#rate": {
+      "x": 54,
+      "y": 421.609375,
+      "width": 252,
+      "height": 22
+    },
+    "#presets": {
+      "x": 14,
+      "y": 454.609375,
+      "width": 332,
+      "height": 28
+    },
+    "#rate-out": {
+      "x": 315.96875,
+      "y": 459.1875,
+      "width": 30.03125,
+      "height": 18.84375
+    }
+  },
+  "popup-voices": {
+    "width": 360,
+    "height": 568
+  },
+  "voiceDialog": {
+    "#voice-dialog": {
+      "x": 12,
+      "y": 12,
+      "width": 336,
+      "height": 544
+    }
+  },
+  "speedChip": {
+    "x": 110.140625,
+    "y": 454.609375,
+    "width": 47.796875,
+    "height": 28
+  },
+  "popup-speed": {
+    "width": 360,
+    "height": 568
+  },
+  "popupSpeedRects": {
+    "#rate": {
+      "x": 54,
+      "y": 421.609375,
+      "width": 252,
+      "height": 22
+    },
+    "#presets": {
+      "x": 14,
+      "y": 454.609375,
+      "width": 332,
+      "height": 28
+    },
+    "#rate-out": {
+      "x": 315.96875,
+      "y": 459.1875,
+      "width": 30.03125,
+      "height": 18.84375
+    }
+  },
+  "pickPoint": {
+    "x": 344.46875,
+    "y": 312.84375
+  },
+  "picked": {
+    "sentence": 14,
+    "paragraph": 6
+  },
+  "engines": {
+    "width": 940,
+    "height": 863.265625
+  }
+}
