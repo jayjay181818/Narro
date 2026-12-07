@@ -55,6 +55,13 @@ const MAX_FILE_CHARS = 4 * 1024 * 1024;
 // What a copy may grow to once decompressed: far above a real year of counts.
 const MAX_UNPACKED_BYTES = 2 * 1024 * 1024;
 const COMPUTER_ID = /^[A-Za-z0-9_-]{8,64}$/;
+const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+// Names an object would take for its prototype: never a computer's id, so a file or synced copy
+// can't reach Object.prototype through one.
+const RESERVED = new Set(['__proto__', 'constructor', 'prototype']);
+const isComputerId = (id) => typeof id === 'string' && COMPUTER_ID.test(id) && !RESERVED.has(id);
+// Maps keyed by what other computers send: without a prototype, so no key can reach one.
+const map = () => Object.create(null);
 
 /**
  * A bucket's counts on the wire, in this order (usage.js emptyBucket). Only ever added to at the
@@ -94,7 +101,7 @@ export function cleanName(name) {
 // Under SHARE_LOCK: this computer, made (and saved) the first time.
 async function computerHere(local, nav) {
   const raw = (await local.get(COMPUTER_KEY))[COMPUTER_KEY];
-  if (raw && typeof raw.id === 'string' && COMPUTER_ID.test(raw.id)) {
+  if (raw && isComputerId(raw.id)) {
     return { id: raw.id, name: cleanName(raw.name) ?? defaultComputerName(nav) };
   }
   const computer = { id: newRecordId(), name: defaultComputerName(nav) };
@@ -136,13 +143,13 @@ export function packDays(days) {
 
 /** Packed counts read back, checked as this computer's own are (usage.js cleanDays). */
 export function unpackDays(packed) {
-  const raw = {};
+  const raw = map();
   if (!packed || typeof packed !== 'object' || Array.isArray(packed)) return {};
   for (const [day, buckets] of Object.entries(packed)) {
-    if (!buckets || typeof buckets !== 'object' || Array.isArray(buckets)) continue;
+    if (!DAY_KEY.test(day) || !buckets || typeof buckets !== 'object' || Array.isArray(buckets)) continue;
     for (const [key, values] of Object.entries(buckets)) {
       if (!Array.isArray(values)) continue;
-      (raw[day] ??= {})[key] = Object.fromEntries(WIRE_FIELDS.map((field, i) => [field, values[i]]));
+      (raw[day] ??= map())[key] = Object.fromEntries(WIRE_FIELDS.map((field, i) => [field, values[i]]));
     }
   }
   return cleanDays(raw);
@@ -161,11 +168,11 @@ const cleanAt = (at) => (Number.isFinite(at) && at > 0 ? Math.round(at) : 0);
 
 /** The other computers' counts as stored, checked: { format, computers: { id: { name, at, via, days } } }. */
 export function readElsewhere(raw) {
-  const out = { format: ELSEWHERE_FORMAT, computers: {} };
+  const out = { format: ELSEWHERE_FORMAT, computers: map() };
   const computers = raw?.computers;
   if (!computers || typeof computers !== 'object' || Array.isArray(computers)) return out;
   for (const [id, computer] of Object.entries(computers)) {
-    if (!COMPUTER_ID.test(id) || !computer || typeof computer !== 'object') continue;
+    if (!isComputerId(id) || !computer || typeof computer !== 'object') continue;
     out.computers[id] = {
       name: cleanName(computer.name) ?? 'Another computer',
       at: cleanAt(computer.at),
@@ -289,7 +296,7 @@ export function readUsageFile(text) {
   if (!Array.isArray(raw.computers)) throw notUsage();
   const computers = [];
   for (const computer of raw.computers.slice(0, MAX_COMPUTERS + 1)) {
-    if (!computer || typeof computer !== 'object' || typeof computer.id !== 'string' || !COMPUTER_ID.test(computer.id)) continue;
+    if (!computer || typeof computer !== 'object' || !isComputerId(computer.id)) continue;
     if (computers.some((c) => c.id === computer.id)) continue;
     const at = cleanAt(computer.at);
     if (!at) continue;
@@ -495,7 +502,7 @@ export function decodeCounts(bytes) {
   const keys = [];
   for (let i = 0; i < keyCount; i++) keys.push(new TextDecoder().decode(input.raw(input.uint(256))));
   const dayCount = input.uint(MAX_DAYS);
-  const raw = {};
+  const raw = map();
   let n = 0;
   for (let d = 0; d < dayCount; d++) {
     n += input.uint(MAX_DAYS * 100);
@@ -512,7 +519,7 @@ export function decodeCounts(bytes) {
       });
       // Fields a newer Narro added are skipped: their values are still read, so the rest lines up.
       for (let i = WIRE_FIELDS.length; i < 31; i++) if (mask & (1 << i)) input.uint();
-      (raw[day] ??= {})[key] = bucket;
+      (raw[day] ??= map())[key] = bucket;
     }
   }
   if (!input.end()) throw new RangeError('Trailing bytes.');
@@ -607,7 +614,7 @@ async function receive(local, sync, now, nav) {
     if (!key.startsWith(SYNC_PREFIX)) continue;
     const id = key.slice(SYNC_PREFIX.length);
     // Part items have a dot after the id, which no id has, so only headers get here.
-    if (!COMPUTER_ID.test(id) || id === me.id) continue;
+    if (!isComputerId(id) || id === me.id) continue;
     if (!header || typeof header !== 'object' || header.v !== SYNC_VERSION) continue; // a newer Narro's: left alone
     if (!Number.isInteger(header.parts) || header.parts < 1 || header.parts > MAX_PARTS || !cleanAt(header.at)) continue;
     let text = '';
