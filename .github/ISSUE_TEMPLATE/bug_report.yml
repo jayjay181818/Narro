@@ -1,0 +1,121 @@
+name: Something isn't working
+description: A voice, the player, reading, highlighting, settings or anything else that goes wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Everything here is public, so please leave out
+        **API keys**, passwords, private addresses and any text you wouldn't want others to read.
+
+  - type: input
+    id: version
+    attributes:
+      label: Narro version
+      description: On `chrome://extensions` (or your browser's extensions page), on Narro's card.
+      placeholder: "2.0.1"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How Narro is installed
+      options:
+        - A release zip, loaded unpacked
+        - Built from source
+        - From the Chrome Web Store
+        - Something else
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and its version
+      description: Chrome shows it at `chrome://version`.
+      placeholder: "Chrome 158, or Brave 1.100 (Chromium 158)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - ChromeOS
+        - Something else
+    validations:
+      required: true
+
+  - type: dropdown
+    id: voice
+    attributes:
+      label: Voice in use
+      description: The engine chosen under Settings → Voices.
+      options:
+        - Kokoro (in the browser)
+        - Supertonic (in the browser)
+        - Piper (in the browser)
+        - Kitten TTS (in the browser)
+        - System voices
+        - OpenAI
+        - ElevenLabs
+        - Google Gemini
+        - OpenRouter
+        - Local server
+        - It isn't about a voice
+    validations:
+      required: true
+
+  - type: input
+    id: server
+    attributes:
+      label: Server software, for a local server
+      description: Which speech server, and its version if you know it. Not its address.
+      placeholder: "Kokoro-FastAPI 0.4, LocalAI 3.9, Orpheus-FastAPI…"
+
+  - type: input
+    id: page
+    attributes:
+      label: Where it happens
+      description: The kind of page or site, if it matters. Only share a link if the page is public.
+      placeholder: "A Wikipedia article, Discord, a PDF, reader view, the reading queue…"
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what Narro did instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen again
+      placeholder: |
+        1. Choose …
+        2. Open …
+        3. Press …
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Details from the player
+      description: |
+        If the player showed an error, open **Details for a bug report** on its card, press
+        **Copy details** and paste here. The copied report leaves out API keys, addresses and what
+        you were reading.
+      render: text
+
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send it
+      options:
+        - label: There are no API keys, passwords or private details in this report.
+          required: true

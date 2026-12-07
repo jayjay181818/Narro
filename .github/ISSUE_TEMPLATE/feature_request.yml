@@ -1,0 +1,46 @@
+name: An idea or a request
+description: Something Narro could do, or do better.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion. It helps most to hear what you're trying to do, even if you're
+        not sure how Narro should do it.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Part of Narro
+      options:
+        - Voices
+        - Reading and highlighting
+        - Reader view and PDFs
+        - Reading queue
+        - Save as audio
+        - Local servers
+        - Settings, backups and sync
+        - Accessibility
+        - Something else
+    validations:
+      required: true
+
+  - type: textarea
+    id: need
+    attributes:
+      label: What you'd like to do
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work
+      description: Any idea of how it might look or behave. Other tools that do it well are useful too.
+
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, links to public pages, or the server or voice it's about.

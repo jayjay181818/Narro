@@ -6,7 +6,7 @@
 
 **Read any web page aloud with on device AI voices. Supports Kindle online reader.**
 
-[Install](#install) · [Features](#features) · [Privacy](#privacy) · [Report an issue](https://github.com/jayjay181818/Narro/issues) · [Changelog](CHANGELOG.md) · [What this fork changes](FORK_CHANGES.md)
+[Install](#install) · [Features](#features) · [Privacy](#privacy) · [Report an issue](https://github.com/jayjay181818/Narro/issues/new/choose) · [Changelog](CHANGELOG.md) · [What this fork changes](FORK_CHANGES.md)
 
 [![Tests](https://github.com/jayjay181818/Narro/actions/workflows/test.yml/badge.svg)](https://github.com/jayjay181818/Narro/actions/workflows/test.yml) · [Licences and third-party notices](THIRD_PARTY_NOTICES.md)
 
@@ -312,7 +312,7 @@ attestation. Release notes come from the changelog. It stops if the tag, `packag
 section for the version. To check a release without publishing one, run the workflow by hand from
 the Actions tab.
 
-Found a bug or have an idea? Use **Settings → Shortcuts & help → Send feedback or report an issue**, or [open an issue on this fork](https://github.com/jayjay181818/Narro/issues).
+Found a bug or have an idea? Use **Settings → Shortcuts & help → Send feedback or report an issue**, or [open an issue on this fork](https://github.com/jayjay181818/Narro/issues/new/choose).
 
 ### Architecture
 
