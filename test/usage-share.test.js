@@ -309,3 +309,31 @@ test('sync changes are recognised by their item names', () => {
   assert.equal(isUsageSyncChange({ [`${SYNC_PREFIX}abc`]: {} }), true);
   assert.equal(isUsageSyncChange({ narroPrefs: {} }), false);
 });
+
+test('nothing a usage file or synced copy holds can reach Object.prototype', async () => {
+  const { local } = computer();
+  const hostile = {
+    format: USAGE_FILE_FORMAT,
+    version: 1,
+    computers: [
+      { id: '__proto__', at: NOW, days: {} },
+      { id: 'constructor', at: NOW, days: {} },
+      { id: 'prototype', at: NOW, days: {} },
+      { id: 'c'.repeat(32), at: NOW, name: 'Laptop', days: { __proto__: { polluted: [1] }, constructor: { polluted: [1] }, [TODAY]: { __proto__: [1], 'kokoro|': [2, 0, 2] } } },
+    ],
+  };
+  // JSON keeps "__proto__" as an ordinary key, as a crafted file would.
+  const text = JSON.stringify(hostile).replace('"days":{"constructor"', '"days":{"__proto__":{"polluted":[1]},"constructor"');
+  const result = await mergeUsageFile(text, { local, now: NOW });
+  assert.equal(result.added, 1, 'only the computer with an ordinary id');
+  assert.equal({}.polluted, undefined);
+  assert.equal(Object.prototype.polluted, undefined);
+  const [laptop] = await otherComputers(local);
+  assert.deepEqual(Object.keys(laptop.days), [TODAY]);
+  assert.deepEqual(Object.keys(laptop.days[TODAY]), ['kokoro|']);
+  assert.equal(laptop.days[TODAY]['kokoro|'].clips, 2);
+  // The same through the packed form, directly.
+  const unpacked = unpackDays(JSON.parse('{"__proto__":{"polluted":[1]},"2026-12-07":{"__proto__":[1]}}'));
+  assert.equal({}.polluted, undefined);
+  assert.deepEqual(Object.keys(unpacked), ['2026-12-07']);
+});
