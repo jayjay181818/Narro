@@ -2,14 +2,14 @@
 // popup's "Save as audio…" button, which hands its tab to the settings page's Save as audio tab, and
 // that tab's buttons. It checks:
 //   - from Chrome's own toolbar popup (Chrome 126 and later, where DevTools can press the toolbar
-//     button), a page on a site Narro was never given is quoted with only the access opening the
+//     button), a page on a site Tellry was never given is quoted with only the access opening the
 //     popup gives, after the popup has closed; Chrome 116 can't press the button, so there the
 //     popup is a page of its own told which tab it's on;
 //   - a voice failing at the third of five parts: one request for that part and none after; the
 //     two parts before it saved from the page as a real .mp3 download, which Chrome decodes;
 //   - "Quote the rest" quotes the three parts left without asking the voice for anything, and only
 //     Make the MP3 makes them; that file is saved as a second .mp3, and the first is still there to
-//     save again, also after a reload, until it's deleted (its file goes from Narro's storage);
+//     save again, also after a reload, until it's deleted (its file goes from Tellry's storage);
 //   - while one file is being made another is refused as busy, and Try again starts it with the
 //     same quote, only when pressed;
 //   - a tab on a site never granted, with no toolbar click, is refused in words; a PDF in Chrome's
@@ -19,7 +19,7 @@
 //   - with this month's spending limit reached (stop), a server marked Paid is sent nothing, and the
 //     stopped file's "Spending limit" button opens Usage & spend.
 // Speech comes from a stand-in speech server on loopback (the Local server voice), so nothing is
-// paid for and no key is used. Narro has no price for a local server (it may be a paid service), so
+// paid for and no key is used. Tellry has no price for a local server (it may be a paid service), so
 // unless it is marked Free each of its quotes, the rest's too, is agreed to ("may cost money") before Make the MP3. Only 127.0.0.1 is granted; site.test (mapped to loopback) never is.
 // Every other host name resolves to nothing.
 //
@@ -83,7 +83,7 @@ try {
     await popup.goto(`chrome-extension://${id}/popup.html`, { waitUntil: 'load' });
     return popup;
   }
-  // Chrome's own popup, opened by pressing Narro's toolbar button on the tab showing `url`.
+  // Chrome's own popup, opened by pressing Tellry's toolbar button on the tab showing `url`.
   async function toolbarPopup(url) {
     const { targetInfos } = await cdp.send('Target.getTargets', { filter: [{ type: 'tab' }] });
     const targetId = targetInfos.find((t) => t.url === url)?.targetId;
@@ -156,7 +156,7 @@ try {
     return { path, seconds };
   }
 
-  // --- The popup's button: a page quoted, from a site Narro was never given where Chrome allows ------
+  // --- The popup's button: a page quoted, from a site Tellry was never given where Chrome allows ------
   let rivers;
   let tabWay;
   if (major >= 126) {
@@ -175,14 +175,14 @@ try {
     tabWay = 'the popup as a page of its own (Chrome 116 has no way for DevTools to press the toolbar button)';
   }
   const UNKNOWN = "UnknownNarro doesn't know what this voice charges, so it can't say what this file costs.";
-  const MAY_COST = "I understand this file may cost money, and that Narro can't say how much.";
+  const MAY_COST = "I understand this file may cost money, and that Tellry can't say how much.";
   let quote = await view();
   assert.deepEqual(quote, { name: 'Rivers', waiting: false, text: '171 characters, in 5 parts', cost: UNKNOWN, agree: MAY_COST, notice: null, problem: null, start: 'Make the MP3 (disabled)' });
   assert.equal(await settings.evaluate(() => document.activeElement?.id), 'export-name', 'focus on the quote');
   assert.deepEqual(spokenTo(voice), [], 'a quote asks the voice for nothing');
   await click(settings, '#export-agree');
   assert.equal((await view()).start, 'Make the MP3');
-  console.log(`Quoted "Rivers" (5 parts, a price Narro doesn't know, agreed to) from ${tabWay}`);
+  console.log(`Quoted "Rivers" (5 parts, a price Tellry doesn't know, agreed to) from ${tabWay}`);
 
   // --- Made with the voice failing at the third part: the two before it saved -----------------------
   voice.setFail((input) => input === RIVERS[2]);
@@ -238,7 +238,7 @@ try {
   await downloaded('Rivers (part 1).mp3', partial.bytes);
   console.log('With part 2 made, part 1 was saved again, before and after a reload of the settings page');
 
-  // Delete: part 1's URL stops reading and its file leaves Narro's storage; part 2's stays.
+  // Delete: part 1's URL stops reading and its file leaves Tellry's storage; part 2's stays.
   assert.equal(Object.keys(await exportFiles()).length, 2);
   await click(settings, button('Delete: Rivers, part 1'));
   await until(async () => (await rows()).length === 1, 'part 1 deleted');
@@ -249,7 +249,7 @@ try {
   await click(settings, button('Delete: Rivers, part 2'));
   await until(async () => (await rows()).length === 0, 'part 2 deleted');
   assert.deepEqual(await exportFiles(), {});
-  console.log("Delete released each part: its URL stopped reading and its file left Narro's storage");
+  console.log("Delete released each part: its URL stopped reading and its file left Tellry's storage");
 
   // --- Busy: a second file refused while one is made, started with the same quote on Try again ------
   await setVoice(local(slow.url));
@@ -283,7 +283,7 @@ try {
     await until(async () => !(await rows()).some((r) => r.name === name), `${name} deleted`);
   }
 
-  // --- A tab Narro may not read: the popup's request for a site.test tab no toolbar click was made on
+  // --- A tab Tellry may not read: the popup's request for a site.test tab no toolbar click was made on
   // (as when the tab has moved on to another site since). The background refuses it, in words.
   const far = await browser.newPage();
   await far.goto(`http://site.test:${server.port}/short.html`);
@@ -293,7 +293,7 @@ try {
   await settings.evaluate((tabId) => chrome.storage.session.set({ exportRequest: { tabId, title: 'Far away' } }), farTab);
   await settings.bringToFront();
   quote = await quoted();
-  assert.deepEqual([quote.name, quote.problem, quote.start, quote.cost], ['Far away', "Narro can't read this page. Open Narro's popup on the page and press Save as audio… again.", null, null]);
+  assert.deepEqual([quote.name, quote.problem, quote.start, quote.cost], ['Far away', "Tellry can't read this page. Open Tellry's popup on the page and press Save as audio… again.", null, null]);
   assert.equal(await settings.evaluate(() => document.querySelector('#export-retry').hidden ? null : document.querySelector('#export-retry').textContent), 'Try again');
   await click(settings, '#export-dismiss');
   await far.close();
@@ -306,7 +306,7 @@ try {
   await wait(1000);
   const heardBefore = spokenTo(slow).length;
   quote = await saveFrom(await popupFor(await tabIdOf(settings, pdfUrl)));
-  assert.deepEqual([quote.problem, quote.start], ["This is a PDF in Chrome's viewer, which doesn't give Narro its text. Open it in reader view, then press Save as audio… in Narro's popup there.", null]);
+  assert.deepEqual([quote.problem, quote.start], ["This is a PDF in Chrome's viewer, which doesn't give Tellry its text. Open it in reader view, then press Save as audio… in Tellry's popup there.", null]);
   assert.equal(await settings.evaluate(() => document.querySelector('#export-retry').textContent), 'Open in reader view');
   const readerUrl = `chrome-extension://${id}/reader.html?pdf=${encodeURIComponent(pdfUrl)}`;
   const known = new Set(browser.targets());

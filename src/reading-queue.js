@@ -13,7 +13,7 @@
 export const MAX_ITEMS = 200;
 const MAX_TITLE = 300;
 // queued: waiting (the one being read is also `current`); done; skipped; failed: it couldn't be
-// read (`error` says why); needs-access: Narro may not read pages on its site until access is given.
+// read (`error` says why); needs-access: Tellry may not read pages on its site until access is given.
 export const ITEM_STATUSES = Object.freeze(['queued', 'done', 'skipped', 'failed', 'needs-access']);
 const FINISHED = new Set(['done', 'skipped', 'failed']);
 
@@ -77,13 +77,13 @@ export function chainLock() {
  * `store`: { get(), set(state) }. `env`:
  *   getTab(tabId) -> { id, status, active, windowId } | null
  *   openTab(url, { active, windowId, pdf }) -> { id, status }; `pdf`: open the PDF at `url` in
- *     Narro's reader view
+ *     Tellry's reader view
  *   startReading(tabId) -> { ok: true } | { code: 'needs-access' | 'unreadable' | 'pdf' }, 'pdf'
  *     when the tab shows a PDF in Chrome's viewer (read in reader view instead); must be safe to repeat
  *   stopReading(tabId), pauseReading(tabId)
- *   pageAlive(tabId, documentId?) -> whether Narro's page script still runs there (in that document)
+ *   pageAlive(tabId, documentId?) -> whether Tellry's page script still runs there (in that document)
  *   hasAccess(url) -> boolean
- *   isNewSession() -> true the first time it's asked after the browser (or Narro) starts
+ *   isNewSession() -> true the first time it's asked after the browser (or Tellry) starts
  *   broadcast(view)
  */
 export function createReadingQueue({ store, env, lock = chainLock(), now = () => Date.now(), newId = () => crypto.randomUUID() }) {
@@ -126,7 +126,7 @@ export function createReadingQueue({ store, env, lock = chainLock(), now = () =>
       state.current = null;
       return false;
     }
-    // Refused on a site Narro may read: the address led somewhere else (a redirect to another site).
+    // Refused on a site Tellry may read: the address led somewhere else (a redirect to another site).
     if (code === 'needs-access' && (await env.hasAccess(item.url))) code = 'other-site';
     item.status = code === 'needs-access' ? 'needs-access' : 'failed';
     item.error = code;
@@ -137,7 +137,7 @@ export function createReadingQueue({ store, env, lock = chainLock(), now = () =>
   async function open(state, item, placement, save) {
     let hint = item.tabHint == null ? null : await env.getTab(item.tabHint);
     delete item.tabHint;
-    // Only while that tab still shows the page (Chrome hides the address of a tab Narro can't read).
+    // Only while that tab still shows the page (Chrome hides the address of a tab Tellry can't read).
     if (hint && (!hint.url || withoutHash(hint.url) !== withoutHash(item.url))) hint = null;
     if (hint) {
       // The tab it was added from: read it there (Chrome may allow that tab even without site access).

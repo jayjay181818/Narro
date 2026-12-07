@@ -48,7 +48,7 @@ test('Backups: at most three, the same one once, two voices on one engine both k
 });
 
 test('Backups: they take over for failures another voice can get past, and nothing else', () => {
-  // Only Narro's own facts about a failure count (diagnostics.js), as the offscreen document sends them.
+  // Only Tellry's own facts about a failure count (diagnostics.js), as the offscreen document sends them.
   const cases = [
     [{ cancelled: true, code: 'network' }, null], // stopped, or moved on
     [{ code: 'locked' }, null], // the background decides
@@ -70,7 +70,7 @@ test('Backups: they take over for failures another voice can get past, and nothi
     [{ code: 'local-voice' }, 'unavailable'],
     [{ code: 'playback' }, null],
     [{ code: 'no-text' }, null],
-    [{ code: 'from-the-server' }, null], // not one of Narro's codes
+    [{ code: 'from-the-server' }, null], // not one of Tellry's codes
     [{}, null],
   ];
   for (const [facts, reason] of cases) assert.equal(failureReason(facts, { engine: 'openai' }), reason, JSON.stringify(facts));
@@ -398,14 +398,14 @@ test('Asking first: the question says who gets the text and what it costs, and n
   assert.equal(paid.actions[0].label, 'Use ElevenLabs');
   const noPrice = fallbackQuestion({ from: 'Gemini', to: 'OpenRouter', reason: 'offline', tier: 'paid', receiver: 'OpenRouter', price: '' });
   assert.equal(noPrice.title, "You're offline. Read on with OpenRouter?");
-  assert.match(noPrice.body, /Narro doesn't know its price\./);
+  assert.match(noPrice.body, /Tellry doesn't know its price\./);
   const server = fallbackQuestion({ from: 'OpenAI', to: 'Garage', reason: 'server', tier: 'unknown', receiver: 'garage.lan:8880', price: '' });
-  assert.equal(server.body, "Garage may cost money: the text would go to garage.lan:8880, and Narro doesn't know what it charges. If it runs free, mark it Free in Settings. Nothing is sent to it unless you choose it.");
+  assert.equal(server.body, "Garage may cost money: the text would go to garage.lan:8880, and Tellry doesn't know what it charges. If it runs free, mark it Free in Settings. Nothing is sent to it unless you choose it.");
 });
 
 test('Backups: the note says when the main voice reads again, and offers to stay or go back', () => {
   const page = fallbackCard({ from: 'Gemini', to: 'Kokoro', main: 'Gemini', reason: 'offline', goBack: 'page' });
-  assert.equal(page.title, "You're offline, so Narro switched to Kokoro");
+  assert.equal(page.title, "You're offline, so Tellry switched to Kokoro");
   assert.equal(page.body, 'Reading carries on with Kokoro, and goes back to Gemini at the next page.');
   assert.deepEqual(page.actions.map((a) => [a.action, a.label]), [['ok', 'OK'], ['fallback-stay', 'Stay with Kokoro'], ['fallback-settings', 'Fallback settings']]);
   assert.match(fallbackCard({ from: 'Gemini', to: 'Kokoro', main: 'Gemini', reason: 'offline', goBack: 'paragraph' }).body, /at the next paragraph\.$/);
@@ -442,7 +442,7 @@ test('Backups: "Only when I choose" keeps the backup past the end of the reading
 });
 
 // A saved server said to cost `cost` on this computer (local-profiles.js setServerCost: "free" is
-// said for its endpoint); a value Narro doesn't know is written as it is.
+// said for its endpoint); a value Tellry doesn't know is written as it is.
 const costed = (profile, cost) => {
   const copy = { ...profile };
   if (!setServerCost(copy, cost) && cost !== undefined) copy.cost = cost;
@@ -504,15 +504,15 @@ test('Spending limit: only a free backup reads on; a paid or unknown-cost one is
   assert.equal(plan.send.notice, "Using backup: Kokoro (this month's spending limit is reached)");
   assert.deepEqual(plan.state.skipped, [{ index: 0, code: 'budget' }]);
   const card = fallbackCard({ from: 'OpenAI', to: 'Kokoro', main: 'OpenAI', reason: 'budget', goBack: 'paragraph' });
-  assert.equal(card.title, "This month's spending limit is reached, so Narro switched to Kokoro");
+  assert.equal(card.title, "This month's spending limit is reached, so Tellry switched to Kokoro");
   assert.equal(card.body, 'Reading carries on with Kokoro to the end of this reading. OpenAI makes no new speech until next month, unless you raise the limit.');
   assert.deepEqual(card.actions.map((a) => a.action), ['ok', 'usage-settings', 'fallback-settings'], 'no hand-back at a paragraph to offer');
-  // The main voice a saved server not marked paid: held back only as Narro can't price it, and the
+  // The main voice a saved server not marked paid: held back only as Tellry can't price it, and the
   // card says how to mark it free. One marked paid is held back like any paid voice.
   for (const mainCost of ['unknown', 'free']) {
     const server = fallbackCard({ from: 'Desk', to: 'Kokoro', main: 'Desk', reason: 'budget', goBack: 'paragraph', mainCost });
-    assert.equal(server.title, "This month's spending limit is reached, so Narro switched to Kokoro");
-    assert.equal(server.body, "Reading carries on with Kokoro to the end of this reading. Desk makes no new speech until next month: Narro can't tell what it costs, so the limit holds it back like a paid voice. If it runs free, mark it Free under Voices in Settings.");
+    assert.equal(server.title, "This month's spending limit is reached, so Tellry switched to Kokoro");
+    assert.equal(server.body, "Reading carries on with Kokoro to the end of this reading. Desk makes no new speech until next month: Tellry can't tell what it costs, so the limit holds it back like a paid voice. If it runs free, mark it Free under Voices in Settings.");
     assert.deepEqual(server.actions.map((a) => [a.action, a.label]), [['ok', 'OK'], ['settings', 'Set its cost in settings'], ['usage-settings', 'Open Usage & spend']]);
   }
   assert.deepEqual(fallbackCard({ from: 'Desk', to: 'Kokoro', main: 'Desk', reason: 'budget', goBack: 'paragraph', mainCost: 'paid' }),
@@ -566,7 +566,7 @@ test('a voice blend the server turned down: a backup reads on only after a 500, 
   assert.equal(failureReason({ status: 500 }, { engine: 'localServer' }), 'server', 'a 500 about anything else still is');
   assert.equal(fallbackNotice({ from: 'LocalAI', to: 'Kokoro', reason: 'blend' }), 'Using backup: Kokoro (LocalAI may not take this voice blend)');
   const card = fallbackCard({ from: 'LocalAI', to: 'Kokoro', main: 'LocalAI', reason: 'blend', goBack: 'page' });
-  assert.equal(card.title, 'LocalAI may not take this voice blend, so Narro switched to Kokoro');
+  assert.equal(card.title, 'LocalAI may not take this voice blend, so Tellry switched to Kokoro');
   assert.match(card.body, /^Reading carries on with Kokoro, and goes back to LocalAI at the next page\. LocalAI may be having problems of its own, or may join the voices in a blend another way/);
   assert.match(card.body, /another way: check Voice blends under Voices in Settings, then press Test server\.$/);
   assert.deepEqual(card.actions.map((a) => a.action), ['ok', 'voice-settings', 'fallback-stay']);

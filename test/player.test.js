@@ -538,7 +538,7 @@ test('a backup reading with its notice on still shows the notice, then the line 
     // The note says so first; once put away, the line carries it on while the backup reads.
     const card = context.root().querySelector('.card');
     assert.equal(card.hidden, false, 'the notice shows: as the reader chose');
-    assert.equal(context.root().querySelector('.info .text').textContent, 'OpenAI is out of credit, so Narro switched to Kokoro');
+    assert.equal(context.root().querySelector('.info .text').textContent, 'OpenAI is out of credit, so Tellry switched to Kokoro');
     context.click(card.querySelector('button[data-action="ok"]'));
     await wait(200);
     assert.equal(context.root().querySelector('.info .text').textContent, 'Using backup: Kokoro (OpenAI is out of credit)');
@@ -582,7 +582,7 @@ test('at the limit, a main voice that is a server not marked free: the card says
     await wait(200);
     const card = context.root().querySelector('.card');
     assert.equal(card.hidden, false);
-    assert.match(card.textContent, /Narro can't tell what it costs, so the limit holds it back like a paid voice\. If it runs free, mark it Free under Voices in Settings\./);
+    assert.match(card.textContent, /Tellry can't tell what it costs, so the limit holds it back like a paid voice\. If it runs free, mark it Free under Voices in Settings\./);
     const before = context.messages.length;
     context.click(card.querySelector('button[data-action="settings"]'));
     assert.deepEqual(JSON.parse(JSON.stringify(context.messages.slice(before))), [{ type: 'open-options' }], 'the settings page, where its Cost is');

@@ -24,7 +24,7 @@ const PASS = 'correct horse battery';
 
 // --- Remember (the default) -----------------------------------------------------------------------
 
-test('remember: keys are kept encrypted in local storage, readable by every Narro page', async () => {
+test('remember: keys are kept encrypted in local storage, readable by every Tellry page', async () => {
   const { local, session, store, another } = setup();
   await store.set('openai', 'sk-secret-openai');
   await store.set(profileSecretId('p1'), 'local-key');
@@ -81,7 +81,7 @@ test('a lost device key makes remembered keys unreadable, never wrong; reset sta
   assert.equal(await store.get('gemini'), 'g');
 });
 
-test('keys saved by a newer Narro are never overwritten', async () => {
+test('keys saved by a newer Tellry are never overwritten', async () => {
   const { store, local } = setup();
   local.data.set(STORE_KEY, { v: 2, mode: 'remember', box: { future: true } });
   await assert.rejects(store.get('openai'), SecretsUnreadableError);
@@ -284,7 +284,7 @@ test('onChange tells pages that keys changed, without the keys', async () => {
   assert.deepEqual(calls[0], []);
 });
 
-// --- Existing installs: keys left in the settings by Narro 1.5 and earlier --------------------------
+// --- Existing installs: keys left in the settings by Tellry 1.5 and earlier --------------------------
 
 const legacySettings = () => ({
   engine: 'openai',
@@ -300,7 +300,7 @@ const legacySettings = () => ({
   activeLocalProfile: 'p1',
 });
 
-test('the keys an older Narro saved in the settings move to the store, in one write with the settings', async () => {
+test('the keys an older Tellry saved in the settings move to the store, in one write with the settings', async () => {
   const { store, local } = setup();
   local.data.set('settings', legacySettings());
   assert.equal(await store.get('openai'), 'sk-old');
@@ -442,7 +442,7 @@ test('synthesis gets the key of the engine in use, and no other', async () => {
   await assert.rejects(withEngineKey(settings, store), SecretsLockedError);
 });
 
-test("outside Narro's own pages (a content script) the key store refuses to open", async () => {
+test("outside Tellry's own pages (a content script) the key store refuses to open", async () => {
   assert.equal(globalThis.location, undefined);
   await assert.rejects(secrets.get('openai'), /only be used from its own pages/);
 });
@@ -472,7 +472,7 @@ test('by default an unlock lasts until the browser closes: no deadline, no alarm
   await assert.rejects(store.use('openai'), SecretsLockedError);
 });
 
-test('an idle lock runs from the last use, and locks on time even if nothing wakes Narro', async () => {
+test('an idle lock runs from the last use, and locks on time even if nothing wakes Tellry', async () => {
   const { store, session, clock } = idleSetup();
   await store.set('openai', 'sk-1');
   await store.setMode('passphrase', { passphrase: PASS });

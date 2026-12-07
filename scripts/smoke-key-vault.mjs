@@ -45,7 +45,7 @@ const logs = [];
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const step = (text) => console.log(`- ${text}`);
 
-// Every console message and error from Narro's pages, popup, offscreen document and service worker.
+// Every console message and error from Tellry's pages, popup, offscreen document and service worker.
 // Each target is heard once; resolves with the page or worker being heard (null if it's not one).
 // The offscreen document has no URL yet when it's created, so a change of target is looked at too.
 const watched = new Map();
@@ -102,7 +102,7 @@ async function open({ browser, id }) {
   return page;
 }
 
-// The toolbar popup (popup.html), opened from Narro's button over an ordinary page, as a person opens it.
+// The toolbar popup (popup.html), opened from Tellry's button over an ordinary page, as a person opens it.
 async function openPopup({ browser, id }) {
   const tab = await browser.newPage();
   await tab.goto(`http://127.0.0.1:${article.address().port}/`);
@@ -271,7 +271,7 @@ try {
   const first = (await deadline(page)).at;
   assert.ok(Math.abs(first - (Date.now() + 60_000)) < 10_000, 'due a minute from now');
   const alarm = await page.evaluate(() => chrome.alarms.get('narro-key-lock'));
-  assert.ok(alarm && Math.abs(alarm.scheduledTime - first) < 2000, 'an alarm to wake Narro when due');
+  assert.ok(alarm && Math.abs(alarm.scheduledTime - first) < 2000, 'an alarm to wake Tellry when due');
   for (let i = 0; i < 3; i++) {
     await page.reload();
     await open(current).then((other) => other.close());
@@ -305,7 +305,7 @@ try {
   await page.$eval('#key-unlock', (form) => form.requestSubmit());
   await page.waitForFunction((key) => document.querySelector('#openai-key').value === key, { timeout: 20000 }, KEYS.edited);
 
-  // The minute waited for, this time, with no Narro page open and nothing in use: only the alarm
+  // The minute waited for, this time, with no Tellry page open and nothing in use: only the alarm
   // can lock the keys. Looked at from the service worker's storage, not through the key store, as a
   // read of the key store would find the time up and lock them itself.
   const due = (await deadline(page)).at;

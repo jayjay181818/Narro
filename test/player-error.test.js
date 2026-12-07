@@ -54,7 +54,7 @@ function fixture({ settings = { engine: 'openai' }, connected = true } = {}) {
     },
   };
   window.eval(bundle);
-  if (!connected) delete window.chrome.runtime.id; // Narro was updated: this page's script is cut off
+  if (!connected) delete window.chrome.runtime.id; // Tellry was updated: this page's script is cut off
   const message = (value) => { for (const listener of listeners) listener(value, {}, () => {}); };
   const root = () => window.document.getElementById('ai-reader-host').shadowRoot;
   const click = (el) => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, composed: true }));
@@ -184,7 +184,7 @@ test('Copy details copies only allowlisted facts: no key, address, path, page, s
     assert.equal(context.clipboard.length, 1);
     const copied = context.clipboard[0];
     assert.equal(copied, root.querySelector('.report-text').textContent, 'exactly what is shown');
-    assert.match(copied, /^Narro 1\.5\.0/);
+    assert.match(copied, /^Tellry 1\.5\.0/);
     assert.match(copied, /Voice engine: openai \(cloud\), voice alloy/);
     assert.match(copied, /Problem: out-of-credit \(HTTP 429\)/);
     assert.match(copied, /Reading: a web page; browser online/);
@@ -220,7 +220,7 @@ test("a voice clone or a server's voice is never named in the report", async () 
   }
 });
 
-test("the player never reads the server's wording: Narro's code and the HTTP status decide what went wrong", async () => {
+test("the player never reads the server's wording: Tellry's code and the HTTP status decide what went wrong", async () => {
   const context = fixture();
   try {
     await failWith(context, { message: 'HTTP 401 invalid_api_key: Incorrect API key provided. You are offline. Rate limit.' });
@@ -348,7 +348,7 @@ test('after an update cut the page off, only close, minimise and move still work
     context.message({ type: 'control', action: 'toggle' });
     await wait(20);
     const root = context.root();
-    assert.equal(root.querySelector('#card-title').textContent, 'Narro was updated');
+    assert.equal(root.querySelector('#card-title').textContent, 'Tellry was updated');
     const disabled = (sel) => root.querySelector(sel).getAttribute('aria-disabled') === 'true';
     for (const sel of ['.play', '.prev', '.next', '.slower', '.faster', '.pick', '.settings']) assert.ok(disabled(sel), `${sel} is off`);
     for (const sel of ['.close', '.min', '.grip']) assert.ok(!disabled(sel), `${sel} works`);

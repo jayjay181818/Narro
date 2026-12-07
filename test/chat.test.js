@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 
 // Synthetic pages shaped like each chat site's markup (no real conversation, no site is visited):
-// what Narro reads by itself there is the messages, never the draft, names, labels or hidden copies.
+// what Tellry reads by itself there is the messages, never the draft, names, labels or hidden copies.
 const setup = new JSDOM('<!doctype html><body></body>');
 globalThis.Node = setup.window.Node;
 globalThis.NodeFilter = setup.window.NodeFilter;

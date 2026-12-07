@@ -1,6 +1,6 @@
 // One value kept in the extension's own IndexedDB. Unlike chrome.storage.local, which content
-// scripts can read in every page Narro runs in, the extension origin's IndexedDB is reachable only
-// from Narro's pages and service worker, and it survives restarts.
+// scripts can read in every page Tellry runs in, the extension origin's IndexedDB is reachable only
+// from Tellry's pages and service worker, and it survives restarts.
 
 const DB = 'narro-state';
 const STORE = 'kv';

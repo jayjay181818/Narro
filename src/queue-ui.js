@@ -11,17 +11,17 @@ import { icon } from './ui.js';
 /** What to say when a page couldn't be added (`code` from the service worker). */
 export const ADD_PROBLEMS = {
   duplicate: 'That page is already waiting in the queue.',
-  'invalid-url': 'Narro can queue web pages only: addresses starting https:// or http://.',
+  'invalid-url': 'Tellry can queue web pages only: addresses starting https:// or http://.',
   'queue-full': 'The queue is full. Clear finished pages to make room.',
-  'needs-access': "Narro can't see this tab's address without access to its site. Add the page by its address in Narro's settings instead.",
-  'not-queueable': "A PDF chosen from this computer can't be queued: Narro opens a file only when you choose it.",
+  'needs-access': "Tellry can't see this tab's address without access to its site. Add the page by its address in Tellry's settings instead.",
+  'not-queueable': "A PDF chosen from this computer can't be queued: Tellry opens a file only when you choose it.",
   'not-found': 'That tab has closed.',
 };
-const addProblem = (result) => ADD_PROBLEMS[result?.code] ?? result?.error ?? "Narro couldn't add that page.";
+const addProblem = (result) => ADD_PROBLEMS[result?.code] ?? result?.error ?? "Tellry couldn't add that page.";
 
 const FAILED = {
   'no-text': 'No text to read',
-  'other-site': "Went on to a site Narro can't read",
+  'other-site': "Went on to a site Tellry can't read",
   unreadable: "Couldn't be read",
 };
 
@@ -109,7 +109,7 @@ const ACTION_ICONS = {
 
 /**
  * Sets up the queue's controls in `root` (the popup's #queue, or the settings page's queue panel).
- * `mode`: 'popup' or 'page'. `canAdd`: whether the popup's tab is one Narro may queue.
+ * `mode`: 'popup' or 'page'. `canAdd`: whether the popup's tab is one Tellry may queue.
  * `setStatus(text, isError)`: the popup's message line (the settings page has its own beside the
  * list); `openSettings(section)`: the popup's way to the settings page. `send(message)` reaches the service worker; replaceable in tests, as `chrome` is.
  * Resolves once the queue is drawn.
@@ -231,7 +231,7 @@ export async function setUpQueue(root, {
     const asked = await ask({ action: 'origins' });
     origins = Array.isArray(asked?.origins) ? asked.origins : [];
     $('#queue-access').hidden = !origins.length;
-    if (origins.length) $('#queue-access-text').textContent = `Pages waiting on ${sitesText(origins)} need your permission for Narro to read them.`;
+    if (origins.length) $('#queue-access-text').textContent = `Pages waiting on ${sitesText(origins)} need your permission for Tellry to read them.`;
   }
 
   const draw = () => {
@@ -293,7 +293,7 @@ export async function setUpQueue(root, {
     $('#queue-allow').addEventListener('click', () => {
       if (!origins.length) return;
       chrome.permissions.request({ origins }).then((granted) => {
-        if (!granted) say("Narro wasn't given access, so those pages still wait.", true);
+        if (!granted) say("Tellry wasn't given access, so those pages still wait.", true);
         // Given: the service worker hears it and puts those pages back in the queue.
       }, (error) => say(error.message, true));
     });

@@ -28,7 +28,7 @@ const syncOff = () => new KeyFileError('sync-off', 'Turn on Chrome sync first.')
 
 /**
  * The keys waiting in Chrome sync: { from, at, createdAt } or null for none (or sync off, when Chrome
- * sync isn't read). `newer: true` for keys put there by a newer Narro.
+ * sync isn't read). `newer: true` for keys put there by a newer Tellry.
  */
 export async function syncedKeys({ local, sync }) {
   if (!(await prefSyncOn(local))) return null;
@@ -76,7 +76,7 @@ export async function takeKeysFromSync({ local, sync, passphrase } = {}) {
   const item = (await sync.get(KEYS_SYNC_ITEM))[KEYS_SYNC_ITEM];
   if (!item || typeof item !== 'object' || !item.file) throw new KeyFileError('none', 'There are no keys in Chrome sync.');
   if (Number.isInteger(item.v) && item.v > VERSION) {
-    throw new KeyFileError('newer-version', 'These keys were put in Chrome sync by a newer version of Narro. Update Narro here first.');
+    throw new KeyFileError('newer-version', 'These keys were put in Chrome sync by a newer version of Tellry. Update Tellry here first.');
   }
   return importKeys(await readKeys(JSON.stringify(item.file), passphrase));
 }

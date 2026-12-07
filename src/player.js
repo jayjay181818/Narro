@@ -19,7 +19,7 @@ const ENGINE_NAMES = {
   supertonic: 'Supertonic', piper: 'Piper', kitten: 'Kitten TTS', localServer: 'your server', system: 'the system voice',
 };
 
-// Problems whose message is Narro's own explanation, shown as the card's text. For the others the
+// Problems whose message is Tellry's own explanation, shown as the card's text. For the others the
 // message may carry a server's words: they are shown apart, under "What OpenAI said" (or whichever
 // voice it was), and never copied into a report.
 const OWN_WORDS = new Set(['no-text', 'kindle']);
@@ -87,7 +87,7 @@ const STYLE = `
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   .sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-  /* Narro's colours, as in the redesign: ink and paper with the logo's green. */
+  /* Tellry's colours, as in the redesign: ink and paper with the logo's green. */
   .full, .mini, .card, .menu {
     --bg: #ffffff; --fg: #1a1917; --muted: #625f59; --field: #f7f6f2; --hover: #efede7;
     --border: #e4e1d9; --border-strong: #cfcbc1; --track: #e4e1d9; --green: #4fb56e; --green-text: #2c7a44;
@@ -129,7 +129,7 @@ const STYLE = `
   .grip { width: 22px; color: var(--muted); cursor: grab; }
   .grip svg { width: 15px; height: 15px; }
   .dragging, .dragging * { cursor: grabbing !important; }
-  /* The Narro logo's colours: green with ink (white on this green would be too low-contrast). */
+  /* The Tellry logo's colours: green with ink (white on this green would be too low-contrast). */
   .play { width: 38px; height: 38px; border-radius: 50%; background: var(--green); color: var(--ink); }
   .play:hover, .pick:hover { filter: brightness(1.06); }
   /* Choosing where to start is the main thing to do besides play, so it shares the play button's green. */
@@ -283,7 +283,7 @@ const TEMPLATE = `
       <div class="report-row"><button type="button" class="text-button copy">Copy details</button><span class="hint copy-status" role="status">Only these facts are copied: never API keys, addresses, or what you're reading.</span></div>
     </details>
   </div>
-  <div class="full" role="region" aria-label="Narro player">
+  <div class="full" role="region" aria-label="Tellry player">
     <div class="row">
       <button type="button" class="grip" aria-label="Move player" aria-describedby="grip-help" aria-haspopup="menu" aria-expanded="false" aria-controls="place-menu" title="Drag, or use the arrow keys · click for Position · double-click to reset">${ICONS.grip}</button>
       <button type="button" class="icon prev" aria-label="Previous sentence" title="Previous sentence"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
@@ -308,7 +308,7 @@ const TEMPLATE = `
       <span class="para" aria-hidden="true"></span>
     </div>
   </div>
-  <div class="mini" role="region" aria-label="Narro player, minimised" hidden>
+  <div class="mini" role="region" aria-label="Tellry player, minimised" hidden>
     <button type="button" class="ring" aria-label="Play" title="Play"></button>
     <button type="button" class="grip" aria-label="Move player" aria-describedby="grip-help" aria-haspopup="menu" aria-expanded="false" aria-controls="place-menu" title="Drag, or use the arrow keys · click for Position · double-click to reset">${ICONS.grip}</button>
     <button type="button" class="icon expand" aria-label="Show full player" title="Show full player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7h-2V6.4l-5.3 5.3-1.4-1.4L17.6 5H14zM3 14h2v3.6l5.3-5.3 1.4 1.4L6.4 19H10v2H3z"/></svg></button>
@@ -445,7 +445,7 @@ export function createPlayer(h) {
   // Saves this site's position (null forgets it) at once, not after a pause: the page may be
   // reloaded or left right after a move, and the message is on its way before that.
   function persist(value) {
-    if (!site || !chrome.runtime?.id) return; // not a web page, or Narro was updated: nothing to save to
+    if (!site || !chrome.runtime?.id) return; // not a web page, or Tellry was updated: nothing to save to
     try {
       chrome.runtime.sendMessage({ type: 'save-player-placement', placement: value }).catch(() => {});
     } catch {}
@@ -494,7 +494,7 @@ export function createPlayer(h) {
       shared = isStored(res?.shared) ? { cx: res.shared.cx, cy: res.shared.cy } : null;
       if (!moved) saved = storedPlacement(res?.placement);
       applyPosition();
-    } catch {} // Narro was updated, or the page went away meanwhile: the default place stays
+    } catch {} // Tellry was updated, or the page went away meanwhile: the default place stays
   })();
   addEventListener('resize', applyPosition);
   // The player's own size changes too (a narrow window drops some controls): keep it in the window.
@@ -1101,7 +1101,7 @@ export function createPlayer(h) {
       button.className = `text-button${k === 0 ? ' primary' : ''}`;
       button.dataset.action = action;
       button.textContent = label;
-      if (action === 'free-voice') button.title = "Saves it as your voice. Change it back in Narro's popup.";
+      if (action === 'free-voice') button.title = "Saves it as your voice. Change it back in Tellry's popup.";
       return button;
     }));
     const said = $('.said');

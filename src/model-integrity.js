@@ -5,7 +5,7 @@
 // loading fails. Kept free of the worker so it can be tested on its own.
 
 const HUB_HOSTS = new Set(['huggingface.co', 'hf.co']);
-// Caches earlier versions of Narro and its libraries filled, keyed by "resolve/main" URLs. A file
+// Caches earlier versions of Tellry and its libraries filled, keyed by "resolve/main" URLs. A file
 // found there is used only if it matches its pin, and is then moved to CACHE_NAME.
 export const LEGACY_CACHES = ['transformers-cache', 'kokoro-voices', 'narro-piper', 'narro-kitten'];
 export const CACHE_NAME = 'narro-models';

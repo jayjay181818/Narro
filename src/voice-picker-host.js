@@ -1,4 +1,4 @@
-// Narro's pages and the voice picker (voice-picker-view.js): which voices to offer, the lists that must be
+// Tellry's pages and the voice picker (voice-picker-view.js): which voices to offer, the lists that must be
 // loaded, previews through the background, and the fallback chain. A page (the popup, the settings
 // page, or a new one) gives its settings and saves what's chosen; nothing here imports a page.
 //

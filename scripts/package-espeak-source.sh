@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run from the repository root after building Narro and running build-espeak.mjs.
+# Run from the repository root after building Tellry and running build-espeak.mjs.
 set -euo pipefail
 work=${1:?expected the eSpeak build directory}
 archive=${2:?expected the output archive path}

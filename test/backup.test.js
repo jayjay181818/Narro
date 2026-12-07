@@ -17,7 +17,7 @@ const PAGE = 'https://bank.example/statement?id=CANARY-PAGE';
 const DESK = profileSecretId('default');
 const GPU = profileSecretId('gpu');
 
-// Settings as a long-time user might have them: a key in every place one could be (Narro 1.5 kept
+// Settings as a long-time user might have them: a key in every place one could be (Tellry 1.5 kept
 // them in the settings), saved servers, and things a backup must never carry.
 function richSettings() {
   return {
@@ -95,7 +95,7 @@ test('server addresses lose user names, passwords, queries and fragments; other 
 
 const file = (fields = {}) => JSON.stringify({ format: 'narro-backup', version: 1, createdAt: '2026-12-03T12:00:00.000Z', narro: '1.9.0', preferences: { rate: 1.5 }, ...fields });
 
-test('a file that is not a Narro backup, or is from a newer Narro, is refused with a reason', () => {
+test('a file that is not a Tellry backup, or is from a newer Tellry, is refused with a reason', () => {
   const code = (text) => {
     try {
       parseBackup(text);
@@ -189,7 +189,7 @@ test('every preference on the list has a check that refuses a wrong type', () =>
   }
 });
 
-test('how the page looks while it is read travels as Narro\'s own choices; what was read or made never does', () => {
+test('how the page looks while it is read travels as Tellry\'s own choices; what was read or made never does', () => {
   const settings = structuredClone(DEFAULT_SETTINGS);
   settings.highlightWords = true;
   settings.display = { ...settings.display, sentence: 'green', word: 'orange', dim: true, reader: { ...settings.display.reader, font: 'dyslexic', size: 150, spacing: 1.8, letters: 0.06, tint: 'dark' } };
@@ -201,7 +201,7 @@ test('how the page looks while it is read travels as Narro\'s own choices; what 
       'display.reader.font': 'dyslexic', 'display.reader.size': 150, 'display.reader.spacing': 1.8, 'display.reader.letters': 0.06, 'display.reader.width': 'medium', 'display.reader.tint': 'dark',
     },
   );
-  // Back on another computer: only a choice Narro has, on one of its steps.
+  // Back on another computer: only a choice Tellry has, on one of its steps.
   const { values, skipped } = checkPreferences({
     ...synced,
     'display.sentence': '#ff0000', 'display.reader.font': 'Comic Sans MS', 'display.reader.size': 155, 'display.reader.letters': 0.5, 'display.reader.tint': 'url(https://example.com/x.png)',
@@ -523,7 +523,7 @@ test('keys that can\'t be read: servers that would move are refused, and prefere
   assert.equal(byId().gpu.name, 'Renamed');
 });
 
-// --- Narro 1.8's voices, previews and backup voices ------------------------------------------------
+// --- Tellry 1.8's voices, previews and backup voices ------------------------------------------------
 
 const geminiBackup = { engine: 'gemini', options: { model: 'gemini-3.8-flash-tts', voice: 'Kore' } };
 const kokoroBackup = { engine: 'kokoro', options: { voice: 'af_heart', device: 'auto' } };
@@ -719,7 +719,7 @@ test("a saved server's blend style is backed up and restored only when set; an u
 
 test('servers restored onto the same servers, saved before Voice blends existed, change nothing', () => {
   const server = { id: 'default', name: 'Kokoro', baseUrl: 'http://localhost:8880/v1', model: 'kokoro', voice: 'af_bella+af_sky', voices: '' };
-  // As Narro 2.0.1 saved them: no blend on the server in use either.
+  // As Tellry 2.0.1 saved them: no blend on the server in use either.
   const settings = { localServerProfiles: [{ ...server }], activeLocalProfile: 'default', localServer: { baseUrl: server.baseUrl, model: 'kokoro', voices: '', voice: 'af_bella+af_sky' } };
   assert.equal(applyServers(settings, checkServers({ profiles: [server], active: 'default' })), false);
   assert.equal(Object.hasOwn(settings.localServer, 'blend'), false);

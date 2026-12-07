@@ -92,13 +92,13 @@ async function openSettings(section) {
 
 // Pages Chrome keeps extensions out of.
 const RESTRICTED = /^(chrome|edge|about|chrome-extension|chrome-search|devtools|view-source):|^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore)/;
-// Narro's own reader view (reader.html) is read like any page, though it's an extension page.
+// Tellry's own reader view (reader.html) is read like any page, though it's an extension page.
 const READER_PAGE = chrome.runtime.getURL('reader.html');
 let onReaderPage = false;
 const canRead = (tab) => !!tab && tab.id != null && (onReaderPage || !RESTRICTED.test(tab.url || ''));
 
 /**
- * Whether `tab` shows Narro's reader page. Chrome 116 doesn't give an extension the address of its
+ * Whether `tab` shows Tellry's reader page. Chrome 116 doesn't give an extension the address of its
  * own pages in tabs, but lists them among its contexts.
  */
 async function isReaderTab(tab) {
@@ -109,8 +109,8 @@ async function isReaderTab(tab) {
 }
 
 // The active tab: words in the text selected on it (or 0), and whether it's a PDF in Chrome's viewer
-// (read in Narro's reader view). Opening the popup lets Narro look at that tab; the reader page,
-// which no script can be run in, says itself. A file on this computer Narro can't look at is
+// (read in Tellry's reader view). Opening the popup lets Tellry look at that tab; the reader page,
+// which no script can be run in, says itself. A file on this computer Tellry can't look at is
 // judged by its name.
 async function lookAtPage(tab) {
   if (!canRead(tab)) return { words: 0, pdf: false };
@@ -227,7 +227,7 @@ async function checkVoiceReady() {
     }
   }
   if (!(await hasEngineAccess(settings, engine))) {
-    showAccessNotice(`Narro needs access to ${serviceName(settings, engine)} to use this voice.`);
+    showAccessNotice(`Tellry needs access to ${serviceName(settings, engine)} to use this voice.`);
   }
 }
 
@@ -345,7 +345,7 @@ async function useServer(id) {
   });
   sources.live.localServer = [];
   renderVoice();
-  // Chrome may need to let Narro reach the new server's address; the popup can close while it asks.
+  // Chrome may need to let Tellry reach the new server's address; the popup can close while it asks.
   const access = await requestEngineAccess(settings, 'localServer');
   if (!access.granted) showAccessNotice(access.message);
   loadLive('localServer').catch(() => {});
@@ -358,10 +358,10 @@ let isMac = false;
 // --- The page in other forms: reader view ---
 
 const READER_PROBLEMS = {
-  'no-text': "Narro didn't find any text to show on this page.",
-  'unsupported-page': "Kindle books can't be shown in reader view. Narro reads them on Kindle's own page.",
+  'no-text': "Tellry didn't find any text to show on this page.",
+  'unsupported-page': "Kindle books can't be shown in reader view. Tellry reads them on Kindle's own page.",
   'too-long': 'This page is too long for reader view.',
-  'needs-access': "Narro can't see this page's text. Reload the page and try again.",
+  'needs-access': "Tellry can't see this page's text. Reload the page and try again.",
   'not-found': 'This tab has closed.',
 };
 
@@ -377,7 +377,7 @@ function setUpPageTools() {
     if (result?.ok) {
       setStatus('');
       window.close();
-    } else setStatus(READER_PROBLEMS[result?.code] ?? result?.error ?? "Narro couldn't read this page. Reload it and try again.", true);
+    } else setStatus(READER_PROBLEMS[result?.code] ?? result?.error ?? "Tellry couldn't read this page. Reload it and try again.", true);
   });
   // A PDF from this computer or the web, in reader view.
   const pdf = $('#open-pdf');
@@ -401,10 +401,10 @@ function setUpUpdateLine() {
     show(found) {
       line.hidden = !found;
       // Found by a check while the popup is open, it's said too; what was known as it opened is just there.
-      $('#update-said').textContent = found && !first ? `Narro ${found.latest} is out.` : '';
+      $('#update-said').textContent = found && !first ? `Tellry ${found.latest} is out.` : '';
       first = false;
       if (!found) return;
-      link.textContent = `Narro ${found.latest} is out`;
+      link.textContent = `Tellry ${found.latest} is out`;
       link.href = found.url;
     },
   });
@@ -504,7 +504,7 @@ async function init() {
   }, { shownFor: today });
 
   setUpPageTools();
-  // Save as audio: the settings page quotes the page in this tab (Narro may read it until it moves on).
+  // Save as audio: the settings page quotes the page in this tab (Tellry may read it until it moves on).
   setUpExportEntry($('#save-audio'), {
     tab: activeTab,
     canSave: canRead(activeTab) && (onReaderPage || /^(https?|file):/.test(activeTab?.url ?? '')),

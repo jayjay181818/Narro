@@ -1,7 +1,7 @@
 // eSpeak NG for every language: Echogarden's build (@echogarden/espeak-ng-emscripten 0.3.5, GPL-3.0;
 // its phoneme tables are byte-identical to eSpeak NG 1.52.0's, some dictionaries differ), compiled
 // to plain JavaScript (Emscripten's wasm2js, no eval), shipped in dist/espeak/ with its data, and
-// loaded by the local worker the first time a voice needs eSpeak (espeak-phonemizer.js). Narro's only
+// loaded by the local worker the first time a voice needs eSpeak (espeak-phonemizer.js). Tellry's only
 // eSpeak NG: English goes through it too. This module turns its worker object into
 // `espeak(text, voice)`, which gives eSpeak's phonemes in IPA with '_' between phonemes, as
 // espeak-g2p.js expects, and `espeak.ipa(text, voice)`, the phoneme lines eSpeak writes while it

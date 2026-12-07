@@ -1,5 +1,5 @@
-/* Narro's shared look, for the popup (popup.css) and the settings page (options.css): colours,
-   type, and the controls both use. Narro brand: ink tile, green waveform, warm light; green marks
+/* Tellry's shared look, for the popup (popup.css) and the settings page (options.css): colours,
+   type, and the controls both use. Tellry brand: ink tile, green waveform, warm light; green marks
    what's on or active. Light and dark follow the system. */
 :root {
   --ink: #1a1917;

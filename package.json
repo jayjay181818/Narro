@@ -1,5 +1,5 @@
 {
-  "name": "narro",
+  "name": "tellry",
   "version": "2.1.0",
   "description": "Chrome extension that reads web pages aloud with AI voices, in the cloud or entirely in your browser.",
   "license": "MIT AND GPL-3.0-or-later",
@@ -12,19 +12,19 @@
     "piper",
     "accessibility"
   ],
-  "homepage": "https://github.com/jayjay181818/Narro",
+  "homepage": "https://github.com/jayjay181818/Tellry",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jayjay181818/Narro.git"
+    "url": "git+https://github.com/jayjay181818/Tellry.git"
   },
   "bugs": {
-    "url": "https://github.com/jayjay181818/Narro/issues"
+    "url": "https://github.com/jayjay181818/Tellry/issues"
   },
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "package": "npm run build && cd dist && zip -r -FS ../narro-$npm_package_version.zip .",
+    "package": "npm run build && cd dist && zip -r -FS ../tellry-$npm_package_version.zip .",
     "version": "node scripts/sync-version.mjs && git add manifest.json",
     "watch": "node build.mjs --watch",
     "test": "node --test test/*.test.js",

@@ -3,7 +3,7 @@
 // models.json and the settings when it's shown, so no price, date or size is copied into a page.
 //
 // A local server's cost is unknown: one you set up may be free on your own computer or a paid
-// service, and Narro can't tell which. It's never called free.
+// service, and Tellry can't tell which. It's never called free.
 
 import { priceEntryInForce, money, shortDate, rate, characterRateText } from './cost.js';
 import { isShutDown, SUPERTONIC_LANGUAGES } from './settings.js';
@@ -128,7 +128,7 @@ function download(engine, models, settings, webGpu) {
         const language = kitten2Languages(kitten.model).includes(kitten.language) ? kitten.language : 'en';
         const weights = kitten.weights === 'int4' ? 'int4' : 'int8';
         const notes = [`${KITTEN2_MODELS[kitten.model].name} in ${languageName(language)}, ${weights === 'int4' ? '4-bit' : '8-bit'} weights. Each language downloads once.`];
-        if (language === 'ja') notes.push('Japanese also reads a dictionary that comes with Narro, so nothing more downloads.');
+        if (language === 'ja') notes.push('Japanese also reads a dictionary that comes with Tellry, so nothing more downloads.');
         return { text: `${mb(kitten2DownloadBytes(kitten.model, language, weights) / 1e6)} once`, notes };
       }
       return local.kitten?.downloadMB
@@ -180,7 +180,7 @@ export function engineFacts(engine, { models = {}, settings = {}, webGpu = false
   if (cloud) ({ price, notes: priceNotes } = cloudPrice(engine, models, settings, today));
   else if (cost === 'unknown') {
     price = 'Cost unknown';
-    priceNotes = ["Free on your own computer, or a paid service: Narro can't tell which."];
+    priceNotes = ["Free on your own computer, or a paid service: Tellry can't tell which."];
   } else price = 'Free';
   const { text: downloadText, notes: downloadNotes } = download(engine, models, settings, webGpu);
   const tags = [];

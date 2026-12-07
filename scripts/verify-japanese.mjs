@@ -1,4 +1,4 @@
-// Checks Narro's Japanese against the reference, with the dictionary Narro ships (not part of
+// Checks Tellry's Japanese against the reference, with the dictionary Tellry ships (not part of
 // `npm test`: it needs about 1.5 GB of memory):
 //   node scripts/verify-japanese.mjs <reference.json> [<dictionary dir>]
 // <reference.json> is written by scripts/japanese-reference.py (test/fixtures/japanese-reference.json
@@ -8,7 +8,7 @@
 // (japanese-dictionary.js, mecab.js, japanese-g2p.js and kitten2.js's kittenJapanese): the
 // normalized text, MeCab's words (surface, pronunciation, kana, character class, unknown or not),
 // misaki's phonemes and the Mini's must be the reference's. Where the reference raises an error,
-// Narro must not. Then num2kana and the helper tables.
+// Tellry must not. Then num2kana and the helper tables.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { japaneseData } from '../src/japanese-dictionary.js';
@@ -39,7 +39,7 @@ for (const c of reference.cases) {
     try {
       kittenJapanese(japanesePhonemes(c.text, data), 'v2');
     } catch (error) {
-      fail(`${quoted}: the reference raises ${c.error} and so does Narro (${error.message})`);
+      fail(`${quoted}: the reference raises ${c.error} and so does Tellry (${error.message})`);
     }
     continue;
   }
@@ -59,7 +59,7 @@ console.log(`${counts.texts} texts in ${Math.round(performance.now() - t0)} ms: 
 
 let numbers = 0;
 for (const [digits, kana] of Object.entries(reference.numbers)) {
-  if (digits.length > 9) continue; // the reference can't; Narro reads these digit by digit
+  if (digits.length > 9) continue; // the reference can't; Tellry reads these digit by digit
   numbers++;
   if (numberToKana(digits) !== kana) fail(`number ${digits}`);
 }

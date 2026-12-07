@@ -104,7 +104,7 @@ test('a usage file carries this computer and the others it knows, and merging ta
   assert.equal((await otherComputers(c.local)).length, 1);
 });
 
-test('a file that isn\'t a usage file, or is from a newer Narro, changes nothing', async () => {
+test('a file that isn\'t a usage file, or is from a newer Tellry, changes nothing', async () => {
   const { local } = computer();
   for (const text of ['nope', '{}', JSON.stringify({ format: 'narro-keys', version: 1 }), JSON.stringify({ format: USAGE_FILE_FORMAT, version: 1 })]) {
     await assert.rejects(mergeUsageFile(text, { local, now: NOW }), (error) => error instanceof UsageFileError && error.code === 'not-usage');
@@ -223,7 +223,7 @@ test('forgetting a computer that synced, with usage sync on, deletes its counts 
   assert.equal((await otherComputers(b.local)).length, 0);
 });
 
-test('a copy whose parts don\'t match its header, or that is from a newer Narro, is left alone', async () => {
+test('a copy whose parts don\'t match its header, or that is from a newer Tellry, is left alone', async () => {
   const sync = sharedSync();
   const a = computer({ [TODAY]: { 'kokoro|': bucket({ clips: 2, attempts: 2 }) } });
   const b = computer({}, { nav: win });

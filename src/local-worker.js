@@ -131,7 +131,7 @@ function piperPath(name) {
 // that needs it loads (see needsEspeak below).
 
 // Japanese for Kitten TTS 2 (japanese-dictionary.js): UniDic and misaki's word list, shipped with
-// Narro in japanese/ and checked against their pins as they're read, then kept in memory until a
+// Tellry in japanese/ and checked against their pins as they're read, then kept in memory until a
 // model that isn't reading Japanese is loaded.
 let japaneseG2P = null;
 async function bundledFile(path) {

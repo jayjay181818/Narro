@@ -1,7 +1,7 @@
-// Whether a newer release of Narro is out, for a copy that doesn't update itself.
+// Whether a newer release of Tellry is out, for a copy that doesn't update itself.
 //
-// Narro is mostly installed from a release zip and loaded unpacked, and an unpacked extension never
-// updates. So when the popup or the settings page opens, at most once a day, Narro asks GitHub's
+// Tellry is mostly installed from a release zip and loaded unpacked, and an unpacked extension never
+// updates. So when the popup or the settings page opens, at most once a day, Tellry asks GitHub's
 // public API for the latest release, and the page says when it's newer than this copy. Nothing else
 // asks: no timers, no alarms, nothing in the service worker.
 //
@@ -14,7 +14,7 @@
 // - The request is made from update-frame.html, a sandboxed page whose origin is opaque, so Chrome
 //   sends it with `Origin: null`. From the popup or the settings page it would carry
 //   `chrome-extension://<id>`, and an unpacked copy's ID comes from the folder it's loaded from. It's
-//   a GET with no key, cookies, referrer or headers of Narro's own: GitHub sees the computer's
+//   a GET with no key, cookies, referrer or headers of Tellry's own: GitHub sees the computer's
 //   address and browser, as with any request, and nothing else.
 // - Of the answer, only the tag is used: when it's vX.Y.Z (or X.Y.Z), and the answer says the
 //   release is neither a draft nor a pre-release. The release page's address is made here, from
@@ -25,17 +25,17 @@
 //
 // The state is its own item in chrome.storage.local (UPDATE_KEY), never in the settings, so it's
 // never in a backup or in Chrome sync: { checkedAt, seen, latest: { version, tag } | null, dismissed },
-// where `seen` is the version of Narro that made the last check (or started the day).
+// where `seen` is the version of Tellry that made the last check (or started the day).
 
 import { withLock } from './locks.js';
 
 /** The one place the repository is named: where releases come from, and where people read about them. */
 export const RELEASES = Object.freeze({
   // GitHub's latest release: drafts and pre-releases left out. No key, so 60 requests an hour an address.
-  api: 'https://api.github.com/repos/jayjay181818/Narro/releases/latest',
+  api: 'https://api.github.com/repos/jayjay181818/Tellry/releases/latest',
   // A release's page is this and its tag.
-  tag: 'https://github.com/jayjay181818/Narro/releases/tag/',
-  howToUpdate: 'https://github.com/jayjay181818/Narro#updating',
+  tag: 'https://github.com/jayjay181818/Tellry/releases/tag/',
+  howToUpdate: 'https://github.com/jayjay181818/Tellry#updating',
 });
 
 export const UPDATE_KEY = 'updateCheck'; // chrome.storage.local
@@ -78,7 +78,7 @@ export const releasePage = (tag) => `${RELEASES.tag}${encodeURIComponent(tag)}`;
 
 /**
  * The latest release in an answer from RELEASES.api: { version: 'X.Y.Z', tag }, the tag exactly as
- * GitHub gives it, or null when it isn't one Narro can use: not an object, a tag not X.Y.Z, or a
+ * GitHub gives it, or null when it isn't one Tellry can use: not an object, a tag not X.Y.Z, or a
  * release the answer doesn't say outright is neither a draft nor a pre-release.
  */
 export function releaseFrom(answer) {
@@ -108,7 +108,7 @@ async function loadState(storage) {
 /** Whether this copy came from a store, which updates it itself. */
 export const fromStore = (manifest) => typeof manifest?.update_url === 'string' && manifest.update_url !== '';
 
-/** Whether this copy asks at all: one of Narro's pages, with a version, and not from a store. */
+/** Whether this copy asks at all: one of Tellry's pages, with a version, and not from a store. */
 export const asks = (manifest) => !!ownVersion(manifest) && !fromStore(manifest);
 
 /** Whether the notice applies: a copy that asks, with the switch on. */
@@ -142,7 +142,7 @@ export function noticeFor({ state, manifest, settings }) {
  * - 'started': the first time this version opens. The day starts now; nothing is asked.
  * - 'waiting': the day's check was made less than a day ago.
  * - 'newer' or 'current': GitHub answered, and the release is newer than this copy, or isn't.
- * - 'failed': no answer Narro can use. The release already known is kept.
+ * - 'failed': no answer Tellry can use. The release already known is kept.
  * - 'overtaken': another check stamped the time since this one asked, and only its answer counts.
  *
  * The time is stored, under a lock, before asking: pages opening together ask once, and a failure,
@@ -258,7 +258,7 @@ export function followUpdateNotice({ chrome, document = globalThis.document, get
   let manifest = null;
   try {
     manifest = chrome.runtime.getManifest();
-  } catch {} // not one of Narro's pages: nothing to check
+  } catch {} // not one of Tellry's pages: nothing to check
   let shown;
   const draw = async () => {
     if (!storage || !manifest) return;

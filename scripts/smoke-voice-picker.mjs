@@ -1,5 +1,5 @@
 // The player's voice line and the popup's voice button, in Chrome for Testing: both open the one
-// voice chooser on Narro's own pages, on the voice in use, and a voice chosen there is the one the
+// voice chooser on Tellry's own pages, on the voice in use, and a voice chosen there is the one the
 // reading uses next. The article's content script only asks for the chooser: it gets no keys, voice
 // lists or catalog.
 //
@@ -163,7 +163,7 @@ try {
   assert.ok(inPopup.previews > 0, 'with a Preview button');
   step('the popup\'s voice button opens the same chooser, on am_adam');
 
-  console.log('PASS: the player\'s voice line and the popup\'s voice button open the one chooser on Narro\'s own pages, on the voice in use; a voice chosen there reads next; the content script holds no catalog or lists.');
+  console.log('PASS: the player\'s voice line and the popup\'s voice button open the one chooser on Tellry\'s own pages, on the voice in use; a voice chosen there reads next; the content script holds no catalog or lists.');
 } finally {
   try { await browser?.close(); } finally {
     await Promise.all([desk.close(), new Promise((done) => site.close(done))]);

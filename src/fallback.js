@@ -56,7 +56,7 @@ export function normaliseFallbacks(list) {
 }
 
 /**
- * Why a voice failed, when it's a failure a backup could get past; null otherwise. From Narro's own
+ * Why a voice failed, when it's a failure a backup could get past; null otherwise. From Tellry's own
  * facts about the failure only, as the player gets them (diagnostics.js): `code`, `status`,
  * `timedOut`, and `cancelled` for a stop. Never a server's wording. `engine`: the voice that failed;
  * `online`: navigator.onLine. Reasons: 'offline', 'unreachable', 'no-key', 'auth', 'credit',
@@ -132,7 +132,7 @@ const WHY = {
   blend: (name) => `${name} may not take this voice blend`,
   locked: () => 'keys are locked',
   budget: () => "this month's spending limit is reached",
-  'budget-unchecked': () => "Narro couldn't check the spending limit",
+  'budget-unchecked': () => "Tellry couldn't check the spending limit",
 };
 
 /** The player's line when a backup takes over, such as "Using backup: Kokoro (OpenAI is out of credit)". */
@@ -155,15 +155,15 @@ const UNTIL = {
  */
 export function fallbackCard({ from, to, main, reason, goBack, mainCost }) {
   const why = WHY[reason]?.(from);
-  const title = why ? `${capital(why)}, so Narro switched to ${to}` : `Narro switched to ${to}`;
+  const title = why ? `${capital(why)}, so Tellry switched to ${to}` : `Tellry switched to ${to}`;
   if (reason === 'budget') {
     // The limit holds the main voice back until next month (or a higher limit): the backup reads to
     // the end of this reading, never handing back at a paragraph only to be held back again.
     if (mainCost !== undefined && mainCost !== 'paid') {
-      // A server not marked paid is held back only because Narro can't price it: say how to mark it.
+      // A server not marked paid is held back only because Tellry can't price it: say how to mark it.
       return {
         title,
-        body: `Reading carries on with ${to} to the end of this reading. ${main || 'Your server'} makes no new speech until next month: Narro can't tell what it costs, so the limit holds it back like a paid voice. If it runs free, mark it Free under Voices in Settings.`,
+        body: `Reading carries on with ${to} to the end of this reading. ${main || 'Your server'} makes no new speech until next month: Tellry can't tell what it costs, so the limit holds it back like a paid voice. If it runs free, mark it Free under Voices in Settings.`,
         actions: [
           { action: 'ok', label: 'OK' },
           { action: 'settings', label: 'Set its cost in settings' },
@@ -197,7 +197,7 @@ export function fallbackCard({ from, to, main, reason, goBack, mainCost }) {
 
 /**
  * The player's question before a backup that may cost money reads ('fallback-ask'): { title, body,
- * actions } for player.js showNotice. Names who receives the text and, when Narro knows it, about
+ * actions } for player.js showNotice. Names who receives the text and, when Tellry knows it, about
  * what it costs; a server's cost is never guessed.
  */
 export function fallbackQuestion({ from, to, reason, tier, receiver, price }) {
@@ -205,10 +205,10 @@ export function fallbackQuestion({ from, to, reason, tier, receiver, price }) {
   const title = why ? `${capital(why)}. Read on with ${to}?` : `Read on with ${to}?`;
   const who = receiver || to;
   const cost = tier === 'unknown'
-    ? `${to} may cost money: the text would go to ${who}, and Narro doesn't know what it charges. If it runs free, mark it Free in Settings.`
+    ? `${to} may cost money: the text would go to ${who}, and Tellry doesn't know what it charges. If it runs free, mark it Free in Settings.`
     : price
       ? `${to} costs money: the text would go to ${who}, at ${price}.`
-      : `${to} costs money: the text would go to ${who}. Narro doesn't know its price.`;
+      : `${to} costs money: the text would go to ${who}. Tellry doesn't know its price.`;
   return {
     title,
     body: `${cost} Nothing is sent to it unless you choose it.`,
@@ -303,7 +303,7 @@ const money = (usd) => '$' + String(Number(usd.toPrecision(3))).replace(/\.\d$/,
 /**
  * What the reader is told before a backup that may cost money reads: { tier, receiver, price }.
  * `receiver`: who gets the text (the provider, or the server's address); `price`: about what it
- * costs from models.json's prices in force (`costs`: its "cost" table), or '' when Narro has none.
+ * costs from models.json's prices in force (`costs`: its "cost" table), or '' when Tellry has none.
  */
 export function consentFacts(voice, { costs, today = new Date() } = {}) {
   const tier = costTier(voice);

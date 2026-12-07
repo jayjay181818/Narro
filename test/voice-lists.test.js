@@ -94,7 +94,7 @@ test('ElevenLabs\' voices, named and described', async () => {
 
 // --- Kitten TTS: Nano 0.8, or Kitten TTS 2 Nano or Mini in one of their languages ---
 
-// Kitten settings as Narro 1.7 saved them: a voice and nothing else.
+// Kitten settings as Tellry 1.7 saved them: a voice and nothing else.
 const kitten17 = () => fresh({ engine: 'kitten', kitten: { voice: 'Bruno' } });
 
 test('Kitten: settings saved before Kitten TTS 2 read as Nano 0.8, with no language or weights to choose', () => {

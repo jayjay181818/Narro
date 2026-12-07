@@ -176,7 +176,7 @@ export const PREFERENCES = Object.freeze({
       return budget.monthlyLimit > 0 && stopsAtLimit(budget.whenReached) && !stopsAtLimit(v);
     },
   },
-  // Whether Narro asks GitHub, once a day, for the latest version (update-check.js): the person's
+  // Whether Tellry asks GitHub, once a day, for the latest version (update-check.js): the person's
   // choice, the same on every computer. What it found is kept apart and never leaves.
   notifyUpdates: { check: bool(), sync: true },
 });
@@ -288,7 +288,7 @@ export const MAX_SERVERS = 50;
 
 /**
  * A saved server, checked, without its key: { id, name, baseUrl, model, voice, voices, blend? }, or
- * null. `blend` only when set; an unknown style (from a newer Narro, say) is left out, so blends go
+ * null. `blend` only when set; an unknown style (from a newer Tellry, say) is left out, so blends go
  * as written.
  * The address is as serverAddress gives it (local-profiles.js): no user name, password, query or
  * fragment. `changed` (the second value) says the address lost some of those on the way.

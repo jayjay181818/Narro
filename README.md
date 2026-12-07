@@ -2,32 +2,32 @@
 
 <img src="icons/narro.svg" width="88" height="88" alt="">
 
-# Narro
+# Tellry
 
 **Read any web page aloud with on device AI voices. Supports Kindle online reader.**
 
-[Install](#install) · [Features](#features) · [Privacy](#privacy) · [Report an issue](https://github.com/jayjay181818/Narro/issues/new/choose) · [Changelog](CHANGELOG.md) · [What this fork changes](FORK_CHANGES.md)
+[Install](#install) · [Features](#features) · [Privacy](#privacy) · [Report an issue](https://github.com/jayjay181818/Tellry/issues/new/choose) · [Changelog](CHANGELOG.md) · [What this fork changes](FORK_CHANGES.md)
 
-[![Tests](https://github.com/jayjay181818/Narro/actions/workflows/test.yml/badge.svg)](https://github.com/jayjay181818/Narro/actions/workflows/test.yml) · [Licences and third-party notices](THIRD_PARTY_NOTICES.md)
+[![Tests](https://github.com/jayjay181818/Tellry/actions/workflows/test.yml/badge.svg)](https://github.com/jayjay181818/Tellry/actions/workflows/test.yml) · [Licences and third-party notices](THIRD_PARTY_NOTICES.md)
 
 </div>
 
-> **This is a fork of [swrdfish/Narro](https://github.com/swrdfish/Narro).** It adds the speech models OpenAI and Google released in 2026, shows what each model costs, retires models on schedule and can read just the text you select. It is not on the Chrome Web Store: download it from [Releases](https://github.com/jayjay181818/Narro/releases) or build it, then load it as an unpacked extension, see [Install](#install). [What's different, and why](FORK_CHANGES.md)
+> **Tellry is a fork of [Narro by swrdfish](https://github.com/swrdfish/Narro)**, renamed so the two aren't confused: Narro's history, and credit for it, stay with the original. Tellry adds the speech models OpenAI and Google released in 2026, shows what each model costs, retires models on schedule and can read just the text you select. It isn't on the Chrome Web Store yet: download it from [Releases](https://github.com/jayjay181818/Tellry/releases) or build it, then load it as an unpacked extension, see [Install](#install). [What's different, and why](FORK_CHANGES.md)
 
-Narro is a Chrome extension that reads the page you're on and highlights each sentence as it's
+Tellry is a Chrome extension that reads the page you're on and highlights each sentence as it's
 spoken. Use a cloud voice with your own API key, or a voice that runs entirely in your browser,
 with no account and no server. It also supports Kindle Online Reader.
 
 <p align="center">
-  <a href="https://swrdfish.github.io/Narro/"><img src="docs/demo-readme.jpg" width="720" alt="Watch the demo: Narro reads a short story aloud and highlights each sentence"></a>
+  <a href="https://jayjay181818.github.io/Tellry/"><img src="docs/demo-readme.jpg" width="720" alt="Watch the demo: Tellry reads a short story aloud and highlights each sentence"></a>
   <br>
   <sub>Watch a demo</sub>
 </p>
 
 <table>
   <tr>
-    <td width="68%"><img src="docs/player.png" alt="Narro reading an article: the current sentence is highlighted and a floating player sits at the bottom of the page"></td>
-    <td width="32%"><img src="docs/popup.png" alt="Narro's popup: what's being read, with pause, stop and a bar of paragraphs to jump between, then the read button, the voice and the speed"></td>
+    <td width="68%"><img src="docs/player.png" alt="Tellry reading an article: the current sentence is highlighted and a floating player sits at the bottom of the page"></td>
+    <td width="32%"><img src="docs/popup.png" alt="Tellry's popup: what's being read, with pause, stop and a bar of paragraphs to jump between, then the read button, the voice and the speed"></td>
   </tr>
   <tr>
     <td align="center"><sub>Sentence highlighting and the floating player</sub></td>
@@ -67,7 +67,7 @@ Models work offline once Chrome has cached their files. If Chrome cannot write i
 can finish reading online and need another download later. This can happen on Windows with a long
 Chrome profile path. The memory figures below are peak measurements from Chrome's Task Manager.
 
-Narro unloads the model after five idle minutes. To change the delay, choose an in-browser voice
+Tellry unloads the model after five idle minutes. To change the delay, choose an in-browser voice
 in the full settings page and use **Unload the voice model**. The downloaded files stay cached,
 so the next passage can load the model again offline.
 
@@ -103,7 +103,7 @@ a small Piper voice needs about as much as Kokoro. Kokoro and Supertonic use Web
 - **Natural speech:** consecutive sentences are sent as one request, so the voice keeps its intonation. The first sentence is sent on its own, so speech starts quickly.
 - **Play/pause, previous/next sentence**, and speed from 0.5× to 3× with pitch preserved.
 - **Start anywhere:** Point and select capability. Select text and right-click → *Read aloud from here*.
-- **Read just a selection:** Select text, then press *Read selection* in the toolbar popup or right-click → *Read selection aloud*. Narro reads exactly what's highlighted, even outside the main article, and stops at its end.
+- **Read just a selection:** Select text, then press *Read selection* in the toolbar popup or right-click → *Read selection aloud*. Tellry reads exactly what's highlighted, even outside the main article, and stops at its end.
 - **Resumes where you left off** on each page.
 - **Jump to a paragraph** from the player's position bar or from the toolbar popup, even when another tab is in front. Previous and next still move by a sentence.
 - **Move or minimise the player.** Click the move handle, or focus it and press Enter or Space, to choose the bottom centre or a corner. You can also drag the handle or move it with the arrow keys. Press Home or double-click the handle to forget this site's position. The player returns to your shared position from earlier versions, or to the bottom centre if you have none. The popup can also pause, resume and stop reading.
@@ -112,15 +112,15 @@ a small Piper voice needs about as much as Kokoro. Kokoro and Supertonic use Web
 ### Usage, spending and backups
 
 - **Usage & spend** in the settings counts the speech each voice made and how much of it you heard,
-  by day and voice, with a cost estimated from the prices Narro ships. Previews a voice makes count
+  by day and voice, with a cost estimated from the prices Tellry ships. Previews a voice makes count
   too. Download the counts as CSV, or delete them.
-- **A monthly spending limit**, off until you set one. When it's reached, Narro can just warn you,
+- **A monthly spending limit**, off until you set one. When it's reached, Tellry can just warn you,
   stop paid voices, or switch to a free fallback voice. Reading, prefetching, paid backup voices and
   previews made by a paid voice all count towards it and stop with it. Set to stop or switch, it
-  also holds back saved servers you haven't marked Free, as Narro can't price them. If Narro can't
+  also holds back saved servers you haven't marked Free, as Tellry can't price them. If Tellry can't
   check the limit, it sends nothing to a paid voice. The figures are estimates from the prices in
   the extension; they can read low, never high.
-- **What a saved server costs.** Narro can't tell whether a server runs free on your own computer or
+- **What a saved server costs.** Tellry can't tell whether a server runs free on your own computer or
   is a paid service, so each saved server's **Cost** is yours to set in **Settings → Voices**:
   Unknown (the default), Free or Paid. Free holds only for the address it was set for. Change the
   address, here, in another tab, by a restore or through Chrome sync, and the server is Unknown
@@ -146,16 +146,16 @@ that run in your browser are downloaded by the extension itself, the first time 
 
 ### 1a. Download a release
 
-1. Download `narro-<version>.zip` from the latest release on the
-   [Releases page](https://github.com/jayjay181818/Narro/releases).
-2. Unzip it into a folder you'll keep, for example `Documents/Narro`. That folder is the extension:
+1. Download `tellry-<version>.zip` from the latest release on the
+   [Releases page](https://github.com/jayjay181818/Tellry/releases).
+2. Unzip it into a folder you'll keep, for example `Documents/Tellry`. That folder is the extension:
    the browser keeps reading from it.
 
 A release marked **Pre-release** is experimental: it has the newest changes before they're
 released for everyone, and may have problems the latest release doesn't.
 
 Releases from 1.5.0 on are built by GitHub from this repository's code. To check a download, run
-`gh attestation verify narro-<version>.zip --repo jayjay181818/Narro` with the
+`gh attestation verify tellry-<version>.zip --repo jayjay181818/Tellry` with the
 [GitHub CLI](https://cli.github.com), or compare its SHA-256 checksum with the release's
 `SHA256SUMS.txt`.
 
@@ -167,8 +167,8 @@ You need [Node.js](https://nodejs.org) 24 or later and Git. Building takes about
 of that is the first `npm ci` downloading the packages it builds from.
 
 ```sh
-git clone https://github.com/jayjay181818/Narro.git
-cd Narro
+git clone https://github.com/jayjay181818/Tellry.git
+cd Tellry
 npm ci
 npm run build
 ```
@@ -177,7 +177,7 @@ The first build also retrieves about 51 MB of pinned dictionary source archives 
 checks their hashes. Subsequent builds reuse the checked cache. The installed extension reads the
 Japanese dictionary from its own files.
 
-This creates a `dist` folder inside the `Narro` folder. That folder is the extension. Load it where
+This creates a `dist` folder inside the `Tellry` folder. That folder is the extension. Load it where
 it is: the browser keeps reading from that folder, and every rebuild replaces its contents.
 
 ### 2. Load it in the browser
@@ -186,14 +186,14 @@ it is: the browser keeps reading from that folder, and every rebuild replaces it
    `brave://extensions` in Brave.
 2. Turn on **Developer mode** with the switch at the top right.
 3. Choose **Load unpacked** and select the unzipped folder, or the `dist` folder if you built it.
-4. Pin Narro with the puzzle-piece icon, so it stays on the toolbar.
-5. Open a page with text, click the Narro icon, choose a voice engine, then **Read this page**.
+4. Pin Tellry with the puzzle-piece icon, so it stays on the toolbar.
+5. Open a page with text, click the Tellry icon, choose a voice engine, then **Read this page**.
 
 Open **Settings → Shortcuts & help** to see the keyboard controls. Change Chrome shortcuts at `chrome://extensions/shortcuts`.
 
 ### Updating
 
-An unpacked extension doesn't update itself. Narro tells you when a new version is out: the
+An unpacked extension doesn't update itself. Tellry tells you when a new version is out: the
 popup shows a line, and the settings page a notice with what's new and how to update. **Not now**
 hides it until a newer version comes out. Under **Updates** in **Shortcuts & help** you can check
 at once or turn the check off (see [Privacy](#privacy)). Experimental releases, marked
@@ -204,28 +204,28 @@ version changes.
 - **From a build:** pull the changes and build again:
 
 ```sh
-cd Narro
+cd Tellry
 git pull
 npm ci
 npm run build
 ```
 
-Then open `chrome://extensions` and click the circular reload icon on Narro's card. Settings
+Then open `chrome://extensions` and click the circular reload icon on Tellry's card. Settings
 and remembered or passphrase-protected keys stay in your Chrome profile. Reloading clears keys
 kept in session memory and locks passphrase-protected keys.
 Keep the folder where it is, though. An unpacked extension is identified by its path, so moving or
 renaming the folder makes the browser treat it as a different extension, without your settings.
 
 Chrome may show a "Disable developer mode extensions" prompt when it starts. Choose **Cancel**
-to keep Narro loaded: it only works while developer mode is on.
+to keep Tellry loaded: it only works while developer mode is on.
 
 ## Privacy
 
 - **Text you have read aloud**: with a cloud voice, the text is sent to that provider (OpenAI, ElevenLabs or Google) under your account and their terms. With OpenRouter, it goes to OpenRouter and the model's provider. With local models like Kokoro, Supertonic, Piper, Kitten TTS or system voices, nothing leaves your computer. A local server receives the text at the address you configure, which can be another computer on your network.
 - **API keys.** In Settings, **Keep API keys** lets you remember keys on this device, keep them for the browser session, or protect them with a passphrase. Remember mode encrypts the keys with a device key held by the extension. Anyone using the same unlocked Chrome profile can use a remembered voice. Passphrase mode requires the passphrase after a browser restart. For a forgotten passphrase, reset the vault and re-enter your provider and saved-server keys.
-- **Model downloads.** The four in-browser engines fetch files at specific Hugging Face revisions. Narro checks each file's size and SHA-256 against the values shipped with the extension before use, including files read from older caches.
-- **Reading positions**: Narro stores a short fingerprint of the last sentence you heard on each page, plus its position, for up to 200 pages. These stay on your computer and don't include the text itself.
-- **Player placement.** Moving the player saves its position for that host name in local extension storage. Narro keeps up to 100 such positions.
+- **Model downloads.** The four in-browser engines fetch files at specific Hugging Face revisions. Tellry checks each file's size and SHA-256 against the values shipped with the extension before use, including files read from older caches.
+- **Reading positions**: Tellry stores a short fingerprint of the last sentence you heard on each page, plus its position, for up to 200 pages. These stay on your computer and don't include the text itself.
+- **Player placement.** Moving the player saves its position for that host name in local extension storage. Tellry keeps up to 100 such positions.
 - **Usage counts**: for each day and voice, how much speech was made and heard and its estimated
   cost. They never include the text, the page or your voice settings, and they're never in a backup.
   They stay on this computer unless you share them: in a usage file you download, or through Chrome
@@ -251,27 +251,27 @@ to keep Narro loaded: it only works while developer mode is on.
 - **New versions.** A copy loaded unpacked (from a release zip or a build) asks GitHub for the
   newest release's version number about once a day, when you open the popup or the settings page,
   but not on the day it's installed or updated. GitHub sees your IP address and browser, as any
-  website does. The request carries nothing else: no key, cookies or page address, and not Narro's
+  website does. The request carries nothing else: no key, cookies or page address, and not Tellry's
   extension ID, which for an unpacked copy comes from the folder it's loaded from. It's sent from a
-  sandboxed page, so Chrome names no extension as its origin. Narro keeps, on this computer and never
+  sandboxed page, so Chrome names no extension as its origin. Tellry keeps, on this computer and never
   in a backup or in sync, when it last asked, the version that asked, the newest version found, and
   any version you put off with **Not now**. Turn it off with **Tell me when a new version is out** in
   **Shortcuts & help**, and nothing is asked unless you press **Check now**. A copy installed from a
   store updates itself and never asks.
-- **Narro has no analytics, accounts or servers of its own**.
+- **Tellry has no analytics, accounts or servers of its own**.
 
 ## Kindle Cloud Reader
 
-Kindle Cloud Reader shows book pages as images rather than text, so on `read.amazon.com`, `.co.uk`, `.in`, `.de`, etc. Narro runs
+Kindle Cloud Reader shows book pages as images rather than text, so on `read.amazon.com`, `.co.uk`, `.in`, `.de`, etc. Tellry runs
 **OCR (text recognition) on the page you can see**, entirely on your computer, using Tesseract. It then reads the recognized text with your chosen voice.
 
-- At the end of a page, Narro presses Kindle's **Next page** button and keeps reading. It can turn the page slightly early, while the page's last sentence is still playing, so there's no pause. Both behaviours can be switched off in the settings.
+- At the end of a page, Tellry presses Kindle's **Next page** button and keeps reading. It can turn the page slightly early, while the page's last sentence is still playing, so there's no pause. Both behaviours can be switched off in the settings.
 - A sentence split across a page turn or a column break is spoken once, in full.
-- Reading continues if the Kindle tab is hidden behind another window. If Kindle doesn't draw the next page while hidden, Narro waits until the tab is visible again.
+- Reading continues if the Kindle tab is hidden behind another window. If Kindle doesn't draw the next page while hidden, Tellry waits until the tab is visible again.
 - OCR currently supports English only. Decorative fonts, very small text and illustrations reduce accuracy.
 
-> Narro is an independent project. It isn't affiliated with or endorsed by Amazon. Kindle is a
-> trademark of Amazon.com, Inc. Narro only reads pages you have open yourself, but automated use of
+> Tellry is an independent project. It isn't affiliated with or endorsed by Amazon. Kindle is a
+> trademark of Amazon.com, Inc. Tellry only reads pages you have open yourself, but automated use of
 > Kindle Cloud Reader may be restricted by Amazon's terms. Check that your use complies with them.
 
 ## Model and voice lists
@@ -328,7 +328,7 @@ A blend of voices is one name in the Voices list, and servers write blends in on
   `"af_bella,af_sky"`. The brackets or quotes aren't sent.
 
 Once a blend is listed or chosen, **Voice blends** appears under Voice. Set it to how the server
-joins voices, and Narro rewrites a blend written the other way before sending it, keeping its
+joins voices, and Tellry rewrites a blend written the other way before sending it, keeping its
 proportions (with commas, as closely as whole numbers allow): `af_bella(2)+af_sky` goes to LocalAI
 as `af_bella,af_bella,af_sky`. Each saved server keeps its own setting. If a server turns a blend
 down, **Test server** offers to try the other way and test again, and sets **Voice blends** only if
@@ -345,7 +345,7 @@ npm test               # test suite (Node's test runner + jsdom)
 npm run site:preview   # preview the landing page (site/) at http://localhost:8000
 ```
 
-After a rebuild, reload Narro at `chrome://extensions`, then reload the tab you're testing on. See
+After a rebuild, reload Tellry at `chrome://extensions`, then reload the tab you're testing on. See
 [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
 ### Releasing
@@ -359,19 +359,19 @@ After a rebuild, reload Narro at `chrome://extensions`, then reload the tab you'
 3. Push the commit and the tag: `git push --follow-tags`.
 
 The tag starts the Release workflow. It tests and packages the extension, then publishes the release
-with the extension ZIP and a separate `narro-espeak-source-<version>.tar.gz` containing the source
-and build scripts for the engine under `dist/espeak/` (Narro's only eSpeak NG, for English and the
+with the extension ZIP and a separate `tellry-espeak-source-<version>.tar.gz` containing the source
+and build scripts for the engine under `dist/espeak/` (Tellry's only eSpeak NG, for English and the
 other languages). The workflow rebuilds the engine and compares
 both shipped files byte for byte. Each archive has a checksum in `SHA256SUMS.txt` and a provenance
 attestation. Release notes come from the changelog. It stops if the tag, `package.json` and `manifest.json` disagree, or the changelog has no
 section for the version. To check a release without publishing one, run the workflow by hand from
 the Actions tab.
 
-Found a bug or have an idea? Use **Settings → Shortcuts & help → Send feedback or report an issue**, or [open an issue on this fork](https://github.com/jayjay181818/Narro/issues/new/choose).
+Found a bug or have an idea? Use **Settings → Shortcuts & help → Send feedback or report an issue**, or [open an issue on this fork](https://github.com/jayjay181818/Tellry/issues/new/choose).
 
 ### Architecture
 
-Narro is a Manifest V3 extension with no framework and no build-time code generation: plain ES
+Tellry is a Manifest V3 extension with no framework and no build-time code generation: plain ES
 modules bundled by esbuild.
 
 ```mermaid
@@ -397,12 +397,12 @@ flowchart LR
 
 ## Licence
 
-Narro's own source files are released under the [MIT License](LICENSE), except
+Tellry's own source files are released under the [MIT License](LICENSE), except
 `src/phonemizer-port.js`, a port of GPL code, which is under the GPL, version 3 or later.
 
 The built extension also includes third-party components under their own licences, including
 **eSpeak NG (GPL-3.0-or-later)**, used for phonemes by Kokoro, Piper and Kitten TTS. Because
-`dist/local-worker.js` combines GPL code with Narro's, a built copy is redistributed under the GPL's
+`dist/local-worker.js` combines GPL code with Tellry's, a built copy is redistributed under the GPL's
 terms for those parts. See
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details, including the licences of models that
 are downloaded at runtime.

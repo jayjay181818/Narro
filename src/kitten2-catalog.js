@@ -1,4 +1,4 @@
-// Kitten TTS 2 Nano and Mini (KittenML, Apache-2.0): the files Narro downloads and the voices each
+// Kitten TTS 2 Nano and Mini (KittenML, Apache-2.0): the files Tellry downloads and the voices each
 // language has. Generated from the models' own config.json and the Hugging Face API at the pinned
 // revisions below, so every download is an immutable file checked against its SHA-256 (the Git LFS
 // digest the Hub reports; the small JSON files hashed from the pinned copies). Voices are

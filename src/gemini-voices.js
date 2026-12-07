@@ -25,7 +25,7 @@ const PAGE_SIZE = 1000; // the most Google returns per page
 const MAX_PAGES = 20; // a hard stop, far above the 2,000-odd voices Google lists
 const TIMEOUT = 20_000;
 
-// The fields a voice can be filtered on, as Narro names them, and Google's name for each.
+// The fields a voice can be filtered on, as Tellry names them, and Google's name for each.
 export const VOICE_FILTERS = {
   language: 'language_code',
   region: 'region_code',
@@ -41,7 +41,7 @@ const text = (value) => (typeof value === 'string' ? value.trim() : '');
 // Google documents snake_case field names; its JSON API also answers in camelCase. Either is read.
 const field = (voice, snake) => text(voice?.[snake] ?? voice?.[snake.replace(/_([a-z])/g, (_, c) => c.toUpperCase())]);
 
-/** One voice from Google's answer, in Narro's shape, or null if it has no id. */
+/** One voice from Google's answer, in Tellry's shape, or null if it has no id. */
 export function normaliseVoice(voice) {
   const id = field(voice, 'id');
   if (!id) return null;

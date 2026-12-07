@@ -111,7 +111,7 @@ try {
   if (kitten) {
     const notice = await until('the backup note', async () => (await info())?.text.match(/switched to .*/) && (await info()).text);
     console.log('player:', notice);
-    assert.equal(notice, 'Desk is out of credit, so Narro switched to Kitten TTS 2 Nano'); // by its model, as the player names it
+    assert.equal(notice, 'Desk is out of credit, so Tellry switched to Kitten TTS 2 Nano'); // by its model, as the player names it
     // In the browser: a first download, then the clip and the rest of the page.
     const end = await until('Kitten TTS 2 Nano to read to the end', async () => {
       const now = await info();
@@ -126,7 +126,7 @@ try {
     // The note that a backup reads (the player's card; its title on the status line).
     const notice = await until('the backup note', async () => (await info())?.text.match(/switched to .*/) && (await info()).text);
     console.log('player:', notice);
-    assert.equal(notice, 'Desk is out of credit, so Narro switched to Garage');
+    assert.equal(notice, 'Desk is out of credit, so Tellry switched to Garage');
     await until('the backup to read on to the next clip', () => posts(backup).some((r) => r.input?.includes(ARTICLE.at(-1))), 30000);
   }
   assert.equal(elsewhere.requests.length, 0, 'the backup without access was skipped, never asked');

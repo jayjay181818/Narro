@@ -158,7 +158,7 @@ async function requestOnce(url, init, label, as, timeouts, signal) {
       if (raw && raw.trim() !== message.trim()) error.detail = raw.slice(0, 4000);
       error.status = res.status;
       // Out of credit: OpenAI answers 429 "insufficient_quota", ElevenLabs 401 "quota_exceeded". Only
-      // Narro's own code goes on to the player, never the server's words (see diagnostics.js).
+      // Tellry's own code goes on to the player, never the server's words (see diagnostics.js).
       const quota = /quota/i.test(message) || /quota/i.test(raw);
       if (quota && [401, 402, 403, 429].includes(res.status)) error.code = 'quota';
       error.retryable = [408, 429, 500, 502, 503, 504].includes(res.status) && !quota;
@@ -215,10 +215,10 @@ async function openaiSpeech(fields, text, label, options) { // options: { onStat
 }
 
 // A local server that turns down a blend of voices may write blends the other way (local-server.js
-// serverVoice), so the error says so with a code of Narro's own, 'voice-blend', and the player and
-// Test server suggest the other form. Only Narro's own facts decide it, as diagnostics.js requires:
-// the voice it sent (a blend Narro could write the other way), the HTTP status, and whether that
-// server has already spoken with that blend since Narro started (then the error is about something
+// serverVoice), so the error says so with a code of Tellry's own, 'voice-blend', and the player and
+// Test server suggest the other form. Only Tellry's own facts decide it, as diagnostics.js requires:
+// the voice it sent (a blend Tellry could write the other way), the HTTP status, and whether that
+// server has already spoken with that blend since Tellry started (then the error is about something
 // else, such as a server that is briefly failing), never the server's words. A 500 may still be an
 // outage, so a backup voice may read on after one (fallback.js 'blend').
 const BLEND_STATUSES = new Set([400, 404, 422, 500]);
@@ -392,7 +392,7 @@ function readAloud(token, { model, voice, instructions }, text, label, signal) {
               instructions: instructions ? `${READ_ALOUD}\n\nDelivery: ${instructions}` : READ_ALOUD,
               output_modalities: ['audio'],
               audio: {
-                // No microphone and no turn taking: only the response Narro asks for.
+                // No microphone and no turn taking: only the response Tellry asks for.
                 input: { turn_detection: null, transcription: null },
                 output: { voice, format: { type: 'audio/pcm', rate: REALTIME_SAMPLE_RATE } },
               },
@@ -448,7 +448,7 @@ function interrupted(response, label) {
   return error;
 }
 
-// Narro's code for a Realtime session's error event (see diagnostics.js), from the event's own
+// Tellry's code for a Realtime session's error event (see diagnostics.js), from the event's own
 // type and code: the player never sees the server's words, only what they mean.
 function realtimeCode(error) {
   const { type = '', code = '' } = error || {};
@@ -528,7 +528,7 @@ const ENGINES_LABELS = { kokoro: 'Kokoro', supertonic: 'Supertonic', piper: 'Pip
 
 /**
  * How a Gemini request names its voice. The 30 studio voices keep the prebuiltVoiceConfig form
- * Narro has always sent; any other id (a voice from the Extended Voice Library, or one the user
+ * Tellry has always sent; any other id (a voice from the Extended Voice Library, or one the user
  * designed, voice_…) goes in voiceConfig.voice, the form Google documents for those.
  */
 export function geminiVoiceConfig(voice) {
@@ -643,7 +643,7 @@ export async function synthesize(settings, text, { onStatus, signal, onAttemptFa
       try {
         return await request('https://openrouter.ai/api/v1/audio/speech', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.apiKey}`, 'X-Title': 'Narro' },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.apiKey}`, 'X-Title': 'Tellry' },
           body: JSON.stringify(body),
         }, 'OpenRouter', options);
       } catch (error) {

@@ -1,4 +1,4 @@
-// Backups: a file of Narro's preferences, and optionally its saved local servers, to keep or to move
+// Backups: a file of Tellry's preferences, and optionally its saved local servers, to keep or to move
 // to another computer. Never in a backup: API keys, reading positions (the pages read) and usage.
 //
 // A backup is built from the allowlist in preferences.js, not by copying the settings and removing
@@ -99,16 +99,16 @@ export function backupFileName(now = Date.now()) {
  */
 export function parseBackup(textOrBytes) {
   const text = typeof textOrBytes === 'string' ? textOrBytes : new TextDecoder().decode(textOrBytes);
-  if (text.length > MAX_BACKUP_BYTES) throw new BackupError('too-large', 'This file is too large to be a Narro backup.');
+  if (text.length > MAX_BACKUP_BYTES) throw new BackupError('too-large', 'This file is too large to be a Tellry backup.');
   let raw;
   try {
     raw = JSON.parse(text.replace(/^﻿/, ''));
   } catch {
-    throw new BackupError('not-json', "This file isn't a Narro backup: it can't be read.");
+    throw new BackupError('not-json', "This file isn't a Tellry backup: it can't be read.");
   }
-  if (!raw || typeof raw !== 'object' || raw.format !== BACKUP_FORMAT) throw new BackupError('not-narro', "This file isn't a Narro backup.");
-  if (!Number.isInteger(raw.version) || raw.version < 1) throw new BackupError('not-narro', "This file isn't a Narro backup.");
-  if (raw.version > BACKUP_VERSION) throw new BackupError('newer-version', 'This backup was made by a newer version of Narro. Update Narro, then restore it.');
+  if (!raw || typeof raw !== 'object' || raw.format !== BACKUP_FORMAT) throw new BackupError('not-narro', "This file isn't a Tellry backup.");
+  if (!Number.isInteger(raw.version) || raw.version < 1) throw new BackupError('not-narro', "This file isn't a Tellry backup.");
+  if (raw.version > BACKUP_VERSION) throw new BackupError('newer-version', 'This backup was made by a newer version of Tellry. Update Tellry, then restore it.');
 
   const preferences = checkPreferences(raw.preferences, 'backup');
   const servers = raw.servers === undefined ? null : checkServers(raw.servers);
@@ -141,7 +141,7 @@ function restorable(preview, { preferences = true, servers = true } = {}) {
 }
 
 /**
- * What restoring `preview` over `settings` (as they are now) would let Narro spend that this computer
+ * What restoring `preview` over `settings` (as they are now) would let Tellry spend that this computer
  * didn't agree to, with the same choices as restoreBackup: the preference paths (preferences.js
  * looserPreferences) that wait for the person's yes (restoreBackup's `allowLooser`). Empty when
  * there is nothing to ask.
@@ -236,7 +236,7 @@ export async function restoreBackup(preview, {
     }, { bindServerKeys: true });
   } catch (error) {
     if (error instanceof SecretsUnreadableError) {
-      throw new BackupError('keys-unreadable', "Narro can't read your saved API keys, so it can't restore saved servers that would change them. Restore only the preferences, or reset your keys first.");
+      throw new BackupError('keys-unreadable', "Tellry can't read your saved API keys, so it can't restore saved servers that would change them. Restore only the preferences, or reset your keys first.");
     }
     throw error;
   }

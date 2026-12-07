@@ -1,4 +1,4 @@
-// The one place Narro asks GitHub for its latest release: update-frame.html, which the popup or the
+// The one place Tellry asks GitHub for its latest release: update-frame.html, which the popup or the
 // settings page frames while a check is made (update-check.js askThroughFrame), then removes.
 //
 // The page is sandboxed (manifest.json "sandbox"), so its origin is opaque and Chrome sends the
@@ -8,7 +8,7 @@
 // api.github.com and nowhere else, and it can't use any of Chrome's extension APIs.
 //
 // It sends a GET with no credentials, no referrer and no headers of its own, and passes back only the
-// three fields Narro reads, which the page checks again (update-check.js releaseFrom).
+// three fields Tellry reads, which the page checks again (update-check.js releaseFrom).
 
 import { RELEASES, FRAME_ANSWER, FRAME_PAGE } from './update-check.js';
 
@@ -40,7 +40,7 @@ export async function askGitHub(fetch = globalThis.fetch, timeout = TIMEOUT) {
 }
 
 // Loaded as the framed page: ask, and tell the page that framed it. The answer is public, and only
-// Narro's own pages can frame this one (it isn't web-accessible), so any parent may read it.
+// Tellry's own pages can frame this one (it isn't web-accessible), so any parent may read it.
 if (typeof location !== 'undefined' && location.pathname.endsWith(`/${FRAME_PAGE}`) && window.parent !== window) {
   askGitHub().then((release) => window.parent.postMessage({ [FRAME_ANSWER]: release }, '*'));
 }

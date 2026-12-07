@@ -1,4 +1,4 @@
-// Narro's own pages (popup.html, options.html) in JSDOM, as Chrome would open them: at a
+// Tellry's own pages (popup.html, options.html) in JSDOM, as Chrome would open them: at a
 // chrome-extension:// address, bundled as shipped, with the extension APIs they use stood in for.
 // The key store and key vault are the real ones (secrets.js through key-vault-adapter.js), over
 // fake-chrome.js's storage, IndexedDB and Web Locks: each profile is one Chrome profile, and its pages
@@ -45,7 +45,7 @@ after(() => { for (const close of windows) close(); });
  * Chrome's storage, IndexedDB, locks and permissions, shared by every page opened over them, as in
  * one browser profile. `settings` are saved as given (getSettings fills in the rest), `keys`
  * ({ id: key }) are put in the key store, and `passphrase` then puts the keys in Passphrase mode,
- * locked. `granted` is the host access Narro has (true: all of it); `grant` is how Chrome answers a
+ * locked. `granted` is the host access Tellry has (true: all of it); `grant` is how Chrome answers a
  * request for more: true, false, or a function returning (a promise of) either.
  */
 export async function browserProfile({

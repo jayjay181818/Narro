@@ -1,5 +1,5 @@
-// Real-Chrome check of the reading queue through Narro's normal entrypoint: the 'queue' messages
-// Narro's own pages send (the popup and the settings page's Reading queue tab). Loopback pages, one
+// Real-Chrome check of the reading queue through Tellry's normal entrypoint: the 'queue' messages
+// Tellry's own pages send (the popup and the settings page's Reading queue tab). Loopback pages, one
 // mixing Japanese and English, are queued and read one after another, each in its own tab, with the
 // Local server engine pointed at a loopback stand-in. On the way:
 //   - a page that changes its address while it's read is still read to the end;
@@ -8,9 +8,9 @@
 //     which moves on);
 //   - the tab being read is closed (the queue pauses, and Play opens the page again);
 //   - a page is skipped while it's read;
-//   - a page on a site Narro was never given (site.test) waits for access, and the queue goes on;
-//   - a PDF on a site Narro may read, served without CORS headers, is read in reader view;
-//   - a PDF on a site Narro was never given (pdfs.test) waits for access;
+//   - a page on a site Tellry was never given (site.test) waits for access, and the queue goes on;
+//   - a PDF on a site Tellry may read, served without CORS headers, is read in reader view;
+//   - a PDF on a site Tellry was never given (pdfs.test) waits for access;
 //   - Chrome itself is restarted part-way: the queue keeps its list, puts the page it was reading
 //     back first, waits for Play, and then reads to the end.
 // Only 127.0.0.1 is granted up front. Host names other than site.test and pdfs.test (both mapped to
@@ -28,7 +28,7 @@ import { makePdf } from '../test/pdf-fixture.js';
 const html = (lang, title, paragraphs, script = '') => ({
   body: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${title}</title></head><body><main>${paragraphs.map((p) => `<p>${p}</p>`).join('')}</main><script>${script}</script></body></html>`,
 });
-// No CORS headers: only Narro's access to the site lets it download these.
+// No CORS headers: only Tellry's access to the site lets it download these.
 const pdf = (sentence) => ({ type: 'application/pdf', body: Buffer.from(makePdf([[[72, 700, 12, sentence]]])) });
 const server = await startServer({
   // Changes its address while it's read, as article sites do (Chrome reports the tab loading).
@@ -38,9 +38,9 @@ const server = await startServer({
   '/b.html': html('ja', '東京の天気 — Tokyo weather', ['今日は東京で雨が降っています。', 'The rain should stop by evening.', '明日は晴れるでしょう。', 'Take an umbrella anyway.']),
   '/c.html': html('en', 'Garden notes', ['Plant the beans in May.', 'Water them every morning.', 'Pick them young.', 'Save some seeds.']),
   '/d.html': html('en', 'A page to skip', ['This page will be skipped.', 'Nobody hears the end of it.', 'Or this.', 'Or this either.']),
-  '/far.html': html('en', 'Far away', ['A page on a site Narro may not read.']),
+  '/far.html': html('en', 'Far away', ['A page on a site Tellry may not read.']),
   '/doc.pdf': pdf('A queued PDF is read in reader view.'),
-  '/locked.pdf': pdf('A PDF on a site Narro was never given.'),
+  '/locked.pdf': pdf('A PDF on a site Tellry was never given.'),
   '/e.html': html('en', 'Last page', ['The final page is short.', 'That is all.']),
 });
 const local = (path) => `${server.origin}${path}`;
@@ -140,7 +140,7 @@ try {
   console.log('d.html skipped, and its reading stopped');
 
   // site.test: never given, so it waits; the PDF after it is read in reader view (no CORS headers:
-  // Narro's access to 127.0.0.1 downloads it); the PDF on pdfs.test waits; e is read.
+  // Tellry's access to 127.0.0.1 downloads it); the PDF on pdfs.test waits; e is read.
   const readerPdf = `chrome-extension://${run.id}/reader.html`;
   await until(async () => currentName(await view(run)) === '/doc.pdf', 'the PDF to start', { timeout: 40000 });
   await until(() => run.browser.targets().some((t) => t.url().startsWith(`${readerPdf}?pdf=`)), 'the PDF to open in reader view', { timeout: 10000 });
@@ -151,7 +151,7 @@ try {
     '/a.html': 'done', '/empty.html': 'failed(no-text)', '/b.html': 'done', '/c.html': 'done', '/d.html': 'skipped',
     'site.test/far.html': 'needs-access', '/doc.pdf': 'done', 'pdfs.test/locked.pdf': 'needs-access', '/e.html': 'done',
   });
-  assert.ok(!heard('A PDF on a site Narro was never given.')(), 'nothing read from the site never given');
+  assert.ok(!heard('A PDF on a site Tellry was never given.')(), 'nothing read from the site never given');
   assert.ok(!server.requests.includes('/locked.pdf') && !server.requests.includes('/far.html'), 'nothing downloaded from the sites never given');
   assert.deepEqual((await run.send({ action: 'origins' })).origins.sort(), ['http://pdfs.test/*', 'http://site.test/*'], 'access still to ask for');
   const changes = await run.settingsPage.evaluate(() => window.queueChanges);

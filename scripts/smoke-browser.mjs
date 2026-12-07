@@ -1,4 +1,4 @@
-// Starting Chrome for Testing with Narro's build for the smoke tests: a temporary profile, every
+// Starting Chrome for Testing with Tellry's build for the smoke tests: a temporary profile, every
 // host name resolving to nothing except 127.0.0.1 (and any `map`ped to a loopback mock), so no
 // request can reach a real service.
 import puppeteer from 'puppeteer-core';
@@ -7,7 +7,7 @@ import puppeteer from 'puppeteer-core';
  * Launches Chrome with the extension in `extensionDir` and opens its settings page. `map`: host
  * names to send to a loopback address instead, as { 'api.example.com': '127.0.0.1:8443' }.
  * Chrome before 126 can't install an extension over the DevTools protocol, so older versions (such
- * as 116, Narro's minimum) load it from the command line instead.
+ * as 116, Tellry's minimum) load it from the command line instead.
  */
 export async function launch(executablePath, extensionDir, { map = {}, args: extra = [] } = {}) {
   const rules = [...Object.entries(map).map(([host, to]) => `MAP ${host} ${to}`), 'MAP * ~NOTFOUND', 'EXCLUDE 127.0.0.1'];

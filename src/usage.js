@@ -1,4 +1,4 @@
-// How much speech Narro has made, per day, engine and model, kept on this computer. Only this
+// How much speech Tellry has made, per day, engine and model, kept on this computer. Only this
 // computer's own counts are ever written here; other computers' counts, from a usage file or Chrome
 // sync, are kept apart (usage-share.js) and never added in.
 //
@@ -6,7 +6,7 @@
 // A clip played again from the offscreen document's cache, or shared by two requests while it was
 // being made, is counted once. A clip made ahead of time (prefetched) counts even if it's never
 // played. Failed tries before a success are counted as attempts, and audio a provider made but
-// Narro never received in full (a Realtime session that dropped) is counted apart as lost audio.
+// Tellry never received in full (a Realtime session that dropped) is counted apart as lost audio.
 //
 // Time heard is counted apart from time made: a clip can be made and never played (prefetched
 // ahead of a stop), or played several times from the cache. The offscreen document reports how much
@@ -156,7 +156,7 @@ function cleanBucket(raw) {
 export const emptyStore = () => ({ format: USAGE_FORMAT, days: {}, recent: [] });
 
 /**
- * The store as read from storage, checked. A store written by a newer Narro (a higher format) is
+ * The store as read from storage, checked. A store written by a newer Tellry (a higher format) is
  * returned with `readOnly: true`, so this version reads what it can and never writes over it.
  */
 export function readStore(raw) {
@@ -386,7 +386,7 @@ const ascii = (bytes, offset) => String.fromCharCode(bytes[offset], bytes[offset
 
 /**
  * The length in milliseconds of a WAV file's audio, read from its header, or null when the bytes
- * aren't a WAV file Narro can measure. A data chunk that claims more than the file holds (a stream
+ * aren't a WAV file Tellry can measure. A data chunk that claims more than the file holds (a stream
  * written before its length was known) is measured by the bytes present.
  */
 export function wavDurationMs(buffer) {

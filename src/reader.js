@@ -1,4 +1,4 @@
-// Narro's reader view: one page's text (reader.html?doc=<id>, kept by the service worker in
+// Tellry's reader view: one page's text (reader.html?doc=<id>, kept by the service worker in
 // chrome.storage.session, see reader-doc.js) or a PDF's (reader.html?pdf, see reader-pdf.js), shown
 // with the reader view's typeface, size, spacing, line length and background (settings.display.reader),
 // and read aloud by content.js, which this page loads like any page has it. One document a page
@@ -21,11 +21,11 @@ const say = (text) => { status.textContent = text; };
 
 // Why there's no text, when the service worker opened this page to say so (see background.js).
 const PROBLEMS = {
-  'no-text': "Narro didn't find any text to show on that page.",
-  'unsupported-page': "Kindle books can't be shown in reader view. Narro reads them on Kindle's own page.",
+  'no-text': "Tellry didn't find any text to show on that page.",
+  'unsupported-page': "Kindle books can't be shown in reader view. Tellry reads them on Kindle's own page.",
   'too-long': 'That page is too long for reader view.',
-  'needs-access': "Narro can't see that page's text. Open Narro's menu on the page and choose Open in reader view there.",
-  unreadable: "Narro couldn't read that page. Reload it and try again.",
+  'needs-access': "Tellry can't see that page's text. Open Tellry's menu on the page and choose Open in reader view there.",
+  unreadable: "Tellry couldn't read that page. Reload it and try again.",
 };
 
 // --- The text's look ------------------------------------------------------------------------------
@@ -129,7 +129,7 @@ async function show(doc, { source = '', heading = true } = {}) {
   // The text's language (for its voice, words and sentences), before anything reads it.
   if (doc.lang) document.documentElement.lang = doc.lang;
   else document.documentElement.removeAttribute('lang');
-  document.title = doc.title ? `${doc.title} · Narro reader view` : 'Narro reader view';
+  document.title = doc.title ? `${doc.title} · Tellry reader view` : 'Tellry reader view';
   renderDoc(doc, article, { heading });
   say(doc.truncated ? 'This is very long: reader view shows its first part.' : '');
   const where = $('#reader-source');
@@ -175,10 +175,10 @@ async function load() {
   }
 
   const id = params.get('doc');
-  if (!isReaderDocId(id)) return say("There's no page to show here. Choose Open in reader view in Narro's menu on the page you want, or Open a PDF.");
+  if (!isReaderDocId(id)) return say("There's no page to show here. Choose Open in reader view in Tellry's menu on the page you want, or Open a PDF.");
   const key = `${READER_DOC_PREFIX}${id}`;
   const doc = readerDocOf((await chrome.storage.session.get(key))[key]);
-  if (!doc) return say("Narro no longer has this page's text: it keeps the last few pages until Chrome closes. Open the page again and choose Open in reader view.");
+  if (!doc) return say("Tellry no longer has this page's text: it keeps the last few pages until Chrome closes. Open the page again and choose Open in reader view.");
   await show(doc);
 }
 

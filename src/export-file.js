@@ -1,6 +1,6 @@
 // Where an export's MP3 goes as it's made: a file in the extension's origin-private file system
-// (OPFS), which only Narro's own pages can open. Written clip by clip, so a long export never sits
-// in memory, and handed to Narro's pages as a blob: URL for the file once it's closed.
+// (OPFS), which only Tellry's own pages can open. Written clip by clip, so a long export never sits
+// in memory, and handed to Tellry's pages as a blob: URL for the file once it's closed.
 //
 // Files live in one folder, EXPORT_DIR, named by export id. They're deleted when the export is
 // released or expires (offscreen.js). Nothing else keeps them: when the offscreen document starts,

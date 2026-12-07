@@ -1,16 +1,16 @@
-// Real-Chrome check of PDFs in Narro's reader view, through their normal entrypoints: the popup's
+// Real-Chrome check of PDFs in Tellry's reader view, through their normal entrypoints: the popup's
 // "Open a PDF…", and its Read and Open in reader view on a PDF's own tab; the reader page's own file
 // picker (a real file chooser), address form, Allow access and Cancel; an address in the page's own
-// address (?pdf=, as Narro's menus open it); and reading the text aloud with the speech server on
+// address (?pdf=, as Tellry's menus open it); and reading the text aloud with the speech server on
 // loopback. Also that reading asked for before a slow PDF's text is in waits for it, and (where the
 // toolbar button can be pressed) that a PDF on this computer opens from its own tab.
 //
-// PDFs come from two sites on loopback: 127.0.0.1, which Narro is given access to up front (as for
+// PDFs come from two sites on loopback: 127.0.0.1, which Tellry is given access to up front (as for
 // the speech server, standing in for the access the toolbar button gives a tab's own site), and
 // pdfs.test, which it isn't. Where Chrome can press the toolbar button over DevTools (126 and
 // later), the real popup opens on a pdfs.test PDF and its Read reads it with only that click's
-// access, as Narro ships. No real site or provider is reached.
-// Runs on Chrome 116 (Narro's minimum) and a current Chrome.
+// access, as Tellry ships. No real site or provider is reached.
+// Runs on Chrome 116 (Tellry's minimum) and a current Chrome.
 //   node build.mjs && node scripts/smoke-reader-pdf.mjs [dist]
 // CHROME_FOR_TESTING names the browser (see smoke-kit.mjs).
 import assert from 'node:assert/strict';
@@ -21,7 +21,7 @@ import { pathToFileURL } from 'node:url';
 import { makePdf } from '../test/pdf-fixture.js';
 import { launchWithExtension, openSettings, startServer, tabIdOf, until, wait, whenShown, loadedAt } from './smoke-kit.mjs';
 
-// Each PDF opens with its own words, so each reading asks the speech server afresh (Narro keeps
+// Each PDF opens with its own words, so each reading asks the speech server afresh (Tellry keeps
 // clips it has spoken, and would play a repeated one from there).
 const book = (title) => Buffer.from(makePdf([
   [[72, 700, 14, title], [72, 660, 12, 'The river bends twice before the mill.'], [72, 644, 12, 'Nobody remembers who built it.']],
@@ -49,7 +49,7 @@ const server = await startServer({
   '/toolbar.pdf': pdf('A book opened from the toolbar'),
   '/web.html': { body: '<!doctype html><html lang="en"><title>Web</title><body><main><p>A web page.</p></main></body></html>' },
 });
-const other = `http://pdfs.test:${server.port}`; // the same server, under a site Narro isn't given
+const other = `http://pdfs.test:${server.port}`; // the same server, under a site Tellry isn't given
 const chrome = await launchWithExtension(process.argv[2] || 'dist', {
   args: [`--host-resolver-rules=MAP pdfs.test 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`],
 });
@@ -131,7 +131,7 @@ try {
   // --- The smoke's own waits -----------------------------------------------------------------------
   // Puppeteer reports a wait whose check throws as an uncaught error of the page itself. A reader tab
   // picked up as it opens can be checked before its elements are there (seen once on Chrome 116 as
-  // "Cannot read properties of null (reading 'hidden')", with no such read in Narro), so a wait for
+  // "Cannot read properties of null (reading 'hidden')", with no such read in Tellry), so a wait for
   // one holds until it's shown, and a tab is checked only once its reader page is in.
   {
     const early = await openReader('?pdf');
@@ -163,7 +163,7 @@ try {
   state = await view(picker);
   assert.deepEqual(
     [state.title, state.source, state.search, state.picker, state.another, state.original, state.loading, state.read],
-    ['River notes · Narro reader view', 'River notes.pdf', `?pdf-file=${encodeURIComponent('River notes.pdf')}`, false, true, false, false, true],
+    ['River notes · Tellry reader view', 'River notes.pdf', `?pdf-file=${encodeURIComponent('River notes.pdf')}`, false, true, false, false, true],
   );
   assert.deepEqual(state.tags, ['page 1', 'P', 'page 2', 'P']);
   assert.equal(state.marks.length, 2);
@@ -192,7 +192,7 @@ try {
   // A file:// address typed in, with no toolbar press on its tab: the picker instead.
   await another.type('#pdf-url', pathToFileURL(riverFile).href);
   await another.click('.pdf-address button[type="submit"]');
-  await until(async () => /only after you press Narro's button on that PDF's own tab/.test(await status(another)), 'the file-address message');
+  await until(async () => /only after you press Tellry's button on that PDF's own tab/.test(await status(another)), 'the file-address message');
   console.log('A file:// address typed in:', JSON.stringify(await status(another)));
   await another.close();
 
@@ -236,12 +236,12 @@ try {
     console.log('Choose where to start on a PDF tab opens it in reader view to choose there');
   }
 
-  // --- A site Narro hasn't been given --------------------------------------------------------------
+  // --- A site Tellry hasn't been given --------------------------------------------------------------
   const elsewhere = await openReader(`?pdf=${encodeURIComponent(`${other}/toolbar.pdf`)}`);
   await whenShown(elsewhere, '#pdf-access', { timeout: 15000 });
   assert.equal(await elsewhere.evaluate(() => document.querySelector('#pdf-allow').textContent), 'Allow access to pdfs.test');
   assert.equal((await view(elsewhere)).loading, false);
-  console.log('A PDF on a site Narro has no access to offers', JSON.stringify(await elsewhere.evaluate(() => document.querySelector('#pdf-access-text').textContent)));
+  console.log('A PDF on a site Tellry has no access to offers', JSON.stringify(await elsewhere.evaluate(() => document.querySelector('#pdf-access-text').textContent)));
   // Chrome asks the person; headless Chrome can't, and says no. That's said, with the way round it.
   await elsewhere.click('#pdf-allow');
   const refused = await until(async () => {
@@ -278,7 +278,7 @@ try {
     await page.close();
   }
 
-  // --- The real toolbar button on a PDF Narro has no other access to (Chrome 126 and later) ---------
+  // --- The real toolbar button on a PDF Tellry has no other access to (Chrome 126 and later) ---------
   if (major >= 126) {
     const page = await browser.newPage();
     await page.goto(`${other}/toolbar.pdf`).catch(() => {});
@@ -302,7 +302,7 @@ try {
     console.log('Toolbar button on a pdfs.test PDF → Read this PDF → read', JSON.stringify(clip), 'with no lasting access');
     await stop(await ownTab(reader));
 
-    // The same on a PDF on this computer (Chrome allows unpacked Narro file URLs).
+    // The same on a PDF on this computer (Chrome allows unpacked Tellry file URLs).
     const local = await browser.newPage();
     const localUrl = pathToFileURL(localFile).href;
     await local.goto(localUrl).catch(() => {});

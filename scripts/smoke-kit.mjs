@@ -1,8 +1,8 @@
-// Shared parts of the real-Chrome smokes for Narro's pages, written so the same script runs on
-// Chrome 116 (Narro's minimum) and a current Chrome:
+// Shared parts of the real-Chrome smokes for Tellry's pages, written so the same script runs on
+// Chrome 116 (Tellry's minimum) and a current Chrome:
 //   - the extension is loaded with --load-extension (116 has no Extensions.loadUnpacked over the
 //     debugging protocol, which Puppeteer's installExtension uses);
-//   - everything is driven from Narro's own pages, never the service worker's console (Puppeteer's
+//   - everything is driven from Tellry's own pages, never the service worker's console (Puppeteer's
 //     worker.evaluate hangs on 116);
 //   - speech comes from a loopback stand-in for a local speech server (the Local server voice), and
 //     every other host name resolves to nothing, so nothing leaves the computer and nothing is paid for.
@@ -144,7 +144,7 @@ export function copyExtension(dist, hosts = ['http://127.0.0.1/*']) {
 }
 
 /**
- * Opens Narro's settings page and, once it has settled (it saves its own settings as it opens),
+ * Opens Tellry's settings page and, once it has settled (it saves its own settings as it opens),
  * stores `settings` from it. Resolves to the page.
  */
 export async function openSettings(browser, id, settings, { query = '' } = {}) {
@@ -161,7 +161,7 @@ export async function openSettings(browser, id, settings, { query = '' } = {}) {
   return page;
 }
 
-/** The tab id of the page at `url`, found from one of Narro's pages. */
+/** The tab id of the page at `url`, found from one of Tellry's pages. */
 export function tabIdOf(extensionPage, url) {
   return extensionPage.evaluate(async (address) => (await chrome.tabs.query({ url: address })).at(0)?.id, url);
 }

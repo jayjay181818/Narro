@@ -6,7 +6,7 @@
 // - A new install asks nothing the day it first opens.
 // - With the day's check due, the request goes from the sandboxed frame: `Origin: null`, and no
 //   header carries the extension's ID, a cookie, a key or a page address. The frame is gone after.
-// - The settings page shows the notice ("Narro X is out. You have Y.", What's new, How to update,
+// - The settings page shows the notice ("Tellry X is out. You have Y.", What's new, How to update,
 //   Not now) and says it for screen readers, in light and dark, wide and narrow (no sideways scroll at
 //   390 or 320 pixels). Updates has the switch, Check now (whose answer shows beside it) and How to
 //   update.
@@ -35,13 +35,13 @@ const step = (text) => console.log(`- ${text}`);
 const current = JSON.parse(readFileSync(join(dist, 'manifest.json'), 'utf8')).version;
 const [major, minor] = current.split('.').map(Number);
 const newer = `${major}.${minor + 1}.0`;
-const releaseUrl = `https://github.com/jayjay181818/Narro/releases/tag/v${newer}`;
+const releaseUrl = `https://github.com/jayjay181818/Tellry/releases/tag/v${newer}`;
 
 const asked = []; // every request for RELEASES.api, from any page or frame: { url, method, headers, frame }
 const problems = [];
 let answerAfter = 0; // ms the faked GitHub takes to answer
 
-/** A page of Narro's at `path`, with GitHub's API answered here (and every request for it counted). */
+/** A page of Tellry's at `path`, with GitHub's API answered here (and every request for it counted). */
 async function openFaked(browser, id, path, { width = 1100, height = 900, scheme = 'light' } = {}) {
   const page = await browser.newPage();
   page.on('pageerror', (error) => problems.push(`${path}: ${error.message}`));
@@ -56,8 +56,8 @@ async function openFaked(browser, id, path, { width = 1100, height = 900, scheme
       status: 200,
       contentType: 'application/json',
       headers: { 'access-control-allow-origin': '*' },
-      // GitHub's own address for the release is ignored: Narro makes it from the tag.
-      body: JSON.stringify({ tag_name: `v${newer}`, html_url: 'https://github.com/jayjay181818/Narro/releases/tag/v1.0.0', draft: false, prerelease: false, name: `Narro ${newer}` }),
+      // GitHub's own address for the release is ignored: Tellry makes it from the tag.
+      body: JSON.stringify({ tag_name: `v${newer}`, html_url: 'https://github.com/jayjay181818/Tellry/releases/tag/v1.0.0', draft: false, prerelease: false, name: `Tellry ${newer}` }),
     });
   });
   await page.goto(`chrome-extension://${id}/${path}`, { waitUntil: 'load' });
@@ -104,10 +104,10 @@ try {
   for (const name of ['cookie', 'authorization', 'referer']) assert.ok(!request.headers[name], `no ${name}`);
   console.log(`  sent: GET ${request.url} with ${Object.keys(request.headers).sort().join(', ')}; origin ${request.headers.origin}`);
   await until(() => settings.evaluate(() => !document.querySelector('iframe')), 'the frame to go');
-  assert.equal(await settings.$eval('#update-text', (el) => el.textContent), `Narro ${newer} is out. You have ${current}.`);
+  assert.equal(await settings.$eval('#update-text', (el) => el.textContent), `Tellry ${newer} is out. You have ${current}.`);
   assert.equal(await settings.$eval('#update-whats-new', (el) => el.href), releaseUrl, 'made from the tag');
   assert.deepEqual(await settings.$$eval('#update-notice a, #update-notice button', (els) => els.map((el) => el.textContent.trim())), ["What's new", 'How to update', 'Not now']);
-  assert.equal(await settings.$eval('#update-said', (el) => el.textContent), `Narro ${newer} is out.`, 'said for screen readers');
+  assert.equal(await settings.$eval('#update-said', (el) => el.textContent), `Tellry ${newer} is out.`, 'said for screen readers');
   assert.equal(await settings.$eval('#update-asks', (el) => el.hidden), false);
   assert.equal(await settings.$eval('[data-key=notifyUpdates]', (el) => el.checked), true);
   assert.equal((await stored(settings)).latest.tag, `v${newer}`);
@@ -138,9 +138,9 @@ try {
   await settings.$eval('#update-check', (el) => el.scrollIntoView({ block: 'center' }));
   await settings.focus('#update-check');
   await settings.keyboard.press('Enter');
-  await until(async () => (await settings.$eval('#update-check-status', (el) => el.textContent)).startsWith(`Narro ${newer}`), 'the answer');
+  await until(async () => (await settings.$eval('#update-check-status', (el) => el.textContent)).startsWith(`Tellry ${newer}`), 'the answer');
   assert.equal(asked.length, 2, 'asked at once, though the day\'s check is done');
-  assert.equal(await settings.$eval('#update-check-status', (el) => el.textContent), `Narro ${newer} is out. What's new`);
+  assert.equal(await settings.$eval('#update-check-status', (el) => el.textContent), `Tellry ${newer} is out. What's new`);
   assert.equal(await settings.$eval('#update-check-status a', (el) => el.href), releaseUrl);
   assert.equal(await settings.evaluate(() => document.activeElement?.id), 'update-check', 'the focus stays on the button');
   const updates = await settings.$('#update-asks');
@@ -155,7 +155,7 @@ try {
   const popup = await openFaked(browser, id, 'popup.html', { width: 420, height: 900 });
   await whenShown(popup, '#update-line');
   assert.equal(asked.length, 2, 'not asked again the same day');
-  assert.equal(await popup.$eval('#update-link', (el) => el.textContent), `Narro ${newer} is out`);
+  assert.equal(await popup.$eval('#update-link', (el) => el.textContent), `Tellry ${newer} is out`);
   assert.equal(await popup.$eval('#update-link', (el) => el.href), releaseUrl);
   assert.equal(await popup.$eval('#update-said', (el) => el.textContent), '', 'known as it opened: shown, not said');
   const footBottom = await popup.$eval('.popup-foot', (el) => el.getBoundingClientRect().bottom);
@@ -213,7 +213,7 @@ try {
   await whenShown(offSettings, '#update-notice');
   await offPopup.bringToFront();
   await whenShown(offPopup, '#update-line');
-  assert.equal(await offPopup.$eval('#update-said', (el) => el.textContent), `Narro ${newer} is out.`, 'found while open: said');
+  assert.equal(await offPopup.$eval('#update-said', (el) => el.textContent), `Tellry ${newer} is out.`, 'found while open: said');
   assert.deepEqual(await controlBoxes(offPopup), beforeAnswer, 'a line that comes later moves no control');
   await offPopup.close();
   await store(offSettings, due());
@@ -230,7 +230,7 @@ try {
   await wait(300);
   const waitingBoxes = await controlBoxes(alone);
   await whenShown(alone, '#update-line');
-  assert.equal(await alone.$eval('#update-said', (el) => el.textContent), `Narro ${newer} is out.`, 'said as it comes');
+  assert.equal(await alone.$eval('#update-said', (el) => el.textContent), `Tellry ${newer} is out.`, 'said as it comes');
   assert.deepEqual(await controlBoxes(alone), waitingBoxes, 'no control moved');
   await until(() => alone.evaluate(() => !document.querySelector('iframe')), 'the frame to go');
   answerAfter = 0;

@@ -1,7 +1,7 @@
-# Rebuilding Narro's eSpeak NG from source
+# Rebuilding Tellry's eSpeak NG from source
 
-Narro ships eSpeak NG (GPL-3.0-or-later) compiled to JavaScript in `dist/espeak/`: Echogarden's build,
-`@echogarden/espeak-ng-emscripten` 0.3.5, with the dictionaries of languages Narro doesn't use left
+Tellry ships eSpeak NG (GPL-3.0-or-later) compiled to JavaScript in `dist/espeak/`: Echogarden's build,
+`@echogarden/espeak-ng-emscripten` 0.3.5, with the dictionaries of languages Tellry doesn't use left
 out by `scripts/trim-espeak.mjs`. Echogarden doesn't record the exact source or toolchain of that
 build. This directory pins them, and `scripts/build-espeak.mjs` rebuilds the package from source and
 compares it with the one from npm:
@@ -13,12 +13,12 @@ node scripts/build-espeak.mjs --compare node_modules/@echogarden/espeak-ng-emscr
 It needs git and Docker (Linux containers, x86-64). The first run takes about 15 minutes, most of
 it building the Docker images, and later runs a few minutes. It writes to
 `node_modules/.cache/narro-espeak-build` (or `--work <dir>`), including the source it built as
-`espeak-ng-source.tar.gz` (18 MB). `npm run build` doesn't use it: Narro's build still takes the files from
+`espeak-ng-source.tar.gz` (18 MB). `npm run build` doesn't use it: Tellry's build still takes the files from
 the npm package.
 
 ## Rebuild a release archive
 
-Extract `narro-espeak-source-<version>.tar.gz` to an empty directory. From there, run:
+Extract `tellry-espeak-source-<version>.tar.gz` to an empty directory. From there, run:
 
 ```sh
 node scripts/build-espeak.mjs --source-tar espeak-ng.tar
@@ -27,7 +27,7 @@ node scripts/build-espeak.mjs --source-tar espeak-ng.tar
 This uses the patched source tree included in the download. Docker needs the toolchain images and
 packages for the first build. The two files in `node_modules/.cache/narro-espeak-build/trimmed/ours/`
 can be compared directly with `espeak/espeak-ng.js` and `espeak/espeak-ng.data` in the extension ZIP.
-The source archive covers those two files. The matching Narro release tag contains the rest of the
+The source archive covers those two files. The matching Tellry release tag contains the rest of the
 extension source and its notices.
 
 ## What is built
@@ -72,13 +72,13 @@ are byte-identical. `th_dict` differs (667 of its 2301 bytes, same length, some 
 other places). Built natively on Ubuntu 22.04 or 24.04, on x86-64 or arm64, it comes out the same
 each time, and different from the shipped one; why isn't known.
 
-Narro doesn't ship `th_dict`. Trimmed as Narro ships it, the rebuilt package is byte-identical with
+Tellry doesn't ship `th_dict`. Trimmed as Tellry ships it, the rebuilt package is byte-identical with
 the npm one in both files, so the rebuild is exactly what is in `dist/espeak/`.
 
 Twice from clean work directories (the second from a fresh clone, with the Docker images already
 built), the source archive and both files came out byte-identical.
 
-This is Narro's only eSpeak NG, English included. Up to Narro 1.7 English went through the
+This is Tellry's only eSpeak NG, English included. Up to Tellry 1.7 English went through the
 `phonemizer` package, which compiles in an eSpeak NG of unrecorded revision; `build.mjs` now puts
 `src/espeak-phonemizer.js` in its place and fails if any other copy of eSpeak NG reaches `dist/`.
 
@@ -86,7 +86,7 @@ This is Narro's only eSpeak NG, English included. Up to Narro 1.7 English went t
 
 The patches and `echogarden-0.3.5-pre.js` are eSpeak NG and Echogarden code: eSpeak NG is under the
 GPL, version 3 or later, and Echogarden's package states GPL-3.0. `data.sh` and `wasm.sh` run the commands of the
-fork's `build-emscripten.sh`. The other files here, and `scripts/build-espeak.mjs`, are Narro's.
+fork's `build-emscripten.sh`. The other files here, and `scripts/build-espeak.mjs`, are Tellry's.
 The source of what `dist/espeak/` holds is the source archive this writes, with this directory and
 `scripts/trim-espeak.mjs`.
 
@@ -94,5 +94,5 @@ The source of what `dist/espeak/` holds is the source archive this writes, with 
 
 A new Echogarden release needs new pins: compare its files with a rebuild as above, and change the
 upstream commit, patches, Docker images or the edit until both trimmed files are identical. To build
-eSpeak NG for Narro without Echogarden, change the pins here and make `build.mjs` take
+eSpeak NG for Tellry without Echogarden, change the pins here and make `build.mjs` take
 `package/` from the work directory in place of the npm package.

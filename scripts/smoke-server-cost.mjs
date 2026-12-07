@@ -290,7 +290,7 @@ try {
   await savedCost(a, 'p1', [undefined, undefined]);
   assert.deepEqual(await costOf(a, 'p2'), [undefined, undefined], 'a synced item can\'t make a server free');
   await showing(a, 'unknown');
-  // Marked Free here again, then a synced preference changed: what Narro sends has no cost.
+  // Marked Free here again, then a synced preference changed: what Tellry sends has no cost.
   await choose(a, 'free');
   await savedCost(a, 'p1', ['free', serverEndpoint(moved.url)]);
   await a.$eval('input[type=range][data-key="rate"]', (el) => {
@@ -300,7 +300,7 @@ try {
   await c.waitForFunction(async () => (await chrome.storage.sync.get('narroPrefs')).narroPrefs?.prefs?.rate === 1.3, { timeout: 20_000 });
   item = (await c.evaluate(() => chrome.storage.sync.get('narroPrefs'))).narroPrefs;
   assert.ok(item.servers.profiles.length === 2);
-  assert.doesNotMatch(JSON.stringify(item), /"cost"|costAt/, 'what Narro syncs has no cost');
+  assert.doesNotMatch(JSON.stringify(item), /"cost"|costAt/, 'what Tellry syncs has no cost');
   assert.deepEqual(await costOf(a, 'p1'), ['free', serverEndpoint(moved.url)], 'and Free stays here');
   step('Chrome sync: no cost synced, before or after; a move synced from elsewhere drops Free, and a synced item can\'t make a server free');
 

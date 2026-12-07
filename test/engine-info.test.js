@@ -16,7 +16,7 @@ test('every engine has a card, and a local server is the only one whose cost is 
   assert.deepEqual(ENGINE_ORDER.filter((engine) => engineCost(engine) === 'paid'), ['openai', 'gemini', 'elevenlabs', 'openrouter']);
   const server = facts('localServer');
   assert.equal(server.price, 'Cost unknown');
-  assert.match(server.priceNotes[0], /Narro can't tell which/);
+  assert.match(server.priceNotes[0], /Tellry can't tell which/);
   assert.equal(server.tags.includes('free'), false, 'never filed under Free');
   assert.equal(server.tags.includes('offline'), true);
   assert.equal(server.needsKey, 'maybe');
@@ -98,7 +98,7 @@ test('Kitten: the download is the model in the language and weights chosen; Japa
   assert.equal(ja.download, `${Math.round(kitten2DownloadBytes('kitten-2-mini', 'ja', 'int4') / 1e6)} MB once`);
   assert.deepEqual(ja.downloadNotes, [
     'Kitten TTS 2 Mini in Japanese, 4-bit weights. Each language downloads once.',
-    'Japanese also reads a dictionary that comes with Narro, so nothing more downloads.',
+    'Japanese also reads a dictionary that comes with Tellry, so nothing more downloads.',
   ]);
   const de = kitten({ model: 'kitten-2-nano', language: 'de', weights: 'int8', voice: 'x' });
   assert.equal(de.download, `${Math.round(kitten2DownloadBytes('kitten-2-nano', 'de', 'int8') / 1e6)} MB once`);

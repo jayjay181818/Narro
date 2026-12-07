@@ -7,7 +7,7 @@
 // `cost: 'paid'`, or `cost: 'free'` with `costAt`, the endpoint (serverEndpoint) it was said for.
 // Neither is ever in a backup or Chrome sync. "Free" holds only while the server is at that endpoint
 // and reading goes there: an address changed anywhere (here, another tab, a restore, sync, an older
-// Narro) makes it Unknown again. "Paid" stays whatever the address, as the safe side. A server added
+// Tellry) makes it Unknown again. "Paid" stays whatever the address, as the safe side. A server added
 // here, a copy included, starts Unknown.
 
 const text = (value) => (typeof value === 'string' ? value : '');
@@ -124,7 +124,7 @@ export function settleServerCost(profile) {
 }
 
 /**
- * What reading with the server in `settings` costs: 'free', 'paid' or 'unknown'. Narro can't tell on
+ * What reading with the server in `settings` costs: 'free', 'paid' or 'unknown'. Tellry can't tell on
  * its own: a server may run on this computer or be a paid service behind an OpenAI-compatible
  * address. Speech goes to settings.localServer, so "free" counts only when the saved server in use
  * (settings.activeLocalProfile) was said free for that very endpoint and is still there; settings
@@ -151,7 +151,7 @@ const isProfile = (profile) => profile && typeof profile === 'object' && typeof 
  * Brings the profiles in line with the server in use, when the settings page opens:
  * - with no profiles yet, the server in use becomes the first, with the id "default";
  * - an active profile that's missing gives way to the first;
- * - if the server in use differs from the active profile (a version of Narro without profiles
+ * - if the server in use differs from the active profile (a version of Tellry without profiles
  *   changed it), the server in use wins and the profile is updated.
  * Returns whether anything changed, so the settings can be saved.
  */

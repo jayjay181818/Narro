@@ -1,4 +1,4 @@
-# Contributing to Narro
+# Contributing to Tellry
 
 Thanks for helping! Bug reports, fixes and new voice engines are all welcome.
 
@@ -11,7 +11,7 @@ npm test           # runs the test suite (Node's test runner + jsdom)
 ```
 
 Load `dist/` at `chrome://extensions` with **Developer mode** on, then **Load unpacked**. After a
-rebuild, click the reload icon on Narro's card, then reload the tab you're testing on.
+rebuild, click the reload icon on Tellry's card, then reload the tab you're testing on.
 
 ## Making changes
 
@@ -30,6 +30,6 @@ rebuild, click the reload icon on Narro's card, then reload the tab you're testi
 
 ## Reporting bugs
 
-[Open an issue](https://github.com/swrdfish/Narro/issues) with your Chrome version, the voice engine, what you expected and what happened. If
+[Open an issue](https://github.com/jayjay181818/Tellry/issues) with your Chrome version, the voice engine, what you expected and what happened. If
 the player showed an error, click it and use **Copy** to include the details. Please don't paste API
 keys, and don't paste text from paid or copyrighted books.

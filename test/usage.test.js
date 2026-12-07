@@ -112,7 +112,7 @@ test('days older than the window are dropped when the next record is saved', asy
   assert.ok(KEEP_DAYS >= 366, 'a full year back is always kept');
 });
 
-test('counts saved by a newer Narro are read but never written over', async () => {
+test('counts saved by a newer Tellry are read but never written over', async () => {
   const newer = { format: 2, days: { '2026-12-01': { 'kokoro|': { clips: 4, somethingNew: 1 } } }, recent: [] };
   const storage = fakeArea({ [USAGE_KEY]: newer });
   assert.deepEqual(await recordUsage(storage, record(), { now: NOW, locks: inProcessLocks() }), { rejected: 'read-only' });

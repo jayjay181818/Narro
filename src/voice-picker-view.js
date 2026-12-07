@@ -1,6 +1,6 @@
 // The voice picker: search, filters, and a list of voices to choose from, each with a Preview
 // button. It shows entries from voice-catalog.js and leaves the rest to its host: saving a choice,
-// playing a preview, loading lists (voice-picker-host.js does that for Narro's pages). No chrome.*
+// playing a preview, loading lists (voice-picker-host.js does that for Tellry's pages). No chrome.*
 // here, and no HTML strings: names come from servers and voice libraries, so they're set as text.
 //
 // createVoicePicker(host, options) mounts one inline; openVoicePickerDialog(options) shows one in a
@@ -55,12 +55,12 @@ export function previewProblem(result) {
     reading: 'Previews wait while reading plays. Pause it to hear one.',
     'no-key': 'This voice has no API key yet.',
     locked: 'Your API keys are locked. Unlock them to hear this voice.',
-    unreadable: "Narro can't read your API keys.",
-    'no-access': 'Narro has no access to this voice yet.',
+    unreadable: "Tellry can't read your API keys.",
+    'no-access': 'Tellry has no access to this voice yet.',
     'unknown-voice': 'That voice is no longer available.',
     // The spending limit (spending.js): a preview a paid voice makes is held to it like reading.
     'budget-reached': "This month's spending limit is reached, so paid voices, and servers not marked free, make no new previews. Ones you've heard before still play.",
-    'budget-unavailable': "Narro couldn't check your spending limit, so nothing was sent. Try again in a moment.",
+    'budget-unavailable': "Tellry couldn't check your spending limit, so nothing was sent. Try again in a moment.",
     cancelled: '',
   };
   if (Object.hasOwn(said, result.code)) return said[result.code];

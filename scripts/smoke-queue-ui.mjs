@@ -107,7 +107,7 @@ try {
   await picker.goto(`${readerUrl}?pdf`);
   const pickerTab = await picker.evaluate(async () => (await chrome.tabs.getCurrent()).id);
   added = await popupAdd(pickerTab);
-  assert.deepEqual(added, { status: "A PDF chosen from this computer can't be queued: Narro opens a file only when you choose it.", error: true, count: '2 waiting' });
+  assert.deepEqual(added, { status: "A PDF chosen from this computer can't be queued: Tellry opens a file only when you choose it.", error: true, count: '2 waiting' });
   await picker.close();
   assert.equal((await popupAdd(aTab)).status, 'That page is already waiting in the queue.');
   console.log('Popup: added a page, and a PDF from its reader view tab; refused a chosen file and a duplicate');
@@ -195,13 +195,13 @@ try {
   await until(async () => (await rows()).filter((row) => row.pdf).length === 2, 'the paper marked as a PDF');
   await until(async () => (await queue()).items.find((item) => item.url === url('/paper'))?.status === 'done', 'the paper read to its end', { timeout: 60000 });
   assert.ok(server.speech.slice(spoken).includes('It is read in reader view too.'));
-  // A site Narro has no access to: waits for it, and the queue ends.
+  // A site Tellry has no access to: waits for it, and the queue ends.
   await until(async () => !(await queue()).active, 'the queue to end', { timeout: 30000 });
   const end = await rows();
   console.log('Played:', JSON.stringify(end.map((row) => `${row.title}: ${row.status}`)));
   assert.equal(end.find((row) => row.title === farTitle)?.status, 'Needs access to site.test');
   const access = await settings.evaluate(() => ({ hidden: document.querySelector('#queue-access').hidden, text: document.querySelector('#queue-access-text').textContent, button: document.querySelector('#queue-allow').textContent }));
-  assert.deepEqual(access, { hidden: false, text: 'Pages waiting on site.test need your permission for Narro to read them.', button: 'Allow access' });
+  assert.deepEqual(access, { hidden: false, text: 'Pages waiting on site.test need your permission for Tellry to read them.', button: 'Allow access' });
   assert.equal(await settings.evaluate(() => document.querySelector('#queue-play').disabled), true, 'nothing left to play');
   // The popup's row says the same.
   popup = await popupFor(aTab);

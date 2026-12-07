@@ -1,5 +1,5 @@
 // The export written to a file as it's made: exportAudio (audio-export.js) with its sink, the file in
-// Narro's private storage (export-file.js, on a stand-in folder here), the offscreen document's
+// Tellry's private storage (export-file.js, on a stand-in folder here), the offscreen document's
 // runner (export-runner.js) with what an export leaves unfinished, and single-attempt requests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

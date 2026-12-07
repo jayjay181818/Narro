@@ -112,7 +112,7 @@ test('money, lengths and file names, in words', () => {
   assert.equal(saveName({ title: 'Tokyo: 東京', part: 1 }, { file: { partial: false } }), 'Tokyo 東京.mp3');
   assert.equal(saveName({ title: 'Tokyo', part: 1 }, { file: { partial: true } }), 'Tokyo (part 1).mp3');
   assert.equal(saveName({ title: 'Tokyo', part: 2 }, { file: { partial: false } }), 'Tokyo (part 2).mp3');
-  assert.deepEqual([cleanTitle('Two columns · Narro reader view'), cleanTitle('Narro reader view'), cleanTitle('A · B')], ['Two columns', '', 'A · B']);
+  assert.deepEqual([cleanTitle('Two columns · Tellry reader view'), cleanTitle('Tellry reader view'), cleanTitle('A · B')], ['Two columns', '', 'A · B']);
 });
 
 test("from the popup's button: the page's quote, its cost, and nothing made until it's agreed to and started", async () => {
@@ -172,12 +172,12 @@ test('free, under a cent, unknown, and a voice that cannot export', async () => 
   assert.deepEqual(p.view().facts.at(-1), ['Cost', '<$0.01 | 20 characters at $0.08 per 1,000. ElevenLabs may take it from your plan instead.']);
   assert.equal(p.view().agree, 'I agree to pay <$0.01 for this file.');
   await p.api.requestQuote({ tabId: 1 });
-  assert.deepEqual(p.view().facts.at(-1), ['Cost', "Unknown | Narro doesn't know what this voice charges, so it can't say what this file costs."]);
-  assert.equal(p.view().agree, "I understand this file may cost money, and that Narro can't say how much.");
+  assert.deepEqual(p.view().facts.at(-1), ['Cost', "Unknown | Tellry doesn't know what this voice charges, so it can't say what this file costs."]);
+  assert.equal(p.view().agree, "I understand this file may cost money, and that Tellry can't say how much.");
   assert.equal(p.view().start, 'Make the MP3 (disabled)', 'an unknown price is agreed to like any other');
   await p.api.requestQuote({ tabId: 1 });
   assert.deepEqual([p.view().problem, p.view().start, p.view().agree, p.view().close], [
-    "System voices play through your computer's speech service, which gives Narro no audio to save. Choose another voice to save audio.", null, null, 'Close',
+    "System voices play through your computer's speech service, which gives Tellry no audio to save. Choose another voice to save audio.", null, null, 'Close',
   ]);
   await p.press('#export-dismiss');
   assert.equal(p.view().card, false);
@@ -262,13 +262,13 @@ test('a quote that no longer applies offers a new one, and nothing starts by its
   assert.deepEqual([p.view().notice, p.view().start, p.$('#export-agree').checked], [null, 'Make the MP3 (disabled)', false]);
   await p.agree();
   await p.press('#export-start');
-  assert.equal(p.view().notice, 'This quote was replaced by a newer one, asked for in another Narro tab, or it was already used.');
+  assert.equal(p.view().notice, 'This quote was replaced by a newer one, asked for in another Tellry tab, or it was already used.');
   await p.press('#export-notice-action');
   // Another tab's quote replaces this one.
   p.fake.replaced('q3');
   assert.equal(p.view().notice, null, 'its own quote is no news');
   p.fake.replaced('someone-else');
-  assert.deepEqual([p.view().notice, p.view().start], ['A newer quote, asked for in another Narro tab, has replaced this one.', null]);
+  assert.deepEqual([p.view().notice, p.view().start], ['A newer quote, asked for in another Tellry tab, has replaced this one.', null]);
   // Expiry, when its time comes.
   await p.press('#export-notice-action');
   p.fire((ms) => ms === 600_000);
@@ -306,7 +306,7 @@ test("Chrome's permission for the voice's server is asked for on Start; refused,
   await p.api.requestQuote({ tabId: 42 });
   await p.press('#export-start');
   assert.equal(fake.starts(), 0);
-  assert.equal(p.view().notice, "Narro needs your permission to reach this voice's server or service. Press Make the MP3 to be asked again.");
+  assert.equal(p.view().notice, "Tellry needs your permission to reach this voice's server or service. Press Make the MP3 to be asked again.");
 });
 
 test('an export that stopped part way: its finished part saved, the rest quoted only when asked, as part two', async () => {
@@ -340,7 +340,7 @@ test('an export that stopped part way: its finished part saved, the rest quoted 
   assert.equal(p.rowButton(1, 'Delete').getAttribute('aria-label'), 'Delete: Rivers of the North, part 1');
   p.rowButton(1, 'Quote the rest').click();
   await p.settle();
-  assert.equal(p.view().problem, 'The unfinished part is no longer available: Narro keeps it only as long as the file it belongs to.');
+  assert.equal(p.view().problem, 'The unfinished part is no longer available: Tellry keeps it only as long as the file it belongs to.');
   assert.deepEqual([p.view().start, p.view().close], [null, 'Close']);
 });
 
@@ -359,7 +359,7 @@ test("the month's spending limit, reached or not checked, stops a file in words,
       status: "Stopped: this month's spending limit is reached, so nothing more was sent to the paid voice. The first 1 of 3 parts are in the file.",
       buttons: ['Save the finished part', 'Quote the rest', 'Spending limit', 'Delete'],
     },
-    { name: 'Tokyo', part: null, status: "Stopped: Narro couldn't check this month's spending limit, so nothing was sent to the paid voice.", buttons: ['Quote it again', 'Delete'] },
+    { name: 'Tokyo', part: null, status: "Stopped: Tellry couldn't check this month's spending limit, so nothing was sent to the paid voice.", buttons: ['Quote it again', 'Delete'] },
   ]);
   assert.equal(p.rowButton(0, 'Spending limit').getAttribute('aria-label'), 'Spending limit: Rivers');
   p.rowButton(0, 'Spending limit').click();
@@ -388,26 +388,26 @@ test("a start the month's spending limit refuses keeps the quote: the limit a pr
   assert.deepEqual(spending, [true]);
   assert.equal(fake.starts(), 1, 'opening the limit starts nothing');
   await p.press('#export-start');
-  assert.match(p.view().notice, /^Narro couldn't check this month's spending limit, so nothing was sent to the paid voice\. Press Try again in a moment\./);
+  assert.match(p.view().notice, /^Tellry couldn't check this month's spending limit, so nothing was sent to the paid voice\. Press Try again in a moment\./);
   assert.equal(p.view().start, 'Try again');
   await p.press('#export-start');
   assert.equal(fake.starts(), 3);
   assert.equal(p.rows().length, 1);
 });
 
-test("a file Narro no longer has can be taken off the list; a stop with no rest to quote offers none", async () => {
+test("a file Tellry no longer has can be taken off the list; a stop with no rest to quote offers none", async () => {
   const failed = { id: 'j1', state: 'stopped', completed: 2, total: 4, seconds: 0, bytes: 0, code: 'speech-failed', message: 'HTTP 500', failedClip: 3, file: null, remainder: false };
   const fake = fakeClient({ statuses: { j1: failed } });
   const p = await page({ fake, files: [{ id: 'j1', title: 'Tokyo', part: 1, startedAt: 1 }, { id: 'old', title: 'Older', part: 1, startedAt: 0 }] });
   assert.deepEqual(p.rows(), [
     { name: 'Tokyo', part: null, status: 'Stopped: HTTP 500. No file was kept.', buttons: ['Delete'] },
-    { name: 'Older', part: null, status: 'Narro no longer has this file.', buttons: ['Remove'] },
+    { name: 'Older', part: null, status: 'Tellry no longer has this file.', buttons: ['Remove'] },
   ]);
   p.rowButton(1, 'Remove').click();
   await p.settle();
   assert.equal(fake.calls.some(([what, id]) => what === 'release' && id === 'old'), false, 'nothing to release');
   assert.deepEqual(p.stored.exportFiles.map((file) => file.id), ['j1']);
-  // Another of Narro's pages started one: it shows here too.
+  // Another of Tellry's pages started one: it shows here too.
   for (const fn of p.storageListeners) fn({ exportFiles: { newValue: [{ id: 'j2', title: 'New', part: 1, startedAt: 2 }, ...p.stored.exportFiles] } }, 'session');
   await p.settle();
   assert.deepEqual(p.rows().map((row) => row.name), ['New', 'Tokyo']);
@@ -426,7 +426,7 @@ test("the popup's Save as audio button hands its tab to the settings page's Save
   const refused = make({ id: 1, url: 'chrome://extensions/' }, false);
   assert.deepEqual([refused.button.disabled, refused.button.title], [true, "Chrome doesn't let extensions read this page."], 'in place, disabled');
   assert.equal(make(null, true).button.disabled, true, 'no tab');
-  const web = make({ id: 7, title: 'Rivers · Narro reader view' }, true);
+  const web = make({ id: 7, title: 'Rivers · Tellry reader view' }, true);
   assert.equal(web.button.disabled, false);
   web.button.click();
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -468,22 +468,22 @@ test("a PDF in Chrome's viewer is sent to reader view to export; a quote that co
   await p.api.requestQuote({ tabId: 5 });
   const retry = () => (p.$('#export-retry').hidden ? null : p.$('#export-retry').textContent);
   assert.deepEqual([p.view().problem, retry(), p.view().start, p.view().close], [
-    "This is a PDF in Chrome's viewer, which doesn't give Narro its text. Open it in reader view, then press Save as audio… in Narro's popup there.",
+    "This is a PDF in Chrome's viewer, which doesn't give Tellry its text. Open it in reader view, then press Save as audio… in Tellry's popup there.",
     'Open in reader view', null, 'Close',
   ]);
   await p.press('#export-retry');
   assert.deepEqual(p.opened, [5]);
-  assert.deepEqual([p.view().problem, retry()], ["The PDF is open in reader view, in the tab beside it. Press Save as audio… in Narro's popup there.", null]);
+  assert.deepEqual([p.view().problem, retry()], ["The PDF is open in reader view, in the tab beside it. Press Save as audio… in Tellry's popup there.", null]);
   assert.equal(fake.calls.filter(([what]) => what === 'quote').length, 1, 'not quoted again');
   // The tab closed meanwhile: background answers with a code, not an error.
   const closed = await page({ fake: fakeClient({ quotes: [{ code: 'pdf' }] }), openReader: async () => ({ code: 'unreadable' }) });
   await closed.api.requestQuote({ tabId: 8 });
   await closed.press('#export-retry');
   assert.deepEqual([closed.view().problem, closed.$('#export-retry').hidden ? null : closed.$('#export-retry').textContent], [
-    "Narro couldn't open the PDF in reader view. If its tab was closed, open the PDF again.", 'Open in reader view',
+    "Tellry couldn't open the PDF in reader view. If its tab was closed, open the PDF again.", 'Open in reader view',
   ]);
   await p.api.requestQuote({ tabId: 6 });
-  assert.deepEqual([p.view().problem, retry()], ["Narro couldn't read this page's text. Reload the page, then press Save as audio… in Narro's popup again.", 'Try again']);
+  assert.deepEqual([p.view().problem, retry()], ["Tellry couldn't read this page's text. Reload the page, then press Save as audio… in Tellry's popup again.", 'Try again']);
   await p.press('#export-retry');
   assert.deepEqual(fake.calls.filter(([what]) => what === 'quote').at(-1), ['quote', { tabId: 6, title: 'Rivers of the North' }]);
   assert.equal(p.view().start, 'Make the MP3');

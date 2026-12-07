@@ -1,4 +1,4 @@
-// How the page looks while Narro reads it: settings.display, and the style sheet that draws it.
+// How the page looks while Tellry reads it: settings.display, and the style sheet that draws it.
 // The page's marks are CSS custom highlights set by the content script: 'ai-reader-sentence' (the
 // sentence being read), 'ai-reader-block' (its paragraph), 'ai-reader-word' (the word being
 // spoken, when settings.highlightWords is on), 'ai-reader-dim-N' (the other sentences, faded) and
@@ -50,7 +50,7 @@ export const WORD_STYLES = {
   pink: [255, 140, 186],
 };
 
-// The brand green, darkened to at least 3:1 against white and against Narro's ink (#1a1917), so the
+// The brand green, darkened to at least 3:1 against white and against Tellry's ink (#1a1917), so the
 // line under a sentence shows on light and dark pages alike.
 export const LINE_GREEN = [56, 156, 90]; // #389c5a
 
@@ -58,7 +58,7 @@ export const LINE_GREEN = [56, 156, 90]; // #389c5a
 // tints to choose from. A setting picks one of these; nothing stored goes into the page's style
 // as it was stored.
 export const READER_FONTS = {
-  // Both bundled with Narro (fonts/atkinson/, fonts/opendyslexic/). They have Latin letters only:
+  // Both bundled with Tellry (fonts/atkinson/, fonts/opendyslexic/). They have Latin letters only:
   // other scripts fall back to the next typeface in the list that has them.
   hyperlegible: "'Atkinson Hyperlegible', system-ui, sans-serif",
   dyslexic: "'OpenDyslexic', system-ui, sans-serif",

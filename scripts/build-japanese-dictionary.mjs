@@ -1,7 +1,7 @@
-// Builds the Japanese dictionary Narro ships (dist/japanese/), from two pinned PyPI packages:
+// Builds the Japanese dictionary Tellry ships (dist/japanese/), from two pinned PyPI packages:
 // unidic-lite 1.0.8 (UniDic 2.1.2's MeCab binaries, unmodified) and misaki 0.9.4 (its
 // data/ja_words.txt). Only
-// the files Narro reads are kept, with UniDic's word descriptions cut down to the two fields cutlet
+// the files Tellry reads are kept, with UniDic's word descriptions cut down to the two fields cutlet
 // reads; each is then packed and gzipped (see src/japanese-dictionary.js) and must match its pin in
 // JAPANESE_FILES. The packages' licence files go alongside, with a README of where everything came
 // from. Run by build.mjs; on its own:
@@ -154,7 +154,7 @@ async function sourceFile(source, dir, offline) {
   return bytes;
 }
 
-/** The files Narro reads, from the two packages: { [name]: Uint8Array }, and the licence files. */
+/** The files Tellry reads, from the two packages: { [name]: Uint8Array }, and the licence files. */
 export async function japaneseSourceFiles({ unidic, misaki }) {
   const names = ['sys.dic', 'unk.dic', 'char.bin', 'matrix.bin'];
   const wanted = [...names.map((n) => DICDIR + n), ...LICENCES.filter(([from]) => from === 'unidic').map(([, path]) => path)];
@@ -228,9 +228,9 @@ const mb = (n) => `${(n / 1e6).toFixed(1)} MB`;
 function readme(built) {
   const row = (f, from, changes) => `| \`${f.name}.gz\` | ${from} | ${changes} | ${f.size.toLocaleString('en')} | \`${f.sha256}\` | ${f.stored.toLocaleString('en')} |`;
   const [sys, unk, char, matrix, words] = built;
-  return `# Narro's Japanese dictionary
+  return `# Tellry's Japanese dictionary
 
-The data Narro's Japanese pronunciation reads (src/japanese-dictionary.js, src/mecab.js), made by
+The data Tellry's Japanese pronunciation reads (src/japanese-dictionary.js, src/mecab.js), made by
 \`scripts/build-japanese-dictionary.mjs\` from two packages on PyPI, pinned by size and SHA-256:
 
 | Package | File | Size | SHA-256 |
@@ -238,7 +238,7 @@ The data Narro's Japanese pronunciation reads (src/japanese-dictionary.js, src/m
 | ${SOURCES.unidic.package} (UniDic 2.1.2's MeCab binary distribution, \`unidic-mecab-2.1.2_bin.zip\` from NINJAL, unmodified) | <${SOURCES.unidic.url}> | ${SOURCES.unidic.size.toLocaleString('en')} | \`${SOURCES.unidic.sha256}\` |
 | ${SOURCES.misaki.package} | <${SOURCES.misaki.url}> | ${SOURCES.misaki.size.toLocaleString('en')} | \`${SOURCES.misaki.sha256}\` |
 
-| File | From | Changes | Size (bytes) | SHA-256 (as Narro reads it) | Stored (bytes) |
+| File | From | Changes | Size (bytes) | SHA-256 (as Tellry reads it) | Stored (bytes) |
 |---|---|---|---|---|---|
 ${row(sys, 'unidic-lite: `unidic_lite/dicdir/sys.dic`', `Modified: each word's description is cut down to fields ${KEEP_FIELDS.join(' and ')} (its pronunciation and kana; the other fields are left empty) and identical descriptions are stored once. The words, their costs and the lookup structure are unchanged; MeCab itself reads it and gives the same words and fields.`)}
 ${row(unk, 'unidic-lite: `unidic_lite/dicdir/unk.dic`', 'None')}
@@ -248,18 +248,18 @@ ${row(words, 'misaki: `misaki/data/ja_words.txt`', 'None')}
 
 Each file is stored packed and gzipped: arrays of fixed-size records a byte position at a time, and
 matrix.bin's costs as differences (see src/japanese-dictionary.js); unpacking restores the bytes
-exactly, and Narro checks each file's size and SHA-256 before it uses it. In all,
+exactly, and Tellry checks each file's size and SHA-256 before it uses it. In all,
 ${mb(built.reduce((n, f) => n + f.size, 0))} as read, ${mb(built.reduce((n, f) => n + f.stored, 0))} stored.
 
 ## Licences
 
 - **UniDic** (sys.dic, unk.dic, char.bin, matrix.bin): copyright the UniDic Consortium. UniDic is
-  released under any of the GPL, the LGPL or the BSD License (\`UNIDIC-COPYING.txt\`); Narro uses
+  released under any of the GPL, the LGPL or the BSD License (\`UNIDIC-COPYING.txt\`); Tellry uses
   and redistributes it under the BSD License (\`UNIDIC-BSD.txt\`, the text in the dictionary
   distribution; \`UNIDIC-LITE-LICENSE.unidic.txt\` is the same licence as unidic-lite gives it).
   Its conditions for redistribution: keep the copyright notice, the list of conditions and the
   disclaimer with the data and its documentation, and don't use the UniDic Consortium's name to
-  endorse or promote Narro. sys.dic is modified as described above.
+  endorse or promote Tellry. sys.dic is modified as described above.
 - **unidic-lite** (the Python package these files came in; none of its own code is shipped): MIT
   (\`UNIDIC-LITE-LICENSE.txt\`).
 - **misaki** (ja_words.txt, unchanged): Apache License 2.0 (\`MISAKI-LICENSE.txt\`). misaki doesn't say

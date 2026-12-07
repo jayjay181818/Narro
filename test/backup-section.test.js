@@ -160,7 +160,7 @@ test('a keys file, or a file that is no backup, is refused before anything is sh
   await choose(byId('restore-file'), JSON.stringify({ format: 'narro-keys', version: 1 }));
   assert.match(byId('restoreError').textContent, /a file of API keys, not a backup/);
   await choose(byId('restore-file'), 'not json');
-  assert.match(byId('restoreError').textContent, /isn't a Narro backup/);
+  assert.match(byId('restoreError').textContent, /isn't a Tellry backup/);
   assert.equal($('.ds-panel[aria-labelledby="section-backups-preview-title"]').hidden, true);
 });
 
@@ -202,7 +202,7 @@ test('a restored voice without host access isn\'t switched to: its button choose
   assert.equal(slot.v, 1, 'the choice is engine-choice.js\'s record, not a bare engine name');
   assert.equal(slot.done, 'applied');
   assert.equal(ask.hidden, true);
-  assert.equal(byId('restoreStatus').textContent, 'Access given. Narro now reads with ElevenLabs.');
+  assert.equal(byId('restoreStatus').textContent, 'Access given. Tellry now reads with ElevenLabs.');
 });
 
 test('a restored voice\'s access refused, or another voice chosen while Chrome asks: the voice in use stays', async () => {
@@ -218,7 +218,7 @@ test('a restored voice\'s access refused, or another voice chosen while Chrome a
   assert.equal(env.settings().engine, 'kokoro');
   assert.equal((await env.session.get(PENDING_ENGINE_KEY))[PENDING_ENGINE_KEY].done, 'denied');
   assert.equal(ask.hidden, false, 'still there to ask again');
-  assert.equal(page.byId('restoreStatus').textContent, 'Access not given. Narro keeps the voice it was using.');
+  assert.equal(page.byId('restoreStatus').textContent, 'Access not given. Tellry keeps the voice it was using.');
   page.section.destroy();
 
   // Another voice chosen elsewhere (an engine card, the popup) while Chrome's prompt is open.
@@ -236,7 +236,7 @@ test('a restored voice\'s access refused, or another voice chosen while Chrome a
   await wait(60);
   assert.equal(env.settings().engine, 'openai', 'the latest choice wins');
   assert.equal((await env.session.get(PENDING_ENGINE_KEY))[PENDING_ENGINE_KEY].done, 'superseded');
-  assert.equal(page.byId('restoreStatus').textContent, 'Another voice was chosen meanwhile, so Narro keeps that one.');
+  assert.equal(page.byId('restoreStatus').textContent, 'Another voice was chosen meanwhile, so Tellry keeps that one.');
 });
 
 test('locked with a passphrase: preferences restore; a server moved by the file is restored and its key goes', async () => {
@@ -402,7 +402,7 @@ test('restore: what would spend more without asking here waits for its own box, 
   let after = env.settings();
   assert.equal(after.rate, 2);
   assert.deepEqual([after.previews.autoPaid, after.fallbackPrefs.askPaid, after.budget.monthlyLimit, after.budget.whenReached], [false, true, 5, 'stop']);
-  assert.match($('.ds-status[role=status]:not(:empty)').textContent, /4 settings that would let Narro spend more without asking were kept as they are here\./);
+  assert.match($('.ds-status[role=status]:not(:empty)').textContent, /4 settings that would let Tellry spend more without asking were kept as they are here\./);
 
   // Ticked: all of it.
   await choose(byId('restore-file'), looser);

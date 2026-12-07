@@ -51,7 +51,7 @@ function main() {
     quick: 0, // one-sentence clips still to come after a start or jump
     selectionOnly: false, // reading just the selected text, not the page
     error: null, // { category, status } of the problem the player shows, for its report
-    disconnected: false, // Narro was updated or reloaded: this player can only close
+    disconnected: false, // Tellry was updated or reloaded: this player can only close
     fallback: null, // { engine, options, notice, sticky }: a backup voice reading on (background.js)
     decision: null, // { ask, card }: a question about a backup that may cost money, waiting for the reader
     toMain: false, // the next clip goes back to the main voice (fallback.js fallbackPrefs goBack)
@@ -252,7 +252,7 @@ function main() {
   forcedColours?.addEventListener?.('change', () => {
     if (reading()) markRest(state.idx);
   });
-  // A page (Narro's reader view among them) that follows the system's light or dark colours changes
+  // A page (Tellry's reader view among them) that follows the system's light or dark colours changes
   // its own with it: the faded sentences are mixed again from the new ones.
   globalThis.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change', () => {
     if (!fade) return;
@@ -458,15 +458,15 @@ function main() {
   // no longer reach it: sendMessage would throw, leaving the player stuck.
   const connected = () => !!chrome.runtime?.id;
   function send(msg) {
-    if (!connected()) return Promise.resolve({ error: 'Narro was updated or reloaded.', code: 'disconnected' });
+    if (!connected()) return Promise.resolve({ error: 'Tellry was updated or reloaded.', code: 'disconnected' });
     return chrome.runtime.sendMessage(msg).catch((e) => ({ error: e.message, code: connected() ? undefined : 'disconnected' }));
   }
 
   // Stops this player for good and says how to carry on: the toolbar button or a shortcut starts
-  // the updated Narro, which replaces it. Only closing it is left.
+  // the updated Tellry, which replaces it. Only closing it is left.
   function disconnected() {
     state.disconnected = true;
-    fail('Narro was updated. Start reading again from its toolbar button.', { code: 'disconnected' });
+    fail('Tellry was updated. Start reading again from its toolbar button.', { code: 'disconnected' });
   }
 
   // --- Where reading left off on this page ---
@@ -1014,9 +1014,9 @@ function main() {
     play(0, { first: false }); // its first chunk was prefetched while the last page finished
   }
 
-  // Narro's own reader page (reader.html) puts its text in after it opens: from storage, or from a
+  // Tellry's own reader page (reader.html) puts its text in after it opens: from storage, or from a
   // PDF still being read. It marks <html data-narro-loading> meanwhile, and reading waits for it
-  // (the reading queue may start reading as soon as the tab has loaded). Only Narro's own pages can
+  // (the reading queue may start reading as soon as the tab has loaded). Only Tellry's own pages can
   // hold reading up like this.
   const ownPage = location.protocol === 'chrome-extension:' && location.host === chrome.runtime.id;
   function textReady(signal) {
@@ -1036,10 +1036,10 @@ function main() {
     });
   }
 
-  // A PDF open in Chrome's own viewer: its text isn't in this page, but Narro's reader view reads it.
+  // A PDF open in Chrome's own viewer: its text isn't in this page, but Tellry's reader view reads it.
   const isPdf = () => document.contentType === 'application/pdf';
 
-  // The page's text for Narro's reader view (reader-doc.js): its blocks, as plain text.
+  // The page's text for Tellry's reader view (reader-doc.js): its blocks, as plain text.
   function readerText() {
     if (kindle) return { code: 'unsupported-page' }; // pictures of pages, recognised as they're read
     if (isPdf()) return { code: 'pdf', url: location.href };
@@ -1167,7 +1167,7 @@ function main() {
   }
 
   // Stops, and shows what went wrong with what can be done about it (diagnostics.js). `code`,
-  // `status` and `timedOut` are Narro's own facts about the error; `message` and `detail` may hold a
+  // `status` and `timedOut` are Tellry's own facts about the error; `message` and `detail` may hold a
   // server's words, which the player shows but never puts in a report.
   function fail(message, facts = {}) {
     stop();
@@ -1407,13 +1407,13 @@ function main() {
   };
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-    // In Narro's own reader page (reader.html), this script also hears what Narro's pages send each
+    // In Tellry's own reader page (reader.html), this script also hears what Tellry's pages send each
     // other, such as the player's events on their way to the service worker (target: 'background'),
     // which are for whichever tab is reading. Only what was sent to this tab is for it.
     if (msg.target) return;
     if (msg.type === 'ping') {
       // The reading queue checks the tab still shows its page. Whether text is selected is for the
-      // popup's "Read selection" where it can't look itself (Narro's reader page), and whether this
+      // popup's "Read selection" where it can't look itself (Tellry's reader page), and whether this
       // is a PDF in Chrome's viewer (read in reader view instead).
       const selected = kindle ? '' : selectedRange()?.toString().trim() ?? '';
       sendResponse({ pong: true, url: location.href, selection: !!selected, words: selected ? selected.split(/\s+/).length : 0, pdf: isPdf() });
@@ -1429,7 +1429,7 @@ function main() {
       (async () => {
         if (!state.sentences.length) {
           if (kindle) return { error: "Kindle pages are read as they're turned, so they can't be exported.", code: 'kindle' };
-          // A PDF in Chrome's viewer: its text isn't in this page. Narro's reader view reads it.
+          // A PDF in Chrome's viewer: its text isn't in this page. Tellry's reader view reads it.
           if (isPdf()) return { error: 'This is a PDF: open it in reader view to save it as audio.', code: 'pdf', url: location.href };
           await textReady();
           state.settings ??= await getSettings();
@@ -1602,7 +1602,7 @@ function main() {
   });
 }
 
-// Model names and voice ids on Narro's own lists: the only ones a bug report may name.
+// Model names and voice ids on Tellry's own lists: the only ones a bug report may name.
 const KNOWN_MODELS = {
   openai: Object.keys(MODELS.openai || {}),
   elevenlabs: Object.keys(MODELS.elevenlabs || {}),

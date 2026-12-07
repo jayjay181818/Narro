@@ -237,8 +237,8 @@ test('a key typed with an address changed on this page goes with that address', 
   assert.equal(page.$('#status').textContent, '');
 });
 
-test('a key is saved for a server whose address Narro can\'t reach yet, and on a profile with next to nothing stored', async () => {
-  // An address without http:// (not one Narro can send to).
+test('a key is saved for a server whose address Tellry can\'t reach yet, and on a profile with next to nothing stored', async () => {
+  // An address without http:// (not one Tellry can send to).
   const bare = await browserProfile({ settings: servers({ localServer: { baseUrl: 'one.test:8880/v1', model: 'kokoro', voice: 'af_heart', voices: '' }, localServerProfiles: [server('p1', 'one.test:8880/v1')] }) });
   let page = await open(bare);
   await page.keysShown('');

@@ -1,7 +1,7 @@
 // Real-Chrome check that nothing in the toolbar popup moves once it's shown, and that each control
 // it shows does something. For a web page, a PDF in Chrome's viewer, a reader view tab, a selection
-// on the page, the tab that is reading and another tab while one reads, a voice Narro has no access
-// to, a cloud voice with no key, several saved servers, Narro's service worker stopped, and keys
+// on the page, the tab that is reading and another tab while one reads, a voice Tellry has no access
+// to, a cloud voice with no key, several saved servers, Tellry's service worker stopped, and keys
 // locked behind a passphrase (a server's, and a cloud voice's with no access yet), it
 // compares where every control is when the popup is first shown with where it is two seconds
 // later, asks Chrome's Layout Instability API for any shift, and, over DevTools, lists the event
@@ -159,7 +159,7 @@ try {
   // A voice that can't read yet: a banner above the buttons.
   const local = { engine: 'localServer', localServer: { baseUrl: `${server.origin}/v1`, apiKey: '', model: 'kokoro', voice: 'af_heart' } };
   await setVoice({ ...local, localServer: { ...local.localServer, baseUrl: 'http://192.168.0.1:9/v1' } });
-  await check('a server Narro has no access to', aTab, { notice: /^Narro needs access to/ });
+  await check('a server Tellry has no access to', aTab, { notice: /^Tellry needs access to/ });
   await setVoice({ engine: 'openai' });
   await check('a cloud voice with no key', aTab, { notice: /needs an API key before it can read/ });
 
@@ -168,7 +168,7 @@ try {
   await setVoice({ ...local, localServerProfiles: [profile('default', 'Home'), profile('office', 'Office')], activeLocalProfile: 'default' });
   await check('several saved servers', aTab, { servers: true, notice: null });
 
-  // Narro's service worker stopped, as Chrome stops it when idle: it starts again as the popup asks it.
+  // Tellry's service worker stopped, as Chrome stops it when idle: it starts again as the popup asks it.
   const worker = await browser.target().createCDPSession();
   const { targetInfos } = await worker.send('Target.getTargets');
   const sw = targetInfos.find((t) => t.type === 'service_worker' && t.url === `chrome-extension://${id}/background.js`);
@@ -199,9 +199,9 @@ try {
   await keys.waitForFunction(() => document.querySelector('#key-lock').dataset.locked === 'true', { timeout: 10000 });
   await keys.close();
   await check("a server whose key is locked", aTab, { unlock: true, notice: null, servers: true });
-  // Two things to do at once: unlock, and give Narro access to the service.
+  // Two things to do at once: unlock, and give Tellry access to the service.
   await setVoice({ engine: 'openai' });
-  await check("a cloud voice whose key is locked, with no access yet", aTab, { unlock: true, notice: /^Narro needs access to OpenAI/ });
+  await check("a cloud voice whose key is locked, with no access yet", aTab, { unlock: true, notice: /^Tellry needs access to OpenAI/ });
 
   assert.deepEqual(problems, []);
   console.log(`Popup layout smoke passed on ${chrome.version}`);

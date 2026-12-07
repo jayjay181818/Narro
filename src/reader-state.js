@@ -6,7 +6,7 @@
 
 export const READER_STATE_KEY = 'readerState';
 
-/** The controls Narro's own pages (the popup, the offscreen player's media keys) may send a reading tab. */
+/** The controls Tellry's own pages (the popup, the offscreen player's media keys) may send a reading tab. */
 export const REMOTE_ACTIONS = ['toggle', 'stop', 'prev', 'next', 'seek-paragraph'];
 
 // Large enough for any page or book; a count past it is refused as nonsense.

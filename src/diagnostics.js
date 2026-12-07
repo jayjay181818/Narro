@@ -2,7 +2,7 @@
 // carry. Pure logic: no DOM, no chrome.* APIs.
 //
 // Two rules keep reports private:
-// - A problem's category comes only from structured facts that Narro sets itself (an error code
+// - A problem's category comes only from structured facts that Tellry sets itself (an error code
 //   from its own throw sites, an HTTP status number, a time-out flag); the player never reads the
 //   wording of a server's message. One code is chosen with the help of that wording, in engines.js:
 //   'quota', for an HTTP 401/402/403/429 whose body mentions quota, as OpenAI and ElevenLabs answer
@@ -21,7 +21,7 @@ export const ERROR_CATEGORIES = [
 ];
 
 /**
- * Error codes Narro's own code puts on errors (error.code), and what each means. Anything else,
+ * Error codes Tellry's own code puts on errors (error.code), and what each means. Anything else,
  * such as a code copied from a server's answer, is ignored.
  */
 const CODES = {
@@ -63,7 +63,7 @@ const ONLINE_ONLY = new Set(['openai', 'elevenlabs', 'gemini', 'openrouter']);
 
 /**
  * The category of a problem: one of ERROR_CATEGORIES.
- * `code`: an error code Narro set (see CODES); `status`: the HTTP status, if a server answered;
+ * `code`: an error code Tellry set (see CODES); `status`: the HTTP status, if a server answered;
  * `timedOut`: no answer in time; `engine`: the engine in use; `online`: navigator.onLine, so a
  * cloud voice that can't be reached while the browser is offline is reported as offline.
  */
@@ -89,7 +89,7 @@ export function classifyError({ code, status, timedOut = false, engine, online =
 const IN_BROWSER = new Set(['kokoro', 'supertonic', 'piper', 'kitten']);
 
 /**
- * The free voice that runs on this computer to offer instead of `engine`, or null: Kokoro, Narro's
+ * The free voice that runs on this computer to offer instead of `engine`, or null: Kokoro, Tellry's
  * default, for a cloud voice or a server; the system voice for a failing in-browser voice.
  */
 export function freeVoiceFor(engine) {
@@ -124,29 +124,29 @@ export function recoveryFor(category, { engine, name = 'the voice', serverCost }
   const voiceSettings = (label) => ({ action: 'voice-settings', label });
   const switchFree = free ? { action: 'free-voice', label: `Switch to ${FREE_VOICE_NAMES[free]} (free)`, voice: free } : null;
   const advice = {
-    'keys-locked': ['lock', 'Your API keys are locked', `Unlock them in Narro's settings, then press Try again to carry on from this sentence.`, [settings('Unlock in settings'), retry, switchFree]],
-    'keys-unreadable': ['error', "Narro can't read your saved API keys", 'They may have been saved by another version of Narro. Enter them again in the settings.', [settings('Open settings'), switchFree]],
-    'key-missing': ['error', `${Name} needs an API key`, `Add one in Narro's settings, or switch to a voice that doesn't need one.`, [settings('Add a key in settings'), switchFree]],
+    'keys-locked': ['lock', 'Your API keys are locked', `Unlock them in Tellry's settings, then press Try again to carry on from this sentence.`, [settings('Unlock in settings'), retry, switchFree]],
+    'keys-unreadable': ['error', "Tellry can't read your saved API keys", 'They may have been saved by another version of Tellry. Enter them again in the settings.', [settings('Open settings'), switchFree]],
+    'key-missing': ['error', `${Name} needs an API key`, `Add one in Tellry's settings, or switch to a voice that doesn't need one.`, [settings('Add a key in settings'), switchFree]],
     'key-rejected': ['error', `${Name} didn't accept the API key`, 'The key may be mistyped, revoked or expired, or not allowed to use this model. Check it in the settings.', [settings('Check the key in settings'), switchFree, retry]],
     'out-of-credit': ['error', `${Name} is out of credit`, 'The account has used its credit or reached its limit, so nothing more can be read with it until that changes.', [switchFree, settings(), retry]],
-    'rate-limited': ['error', `${Name} is busy`, 'It asked Narro to slow down. Narro already tried again; wait a moment, then try once more.', [retry, switchFree]],
+    'rate-limited': ['error', `${Name} is busy`, 'It asked Tellry to slow down. Tellry already tried again; wait a moment, then try once more.', [retry, switchFree]],
     offline: ['error', "You're offline", `${Name} needs the internet. Try again once you're connected, or use a voice that runs on this computer.`, [retry, switchFree]],
-    unreachable: ['error', `Narro couldn't reach ${name}`, 'Check the internet connection. For your own server, check that it is running and its address is right.', [retry, switchFree, settings()]],
-    'timed-out': ['error', `${Name} didn't answer in time`, 'Narro waited and tried again. It may be busy or still loading; try again in a moment.', [retry, switchFree, settings()]],
+    unreachable: ['error', `Tellry couldn't reach ${name}`, 'Check the internet connection. For your own server, check that it is running and its address is right.', [retry, switchFree, settings()]],
+    'timed-out': ['error', `${Name} didn't answer in time`, 'Tellry waited and tried again. It may be busy or still loading; try again in a moment.', [retry, switchFree, settings()]],
     'service-error': ['error', `${Name} had a problem on its side`, 'This usually passes. Try again in a moment.', [retry, switchFree]],
-    'bad-request': ['error', `${Name} couldn't read with these settings`, "It may not offer the chosen voice or model. Check them in Narro's settings.", [settings('Check voice settings'), switchFree, retry]],
+    'bad-request': ['error', `${Name} couldn't read with these settings`, "It may not offer the chosen voice or model. Check them in Tellry's settings.", [settings('Check voice settings'), switchFree, retry]],
     // engines.js: a status that a blend written the other way gets, from a server that hasn't read with it.
     'voice-blend': ['error', `${Name} couldn't read this voice blend`, 'It may join the voices in a blend another way: LocalAI and others built on the Kokoro library use commas, Kokoro-FastAPI uses +. Set Voice blends under Voices in Settings, then press Test server, or choose a single voice.', [voiceSettings('Check voice blends in settings'), retry, switchFree]],
     'voice-unavailable': ['error', `${Name} couldn't start`, "Its model may not have finished downloading, or this computer can't run it. Try again, or switch voice.", [retry, switchFree, settings()]],
     playback: ['error', "The audio couldn't play", 'Try again. If it keeps happening, restart the browser.', [retry]],
     'no-text': ['info', 'Nothing to read here', '', []],
     kindle: ['error', "This Kindle page couldn't be read", '', [retry]],
-    disconnected: ['info', 'Narro was updated', "This page's player stopped. Start reading again from Narro's toolbar button.", []],
+    disconnected: ['info', 'Tellry was updated', "This page's player stopped. Start reading again from Tellry's toolbar button.", []],
     // A server (`serverCost`, local-profiles.js) is held back unless it was marked free.
     'budget-reached': engine === 'localServer' && serverCost !== 'paid'
-      ? ['info', "This month's spending limit is reached", `So ${name} makes no new speech until next month: Narro can't tell what it costs, so the limit holds it back like a paid voice. If it runs free, mark it Free under Voices in Settings. Or switch to a free voice, or change the limit.`, [settings('Set its cost in settings'), switchFree, usage]]
+      ? ['info', "This month's spending limit is reached", `So ${name} makes no new speech until next month: Tellry can't tell what it costs, so the limit holds it back like a paid voice. If it runs free, mark it Free under Voices in Settings. Or switch to a free voice, or change the limit.`, [settings('Set its cost in settings'), switchFree, usage]]
       : ['info', "This month's spending limit is reached", `So ${name} makes no new speech until next month, as set in Usage & spend. Switch to a free voice, add one to Fallbacks, or change the limit.`, [switchFree, usage]],
-    'budget-unavailable': ['error', "Narro couldn't check your spending limit", `So nothing was sent to ${name}. Try again in a moment; if it keeps happening, switch to a free voice or check Usage & spend.`, [retry, switchFree, usage]],
+    'budget-unavailable': ['error', "Tellry couldn't check your spending limit", `So nothing was sent to ${name}. Try again in a moment; if it keeps happening, switch to a free voice or check Usage & spend.`, [retry, switchFree, usage]],
     unknown: ['error', 'Something went wrong', 'Try again. If it keeps happening, copy the details below into a bug report.', [retry, switchFree, settings()]],
   }[ERROR_CATEGORIES.includes(category) ? category : 'unknown'];
   const [tone, title, body, actions] = advice;
@@ -158,13 +158,13 @@ export function recoveryFor(category, { engine, name = 'the voice', serverCost }
 const PLATFORMS = ['Windows', 'macOS', 'Linux', 'Chrome OS', 'ChromeOS', 'Android'];
 const SOURCES = ['page', 'selection', 'kindle'];
 const VERSION = /^\d{1,4}(\.\d{1,5}){0,3}$/;
-// Model names and voice ids from Narro's own lists look like these; one typed in by hand is checked
+// Model names and voice ids from Tellry's own lists look like these; one typed in by hand is checked
 // against the list it must be on, so the pattern only keeps out the odd characters.
 const LISTED_NAME = /^[\w.:+-]{1,64}$/;
 
 /**
  * The facts a report may carry, checked one by one; any that fails is left out. Model and voice
- * are kept only when they are on Narro's own lists for that engine (`knownModels`, `knownVoices`:
+ * are kept only when they are on Tellry's own lists for that engine (`knownModels`, `knownVoices`:
  * arrays by engine), never for a saved server or anything typed in.
  */
 export function diagnosticFacts(input = {}, { knownModels = {}, knownVoices = {} } = {}) {
@@ -195,7 +195,7 @@ const SOURCE_NAMES = { page: 'a web page', selection: 'selected text', kindle: '
 /** The report as text, from diagnosticFacts' result: what Copy puts on the clipboard. */
 export function diagnosticsText(facts) {
   const lines = [];
-  const narro = facts.version ? `Narro ${facts.version}` : 'Narro';
+  const narro = facts.version ? `Tellry ${facts.version}` : 'Tellry';
   const browser = facts.browserMajor ? ` on Chrome ${facts.browserMajor}` : '';
   lines.push(`${narro}${browser}${facts.platform ? ` (${facts.platform})` : ''}`);
   if (facts.engine) {

@@ -62,7 +62,7 @@ try {
   assert.deepEqual(now.voices, ['yuki', 'sakura', 'haruka', 'aoi', 'haruto']);
   assert.equal(now.voice, 'yuki');
   assert.match(now.specs, /\d+ MB for Japanese, 4-bit weights/);
-  assert.match(now.specs, /Comes with Narro/);
+  assert.match(now.specs, /Comes with Tellry/);
   step(`Mini, Japanese, 4-bit: voices ${now.voices.join(', ')}; specs "${now.specs}"; card "${now.download}"`);
   let saved = null;
   for (let i = 0; i < 50 && saved?.language !== 'ja'; i++) {

@@ -93,7 +93,7 @@ test('a saved wait that isn\'t a choice stays shown and unchanged; one that isn\
   assert.equal(junk.$('#model-idle-minutes').value, '5');
 });
 
-test('a wait changed in another Narro page shows here too, even one that isn\'t a choice', async () => {
+test('a wait changed in another Tellry page shows here too, even one that isn\'t a choice', async () => {
   const { $, button, changedElsewhere } = await fixture({ saved: { engine: 'kokoro' } });
   await wait(SAVE_DELAY); // after this page's own first save
   changedElsewhere({ modelIdleMinutes: 45 });

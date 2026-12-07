@@ -1,17 +1,17 @@
 name: An idea or a request
-description: Something Narro could do, or do better.
+description: Something Tellry could do, or do better.
 labels: [enhancement]
 body:
   - type: markdown
     attributes:
       value: |
         Thanks for the suggestion. It helps most to hear what you're trying to do, even if you're
-        not sure how Narro should do it.
+        not sure how Tellry should do it.
 
   - type: dropdown
     id: area
     attributes:
-      label: Part of Narro
+      label: Part of Tellry
       options:
         - Voices
         - Reading and highlighting

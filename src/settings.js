@@ -60,7 +60,7 @@ export const DEFAULT_SETTINGS = {
     // (kitten2.js), which remembers each model's voice and language so a switch back restores them.
     model: 'nano-0.8',
     voice: 'Jasper', // see KITTEN_VOICES; for Kitten 2 a voice key of `language` (kitten2Voices)
-    language: 'en', // Kitten 2 only; the languages Narro can phonemize are kitten2Languages(model)
+    language: 'en', // Kitten 2 only; the languages Tellry can phonemize are kitten2Languages(model)
     weights: 'int8', // Kitten 2 only: 'int8' or 'int4' (smaller download)
   },
   localServer: {
@@ -215,7 +215,7 @@ const RETIRED_MODELS = {
   openai: {
     'tts-1': 'gpt-realtime-2.1-mini',
     'tts-1-hd': 'gpt-realtime-2.1-mini',
-    // Still offered by OpenAI, but no longer by Narro: slower and dearer than the Realtime models for reading.
+    // Still offered by OpenAI, but no longer by Tellry: slower and dearer than the Realtime models for reading.
     'gpt-live-1.1': 'gpt-realtime-2.1-mini',
     'gpt-live-1': 'gpt-realtime-2.1-mini',
   },
@@ -284,7 +284,7 @@ export function isShutDown(engine, model, today = new Date()) {
  * Saves settings, without API keys (set those with secrets.set), replacing all of the stored ones.
  * A page that edits a copy of the settings saves with saveSettingsChanges instead, so it never writes
  * back a setting changed elsewhere since it took its copy; a change of a few settings uses
- * updateSettings. Only Narro's own pages and service worker can save; the content script asks the
+ * updateSettings. Only Tellry's own pages and service worker can save; the content script asks the
  * service worker instead.
  */
 export async function saveSettings(settings) {

@@ -103,7 +103,7 @@ function finishExport(page, id, timeoutMs = 15_000) {
     }, (error) => finish({ error: error.message }));
   }), { id, timeoutMs });
 }
-// The files in the export folder of Narro's private storage (OPFS), by name, with their sizes.
+// The files in the export folder of Tellry's private storage (OPFS), by name, with their sizes.
 const exportFiles = (page) => page.evaluate(async () => {
   const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('narro-exports', { create: true });
   const sizes = {};
@@ -219,7 +219,7 @@ try {
   assert.equal(badRange.code, 'range');
   pass('pdf: packaged PDF.js reads pages and page ranges, from http and blob: addresses');
 
-  // A PDF that doesn't say how long it is, and is longer than Narro takes: cut off at the limit.
+  // A PDF that doesn't say how long it is, and is longer than Tellry takes: cut off at the limit.
   const endless = await send(run.options, { type: 'pdf-read', url: `${site.url}/endless.pdf`, requestId: 'endless' });
   assert.equal(endless.code, 'too-large', JSON.stringify(endless));
   await new Promise((r) => setTimeout(r, 300));
@@ -277,7 +277,7 @@ try {
     const started = await chrome.runtime.sendMessage({ type: 'export-start', quoteId });
     if (!started?.started) throw new Error(JSON.stringify(started));
     const result = await done;
-    // The blob: URL from the offscreen document opens here, in another of Narro's pages.
+    // The blob: URL from the offscreen document opens here, in another of Tellry's pages.
     const bytes = new Uint8Array(await (await fetch(result.url)).arrayBuffer());
     const decoded = await new OfflineAudioContext(1, 1, 24000).decodeAudioData(bytes.buffer.slice(0));
     await chrome.runtime.sendMessage({ type: 'export-release', exportId: result.exportId });
@@ -291,7 +291,7 @@ try {
   assert.ok(exported.events.includes('export-progress'));
   pass('export: quote first, then one MP3 of every clip that Chrome decodes; the result opens in another page');
 
-  // --- The export's file in Narro's private storage (OPFS), and what each way of stopping leaves ---
+  // --- The export's file in Tellry's private storage (OPFS), and what each way of stopping leaves ---
   {
     const { quote: q } = await send(run.options, { type: 'export-quote', sentences });
     const done = await exportAndRead(run.options, q.id);

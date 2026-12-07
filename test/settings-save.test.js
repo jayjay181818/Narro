@@ -26,7 +26,7 @@ function storageArea() {
   };
 }
 
-// settings.js over the real key store (secrets.js), as Narro's pages use it: one Chrome profile.
+// settings.js over the real key store (secrets.js), as Tellry's pages use it: one Chrome profile.
 const local = storageArea();
 const session = storageArea();
 globalThis.chrome = { storage: { local, session } };

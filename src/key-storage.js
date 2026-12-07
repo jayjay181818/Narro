@@ -29,7 +29,7 @@ import {
  * @property {() => Promise<void>} reset  Deletes every saved key and the passphrase; mode becomes Remember.
  * @property {(minutes: number) => Promise<void>} setIdleLockMinutes  0: only when the browser closes.
  * @property {(listener: (status: KeyVaultStatus) => void) => (() => void)} subscribe
- *   Called when the status changes elsewhere (the idle lock, another Narro page); returns an unsubscribe.
+ *   Called when the status changes elsewhere (the idle lock, another Tellry page); returns an unsubscribe.
  */
 
 /**

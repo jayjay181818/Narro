@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Unlike the rest of Narro (MIT), this file is under the GNU General Public License, version 3 or
+// Unlike the rest of Tellry (MIT), this file is under the GNU General Public License, version 3 or
 // later: it ports parts of the Python phonemizer 3.6.0 (Copyright 2015-2021 Mathieu Bernard,
 // GPL-3.0-or-later), namely its punctuation handling (phonemizer/punctuation.py) and its eSpeak
 // backend's post-processing (backend/espeak/espeak.py). It is bundled only into the local worker,

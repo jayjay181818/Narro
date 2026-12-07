@@ -1,4 +1,4 @@
-# The reference for Narro's Japanese (src/japanese-g2p.js and src/mecab.js): kittenml 0.9.9's front
+# The reference for Tellry's Japanese (src/japanese-g2p.js and src/mecab.js): kittenml 0.9.9's front
 # end for "ja" (phonemize_v2 over misaki 0.9.4's JAG2P, which is cutlet on fugashi and unidic-lite).
 # For each text: the normalized text, the words fugashi gives cutlet, the entries of misaki's
 # ja_words.txt cutlet looks up, misaki's phonemes and kittenml's (or the error the reference raises);

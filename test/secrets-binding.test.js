@@ -178,7 +178,7 @@ test('passphrase, locked: keys found in old settings while locked are forgotten 
   await local.set({ settings: servers() });
   await store.setMode('passphrase', { passphrase: PASS });
   await store.lock();
-  // An older Narro left the GPU server's key in the settings: moved in while locked, as pending.
+  // An older Tellry left the GPU server's key in the settings: moved in while locked, as pending.
   const legacy = servers();
   legacy.localServerProfiles[1].apiKey = 'k-legacy';
   await local.set({ settings: legacy });
@@ -366,7 +366,7 @@ test('passphrase: a box written before bindings is bound at its first unlock, as
   await local.set({ settings: servers() });
   await store.setMode('passphrase', { passphrase: PASS });
   await store.set(GPU, 'k-gpu');
-  // The same box as an older Narro wrote it: the keys alone.
+  // The same box as an older Tellry wrote it: the keys alone.
   const record = local.data.get(STORE_KEY);
   const fromBase64 = (text) => Uint8Array.from(Buffer.from(text, 'base64'));
   const key = await crypto.subtle.importKey('raw', fromBase64(session.data.get(SESSION_KEY).key), 'AES-GCM', false, ['encrypt']);

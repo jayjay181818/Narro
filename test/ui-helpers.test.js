@@ -6,7 +6,7 @@ import { readingPosition, statusText, paragraphLabel, setUpNowReading } from '..
 import { readerPosition, seekTarget } from '../src/reader-state.js';
 import { orderSections, sectionFromHash, BUILT_IN_SECTIONS } from '../src/settings-sections.js';
 
-test('speeds stay in Narro\'s range and steps, and read as "1.5×"', () => {
+test('speeds stay in Tellry\'s range and steps, and read as "1.5×"', () => {
   assert.equal(clampRate(0.1), 0.5);
   assert.equal(clampRate(9), 3);
   assert.equal(clampRate('1.26'), 1.3);

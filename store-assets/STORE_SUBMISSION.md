@@ -1,4 +1,4 @@
-# Narro — Chrome Web Store submission copy
+# Tellry — Chrome Web Store submission copy
 
 ## Store listing
 
@@ -11,18 +11,18 @@ Read the current webpage aloud with natural AI or on-device voices, with sentenc
 **Detailed description** (plain text; paste as is)
 
 ```text
-Narro reads the web page you're on aloud in a natural voice and highlights each sentence as it's spoken, so you can listen, follow along, or look away and keep going. Use a voice that runs entirely in your browser, with no account and nothing sent anywhere, or a cloud voice with your own API key.
+Tellry reads the web page you're on aloud in a natural voice and highlights each sentence as it's spoken, so you can listen, follow along, or look away and keep going. Use a voice that runs entirely in your browser, with no account and nothing sent anywhere, or a cloud voice with your own API key.
 
 LISTEN TO ANY PAGE
-• Click the Narro icon and press Read this page. Narro finds the article and skips menus, sidebars and footers.
+• Click the Tellry icon and press Read this page. Tellry finds the article and skips menus, sidebars and footers.
 • Each sentence is highlighted as it's read, and the page scrolls to keep it in view.
 • Sentences are voiced together, with short pauses between headings and paragraphs, so it sounds like someone reading rather than a list of sentences.
 • Pick where to start: click Start from… and choose a sentence, select text and right-click Read aloud from here, or Alt-click (Option-click on a Mac) any sentence while reading.
-• Narro remembers your place on each page and picks up where you left off.
+• Tellry remembers your place on each page and picks up where you left off.
 
 EASY TO CONTROL
 • A small player on the page: play/pause, previous and next sentence, and speed from 0.5× to 3× without changing the voice's pitch. Drag it anywhere; it remembers where you put it.
-• Keyboard keys while the player is showing: Alt+Shift+R to play or pause, Alt+Shift+← and → to move between sentences, Alt+Shift+S to stop. Narro takes no keys from other pages or apps.
+• Keyboard keys while the player is showing: Alt+Shift+R to play or pause, Alt+Shift+← and → to move between sentences, Alt+Shift+S to stop. Tellry takes no keys from other pages or apps.
 • Control reading from any tab with the toolbar popup. A red ▶︎ on the icon shows which tab is reading, and it keeps reading when that tab is in the background.
 • If a voice service fails, the player says what went wrong, with a Retry button.
 
@@ -42,17 +42,17 @@ CLOUD VOICES, WITH YOUR OWN KEY
 • Your computer's built-in system voices work too.
 
 LISTEN TO KINDLE BOOKS
-Kindle Cloud Reader shows pages as images, so most read-aloud tools can't read them. Narro recognises the text on the page you have open, on your computer, then reads it with your chosen voice and turns the page for you. A sentence split across two pages is read once, in full. English only for now. Narro is not affiliated with or endorsed by Amazon; check that your use complies with Amazon's terms.
+Kindle Cloud Reader shows pages as images, so most read-aloud tools can't read them. Tellry recognises the text on the page you have open, on your computer, then reads it with your chosen voice and turns the page for you. A sentence split across two pages is read once, in full. English only for now. Tellry is not affiliated with or endorsed by Amazon; check that your use complies with Amazon's terms.
 
 PRIVATE BY DEFAULT
 • With an in-browser voice, nothing you read leaves your computer.
-• With a cloud voice, only the text you ask Narro to read is sent, and only to the provider you chose, using your own key.
+• With a cloud voice, only the text you ask Tellry to read is sent, and only to the provider you chose, using your own key.
 • API keys stay in your browser, and leave it only when you ask: encrypted with your passphrase, in a file or in Chrome sync.
 • No accounts, no analytics, no servers of our own.
-Privacy policy: https://swrdfish.github.io/Narro/privacy.html
+Privacy policy: https://jayjay181818.github.io/Tellry/privacy.html
 
 FREE AND OPEN SOURCE
-Narro is free and MIT-licensed. Source code, issues and ideas: https://github.com/swrdfish/Narro
+Tellry is free and MIT-licensed, a fork of Narro by swrdfish. Source code, issues and ideas: https://github.com/jayjay181818/Tellry
 ```
 
 ## Assets to upload
@@ -73,7 +73,7 @@ Read the user-selected current webpage aloud, with sentence highlighting and pla
 
 - `storage`: save voice settings, locally stored API keys, playback state, and up to 200 local reading positions.
 - `activeTab`: access only the tab the user explicitly chooses to read.
-- `scripting`: inject Narro's reader and highlighting code into that user-selected tab.
+- `scripting`: inject Tellry's reader and highlighting code into that user-selected tab.
 - `offscreen`: synthesize and play audio while the extension service worker is inactive.
 - `tts`: offer Chrome's installed system voices.
 - `contextMenus`: let the user start reading from selected text.
@@ -81,15 +81,15 @@ Read the user-selected current webpage aloud, with sentence highlighting and pla
 
 **Remote code**
 
-Select **No, I am not using remote code**. All executable extension logic is packaged in the ZIP. Narro downloads voice-model data from Hugging Face only after the user selects an on-device voice; model data is not executed as extension code.
+Select **No, I am not using remote code**. All executable extension logic is packaged in the ZIP. Tellry downloads voice-model data from Hugging Face only after the user selects an on-device voice; model data is not executed as extension code.
 
 **Data disclosure**
 
-Declare the website content that Narro sends to a user-selected cloud speech provider as necessary to provide the read-aloud feature. Keep the dashboard disclosure consistent with the privacy policy. API keys and reading positions are stored locally; Narro does not operate analytics or an account service.
+Declare the website content that Tellry sends to a user-selected cloud speech provider as necessary to provide the read-aloud feature. Keep the dashboard disclosure consistent with the privacy policy. API keys and reading positions are stored locally; Tellry does not operate analytics or an account service.
 
 ## Test instructions for reviewers
 
-1. Install Narro and open any ordinary article webpage.
+1. Install Tellry and open any ordinary article webpage.
 2. Click the toolbar icon and choose **Read this page**. The default Kokoro voice may download its model on first use, then it reads and highlights the article.
 3. Test with **System voices** for an immediate, network-free option.
 4. Cloud providers require the reviewer's own API key; select an engine, grant the optional host permission prompt, enter a key, and click **Read this page**.

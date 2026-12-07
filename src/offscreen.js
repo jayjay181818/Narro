@@ -29,7 +29,7 @@ const audio = new Audio();
 audio.preservesPitch = true;
 
 // Chrome gives the media keys only to audio at least 5 s long, and a one-sentence clip is often
-// shorter. A silent loop that plays and pauses with the speech keeps the keys with Narro.
+// shorter. A silent loop that plays and pauses with the speech keeps the keys with Tellry.
 const keysHolder = new Audio(URL.createObjectURL(silence(10)));
 keysHolder.loop = true;
 
@@ -63,8 +63,8 @@ fetch('icons/icon-128.png')
 // than this document's address and the silent loop's progress.
 function showNowPlaying(title) {
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: title ? `Narro: ${title}` : 'Narro',
-    artist: 'Narro',
+    title: title ? `Tellry: ${title}` : 'Tellry',
+    artist: 'Tellry',
     artwork: artwork ? [{ src: artwork, sizes: '128x128', type: 'image/png' }] : [],
   });
 }
@@ -446,7 +446,7 @@ async function speak({ tabId, seq, text, prefetch = [], settings, startAt = 0, t
     if (!token.paused && !token.failed) void startPlayback(token);
   } catch (e) {
     if (current !== token) return;
-    // Only Narro's own facts about the error go with its message: its code, an HTTP status, a
+    // Only Tellry's own facts about the error go with its message: its code, an HTTP status, a
     // time-out (see diagnostics.js). The player shows the message; a report never includes it.
     emit(tabId, seq, 'error', { message: hideKey(e.message, settings), detail: hideKey(e.detail, settings), code: errorCode(e), status: httpStatus(e.status), timedOut: e.timedOut === true,
       // `reason`: set when a backup voice could read on (fallback.js); the background decides.
@@ -547,16 +547,16 @@ async function playPreview({ settings, sampleUrl, persist, keptOnly = false }) {
 previewAudio.onended = () => {
   if (preview?.url) URL.revokeObjectURL(preview.url);
   preview = null;
-  // To Narro's pages, so a Preview button can show it has finished.
+  // To Tellry's pages, so a Preview button can show it has finished.
   chrome.runtime.sendMessage({ target: 'pages', type: 'preview-ended' }).catch(() => {});
 };
 
 // --- Exporting as MP3 (export-runner.js) --------------------------------------------------------
-// One export at a time, written to a file in Narro's private storage as it's made (export-file.js),
+// One export at a time, written to a file in Tellry's private storage as it's made (export-file.js),
 // so a long one never sits in memory. Before each clip the service worker is asked whether it may
 // go ahead (export-authorize-clip, with the export's receipt). A clip in the player's cache is
 // reused; any other is synthesized in one attempt for the export alone, outside the cache, so it
-// doesn't push out the clips being read. Progress and the result go to Narro's pages as messages;
+// doesn't push out the clips being read. Progress and the result go to Tellry's pages as messages;
 // the result is a blob: URL for the file, kept until they release it (or for an hour), then deleted.
 // An export that stops early keeps a playable file of the clips it finished, and, for the service
 // worker only, the clips it didn't (export-remaining).

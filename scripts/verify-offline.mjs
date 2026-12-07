@@ -1,13 +1,13 @@
-// Checks the packaged extension offline in a real Chrome (not part of `npm test`), through Narro's
+// Checks the packaged extension offline in a real Chrome (not part of `npm test`), through Tellry's
 // ordinary speak path: an extension page sends `speak` to the service worker, which hands the
 // sentence to the offscreen player, which synthesizes it with engines.js and the local worker and
-// plays it. Meant for Chrome for Testing 116 (Narro's minimum) and current, e.g. from
+// plays it. Meant for Chrome for Testing 116 (Tellry's minimum) and current, e.g. from
 // `npx @puppeteer/browsers install chrome@116.0.5845.96 --path <dir>`.
 //   node scripts/verify-offline.mjs --chrome <chrome executable> --work <dir> [--dist <dir>] [--prime] [--asr] [--english]
 // The build in --dist (default dist/) is copied to <work>/extension; Chrome's profile is
 // <work>/profile. The extension's ID comes from its path, so its cached model files stay usable
 // between runs, and between builds tested in the same <work>. With --prime, Chrome first runs
-// online to download and cache the model files the checks use (Narro verifies each against its pin).
+// online to download and cache the model files the checks use (Tellry verifies each against its pin).
 // Then, with every host name unresolvable (so nothing can be downloaded):
 // - in one browser, Kitten TTS 2 Mini in Japanese (two texts) and German, Nano in English, Piper in
 //   French; and the Nano asked for Japanese must refuse (asked of the worker directly: through the
@@ -46,7 +46,7 @@ if (!chrome || !work) {
 const extension = join(work, 'extension');
 const profile = join(work, 'profile');
 const clips = join(work, 'clips');
-if (!existsSync(join(dist, 'japanese/sys.dic.gz'))) throw new Error('build Narro first (npm run build)');
+if (!existsSync(join(dist, 'japanese/sys.dic.gz'))) throw new Error('build Tellry first (npm run build)');
 // e.g. <profile>\Default\Service Worker\CacheStorage\<40 hex>\<uuid>\<16 hex>_0
 const CACHE_DEPTH = '\\Default\\Service Worker\\CacheStorage\\'.length + 40 + 1 + 36 + 1 + 18;
 if (process.platform === 'win32' && profile.length + CACHE_DEPTH > 259) {
@@ -57,7 +57,7 @@ mkdirSync(work, { recursive: true });
 const marker = join(work, '.narro-offline-test');
 if (!existsSync(marker)) {
   if (readdirSync(work).length) throw new Error('--work needs an empty folder or one created by this test.');
-  writeFileSync(marker, 'Narro offline verification\n', { flag: 'wx' });
+  writeFileSync(marker, 'Tellry offline verification\n', { flag: 'wx' });
 }
 if (existsSync(extension)) rmSync(extension, { recursive: true });
 cpSync(dist, extension, { recursive: true });

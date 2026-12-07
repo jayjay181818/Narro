@@ -169,7 +169,7 @@ try {
   await control('toggle');
   const backupCard = await until(() => card().then((c) => (/switched/.test(c?.title ?? '') ? c : null)), 'the backup to take over', { timeout: 30000 });
   console.log('  backup:', JSON.stringify(backupCard));
-  assert.equal(backupCard.title, 'LocalAI may not take this voice blend, so Narro switched to Kokoro-FastAPI');
+  assert.equal(backupCard.title, 'LocalAI may not take this voice blend, so Tellry switched to Kokoro-FastAPI');
   assert.deepEqual(backupCard.actions, ['OK', 'Check voice blends in settings', 'Stay with Kokoro-FastAPI']);
   await until(() => voicesSent(fastapi).length > backupFrom, 'the backup to read', { timeout: 30000 });
   assert.ok(voicesSent(fastapi).slice(backupFrom).every((voice) => voice === 'af_heart+af_sky'), 'the backup server gets the blend its own way');

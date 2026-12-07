@@ -1,4 +1,4 @@
-// The service worker, loaded with a fake `chrome` and driven by the messages Narro's pages send.
+// The service worker, loaded with a fake `chrome` and driven by the messages Tellry's pages send.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeChrome } from './helpers/fake-chrome.js';
@@ -151,7 +151,7 @@ test('Spending: a preview\'s check gives the decision only, and leaves the month
     const preview = await send({ target: 'background', type: 'budget-check', engine: 'gemini', paid: true, quiet: true }, senders.offscreen);
     assert.deepEqual(preview, { allow: true });
     const reading = await send({ target: 'background', type: 'budget-check', engine: 'gemini', paid: true }, senders.offscreen);
-    assert.match(reading.notice, /limit is reached .* Narro keeps reading/);
+    assert.match(reading.notice, /limit is reached .* Tellry keeps reading/);
   } finally {
     await local.set({ settings: { engine: 'gemini' } });
   }

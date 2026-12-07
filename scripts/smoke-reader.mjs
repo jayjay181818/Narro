@@ -1,10 +1,10 @@
-// Real-Chrome check of Narro's reader view, through its normal entrypoints: the popup's "Open in
+// Real-Chrome check of Tellry's reader view, through its normal entrypoints: the popup's "Open in
 // reader view" (popup.html, with its idea of the current tab pointed at the page, as the popup opened
-// in a tab of its own can't have it; Narro is given access to 127.0.0.1 up front, standing in for the
+// in a tab of its own can't have it; Tellry is given access to 127.0.0.1 up front, standing in for the
 // access the toolbar click gives), the reader page's own controls, clicked and keyed, and reading it
-// aloud with the speech server on loopback. Also that the reader page, which hears what Narro's
+// aloud with the speech server on loopback. Also that the reader page, which hears what Tellry's
 // pages send one another, never takes another tab's player events for its own (nor its own twice).
-// Runs on Chrome 116 (Narro's minimum) and a current Chrome.
+// Runs on Chrome 116 (Tellry's minimum) and a current Chrome.
 //   node build.mjs && node scripts/smoke-reader.mjs [dist]
 // CHROME_FOR_TESTING names the browser (see smoke-kit.mjs).
 import assert from 'node:assert/strict';
@@ -99,9 +99,9 @@ try {
       accessible: !!document.querySelector('#reader-original:not([hidden])'),
     };
   });
-  assert.equal(shown.title, 'Der Fluss | Beispiel · Narro reader view');
+  assert.equal(shown.title, 'Der Fluss | Beispiel · Tellry reader view');
   assert.equal(shown.lang, 'de', "the page's language, for its voice and sentences");
-  assert.equal(shown.navLang, 'en', "Narro's own controls stay English");
+  assert.equal(shown.navLang, 'en', "Tellry's own controls stay English");
   assert.deepEqual(shown.tags, ['H1', 'P', 'P', 'UL', 'P', 'P', 'P', 'P', 'P'], 'the heading starts the text: no second title');
   assert.equal(shown.embedded, 0, 'text only: no links, images or scripts from the page');
   assert.match(shown.text, /Ein Verweis steht mitten im Satz\./, "a link's words stay, as text");
@@ -113,7 +113,7 @@ try {
   assert.ok(shown.readEnabled && shown.accessible);
   console.log('Opened from the popup:', JSON.stringify({ lang: shown.lang, tags: shown.tags, arabic: shown.arabic }));
 
-  // The typeface is Narro's own copy of Atkinson Hyperlegible.
+  // The typeface is Tellry's own copy of Atkinson Hyperlegible.
   const font = await reader.evaluate(async () => {
     const faces = await document.fonts.load('400 20px "Atkinson Hyperlegible"', 'Der Fluss');
     return { family: getComputedStyle(document.querySelector('#reader-article')).fontFamily, loaded: faces.length, check: document.fonts.check('400 20px "Atkinson Hyperlegible"', 'Der Fluss') };
@@ -213,7 +213,7 @@ try {
   console.log('Reading aloud: first clips', JSON.stringify(server.speech.slice(before, before + 3)));
 
   // --- Another tab reads: the reader page must not take that tab's events for its own -------------
-  // The player's events go to the service worker, and every one of Narro's pages hears them on the
+  // The player's events go to the service worker, and every one of Tellry's pages hears them on the
   // way: the settings page listens here, to know which clip each tab is on.
   await settingsPage.evaluate(() => {
     window.__events = [];
@@ -283,7 +283,7 @@ try {
   await settingsPage.evaluate((tab) => chrome.tabs.sendMessage(tab, { type: 'control', action: 'stop' }), readerTab);
   console.log('Popup on the reader page: Read selection read', JSON.stringify(selected));
 
-  // --- A page of one sentence: only that is read, not Narro's controls -----------------------------
+  // --- A page of one sentence: only that is read, not Tellry's controls -----------------------------
   const one = await openInReader('/one.html');
   assert.deepEqual(await one.reader.evaluate(() => [...document.querySelector('#reader-article').children].map((el) => `${el.tagName}:${el.textContent}`)), ['H1:One', 'P:Only this sentence is read.']);
   const oneStart = server.speech.length;
@@ -291,7 +291,7 @@ try {
   await one.reader.click('#reader-read');
   await until(() => server.speech.slice(oneStart).length >= 2, 'both read', { timeout: 20000 });
   await wait(2500);
-  assert.deepEqual(server.speech.slice(oneStart), ['One', 'Only this sentence is read.'], "nothing from Narro's bar or messages");
+  assert.deepEqual(server.speech.slice(oneStart), ['One', 'Only this sentence is read.'], "nothing from Tellry's bar or messages");
   console.log('One-sentence page read as', JSON.stringify(server.speech.slice(oneStart)));
 
   // --- Nothing to show -------------------------------------------------------------------------------

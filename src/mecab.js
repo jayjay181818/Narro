@@ -1,7 +1,7 @@
 // A Japanese morphological analyser that reads a compiled MeCab dictionary (sys.dic, unk.dic,
 // char.bin, matrix.bin, as unidic-lite ships them) and picks the same words MeCab 0.996 does, so
 // that the Japanese front end of Kitten TTS 2 (japanese-g2p.js) sees what the reference's fugashi
-// sees. An independent JavaScript implementation, written for Narro, that follows how MeCab's C++
+// sees. An independent JavaScript implementation, written for Tellry, that follows how MeCab's C++
 // source behaves (its double-array lookups, unknown words, and the order in which the Viterbi search
 // breaks ties); no MeCab code is copied into it. MeCab is Copyright (c) 2001-2008 Taku Kudo and
 // Copyright (c) 2004-2008 Nippon Telegraph and Telephone Corporation, released under the GPL, the

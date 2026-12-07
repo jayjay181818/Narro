@@ -318,7 +318,7 @@ try {
   const clipboard = await page.evaluate(() => navigator.clipboard.readText()).catch(() => null);
   // Windows' clipboard turns line ends into CRLF.
   if (clipboard !== null) assert.equal(clipboard.replace(/\r\n/g, '\n'), report, 'the clipboard holds exactly the report shown');
-  assert.match(report, /^Narro \d+\.\d+\.\d+ on Chrome \d+/);
+  assert.match(report, /^Tellry \d+\.\d+\.\d+ on Chrome \d+/);
   assert.match(report, /Voice engine: localServer \(local\)$/m, 'no model or voice for a server');
   assert.match(report, /Problem: key-rejected \(HTTP 401\)/);
   for (const secret of [CANARY, '127.0.0.1', String(keyed.url), 'Invalid API key', 'af_heart', 'kokoro', 'private', 'profile', 'smoke-test-credential', '://']) {
@@ -326,7 +326,7 @@ try {
   }
   console.log(`PASS: a 401 shows the card with its actions; ${clipboard === null ? 'the report' : 'the copied report'} holds only allowlisted facts:\n${report.replace(/^/gm, '    ')}`);
 
-  // Escape closes the card back to the status line; the settings action opens Narro's settings.
+  // Escape closes the card back to the status line; the settings action opens Tellry's settings.
   await inPlayer('.dismiss', function () { this.focus(); });
   await page.keyboard.press('Escape');
   assert.equal(await inPlayer('.card', function () { return this.hidden; }), true);
