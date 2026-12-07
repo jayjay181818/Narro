@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import puppeteer from 'puppeteer-core';
+import { sendAsWorker } from './smoke-browser.mjs';
 
 const executablePath = process.env.CHROME_FOR_TESTING;
 if (!executablePath) throw new Error('Set CHROME_FOR_TESTING to the Chrome for Testing executable.');
@@ -40,12 +41,15 @@ try {
     return Math.round(Number(stdout.trim()) / 1048576);
   }
 
-  // Speaks `text`; resolves with the statuses shown before it started.
-  function speak(seq, text) {
-    return controller.evaluate(async (seq, text, settings) => {
+  // Speaks `text`; resolves with the statuses shown before it started. The settings page listens
+  // for the player's events; the command comes from the service worker, the only place the player
+  // takes one from.
+  async function speak(seq, text) {
+    const tabId = await controller.evaluate(async (seq) => {
       const tabId = (await chrome.tabs.getCurrent()).id;
       const statuses = [];
-      return new Promise((resolve, reject) => {
+      window.heard ??= {};
+      window.heard[seq] = new Promise((resolve, reject) => {
         const timer = setTimeout(() => finish(new Error(`Speech timed out after: ${statuses.join(' | ')}`)), 240000);
         function finish(error) {
           clearTimeout(timer);
@@ -60,9 +64,12 @@ try {
           if (event.event === 'started') finish();
         }
         chrome.runtime.onMessage.addListener(handle);
-        chrome.runtime.sendMessage({ target: 'offscreen', cmd: 'speak', tabId, seq, text, settings }).catch(finish);
       });
-    }, seq, text, SETTINGS);
+      window.heard[seq].catch(() => {});
+      return tabId;
+    }, seq);
+    await sendAsWorker(browser, { target: 'offscreen', cmd: 'speak', tabId, seq, text, settings: SETTINGS }, { wake: controller });
+    return controller.evaluate((seq) => window.heard[seq], seq);
   }
   const localWorker = () => player.workers().find((w) => w.url().endsWith('/local-worker.js'));
   // The statuses shown, with a download's percentages as their first and last.

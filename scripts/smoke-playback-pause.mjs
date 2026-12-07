@@ -25,7 +25,8 @@ try {
     const probe = window.probe = { events: [], settled: [], heardMs: 0, attempts: 0 };
     const listen = chrome.runtime.onMessage.addListener.bind(chrome.runtime.onMessage);
     chrome.runtime.onMessage.addListener = (handler) => {
-      probe.command = (cmd, fields = {}) => handler({ target: 'offscreen', cmd, ...fields }, {}, () => {});
+      // The player takes commands only from the service worker: called here as from it.
+      probe.command = (cmd, fields = {}) => handler({ target: 'offscreen', cmd, ...fields }, { id: chrome.runtime.id }, () => {});
       return listen(handler);
     };
     const send = chrome.runtime.sendMessage.bind(chrome.runtime);

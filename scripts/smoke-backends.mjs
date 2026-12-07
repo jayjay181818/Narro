@@ -12,7 +12,7 @@ import http from 'node:http';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { launch as launchBrowser } from './smoke-browser.mjs';
+import { launch as launchBrowser, sendAsWorker } from './smoke-browser.mjs';
 import { startMockServer } from './mock-speech-server.mjs';
 import { makePdf } from '../test/pdf-fixture.js';
 
@@ -151,23 +151,9 @@ const releaseExport = (page, exportId, url) => page.evaluate(async ({ exportId, 
   }
 }, { exportId, url });
 const near = (a, b, within = 0.01) => Math.abs(a - b) < within;
-// Sends a message from the service worker, as the background does. Over the protocol directly:
-// Puppeteer's worker evaluate never answers in Chrome 116.
-async function fromWorker(run, message) {
-  // An idle worker has stopped; any message wakes it.
-  await run.options.evaluate(() => chrome.runtime.sendMessage({ type: 'export-status', exportId: '' }).catch(() => {}));
-  const target = await run.browser.waitForTarget((t) => t.type() === 'service_worker' && t.url().endsWith('/background.js'), { timeout: 10_000 });
-  const session = await target.createCDPSession();
-  try {
-    const { result, exceptionDetails } = await session.send('Runtime.evaluate', {
-      expression: `chrome.runtime.sendMessage(${JSON.stringify(message)})`, awaitPromise: true, returnByValue: true,
-    });
-    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
-    return result.value;
-  } finally {
-    await session.detach().catch(() => {});
-  }
-}
+// Sends a message from the service worker, as the background does (an idle worker has stopped; a
+// message from the settings page wakes it).
+const fromWorker = (run, message) => sendAsWorker(run.browser, message, { wake: run.options });
 // Sends a message from a page, resolving with the reply or the error.
 const tryFromPage = (page, message) => page.evaluate((m) => chrome.runtime.sendMessage(m).then((reply) => ({ reply }), (e) => ({ error: e.message })), message);
 const settingsFor = (baseUrl) => ({ engine: 'localServer', rate: 1, localServer: { baseUrl, apiKey: '', model: 'kokoro', voice: 'af_heart' } });
@@ -230,25 +216,31 @@ try {
   pass(`pdf: a body without a length is cut off at the limit (${Math.round(read.written / 2 ** 20)} MB sent of an endless one)`);
 
   // --- Word timings: the player sends a clip's estimated timings -------------------------------
-  const words = await run.options.evaluate(async (baseUrl) => {
+  // The settings page listens for the player's events; the command itself comes from the worker,
+  // the only place the player takes one from.
+  const speakTab = await run.options.evaluate(async () => {
     const tabId = (await chrome.tabs.getCurrent()).id;
-    const seq = 77;
-    return new Promise((done, fail) => {
+    window.heardWords = new Promise((done, fail) => {
       const timer = setTimeout(() => fail(new Error('no words event')), 15000);
       chrome.runtime.onMessage.addListener(function listen(m) {
-        if (m.type !== 'tts-event' || m.tabId !== tabId || m.seq !== seq) return;
+        if (m.type !== 'tts-event' || m.tabId !== tabId || m.seq !== 77) return;
         if (m.event === 'error') { clearTimeout(timer); fail(new Error(m.message)); }
         if (m.event === 'words') { clearTimeout(timer); chrome.runtime.onMessage.removeListener(listen); done(m); }
       });
-      chrome.runtime.sendMessage({ target: 'offscreen', cmd: 'speak', seq, tabId, text: 'A short sample, read aloud.', settings: { engine: 'localServer', rate: 1, localServer: { baseUrl, apiKey: '', model: 'kokoro', voice: 'af_heart' } } });
     });
-  }, mock.url);
+    window.heardWords.catch(() => {});
+    return tabId;
+  });
+  const fromPage = await tryFromPage(run.options, { target: 'offscreen', cmd: 'cached', texts: ['A short sample, read aloud.'], settings: { engine: 'localServer' } });
+  assert.equal(fromPage.reply, undefined, 'the player answers no command from a page');
+  await fromWorker(run, { target: 'offscreen', cmd: 'speak', seq: 77, tabId: speakTab, text: 'A short sample, read aloud.', settings: { engine: 'localServer', rate: 1, localServer: { baseUrl: mock.url, apiKey: '', model: 'kokoro', voice: 'af_heart' } } });
+  const words = await run.options.evaluate(() => window.heardWords);
   assert.equal(words.source, 'estimate');
   assert.deepEqual(words.words.map((w) => w.end - w.start), [1, 5, 6, 4, 5]);
   assert.ok(words.words.every((w, i, all) => w.endTime >= w.time && (!i || w.time >= all[i - 1].endTime)));
   assert.ok(words.words.at(-1).endTime <= 0.55, 'within the half-second clip');
-  await send(run.options, { target: 'offscreen', cmd: 'stop' });
-  pass('words: the offscreen player sends estimated word timings for a clip');
+  await fromWorker(run, { target: 'offscreen', cmd: 'stop' });
+  pass('words: the offscreen player sends estimated word timings for a clip, and takes its commands only from the worker');
 
   // --- Export: a quote sends nothing; the export makes a real MP3; cancel stops it -----------
   const sentences = [

@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { resolve, join } from 'node:path';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { launch } from './smoke-browser.mjs';
+import { launch, sendAsWorker } from './smoke-browser.mjs';
 import { startElevenLabsMock } from './mock-elevenlabs-server.mjs';
 
 const executablePath = process.env.CHROME_FOR_TESTING;
@@ -37,10 +37,13 @@ const settings = (voiceId, highlightWords) => ({
 
 // Speaks `text` in the offscreen player and collects its events until it has started (or failed)
 // and, unless it failed, sent its word timings.
-function speak(options, seq, text, speechSettings, lang = 'en') {
-  return options.evaluate(async (seq, text, speechSettings, lang) => {
+// The settings page listens for the player's events; the command comes from the service worker, the
+// only place the player takes one from (a page's { target: 'offscreen' } is ignored).
+async function speak(options, seq, text, speechSettings, lang = 'en') {
+  const tabId = await options.evaluate(async (seq) => {
     const tabId = (await chrome.tabs.getCurrent()).id;
-    return new Promise((resolve, reject) => {
+    window.heard ??= {};
+    window.heard[seq] = new Promise((resolve, reject) => {
       const events = {};
       const timer = setTimeout(() => reject(new Error(`timed out: ${JSON.stringify(Object.keys(events))}`)), 15000);
       chrome.runtime.onMessage.addListener(function listen(m) {
@@ -52,9 +55,12 @@ function speak(options, seq, text, speechSettings, lang = 'en') {
           resolve(events);
         }
       });
-      chrome.runtime.sendMessage({ target: 'offscreen', cmd: 'speak', seq, tabId, text, settings: speechSettings, lang });
     });
-  }, seq, text, speechSettings, lang);
+    window.heard[seq].catch(() => {});
+    return tabId;
+  }, seq);
+  await sendAsWorker(options.browser(), { target: 'offscreen', cmd: 'speak', seq, tabId, text, settings: speechSettings, lang }, { wake: options });
+  return options.evaluate((seq) => window.heard[seq], seq);
 }
 
 let holdFirst;
@@ -117,7 +123,7 @@ try {
   // the error. Playing it again after that is someone's choice, and asks afresh.
   const ahead = 'Fetched ahead, and it failed.';
   const aheadCount = () => mock.requests.filter((r) => r.text === ahead).length;
-  await run.options.evaluate((texts, s) => chrome.runtime.sendMessage({ target: 'offscreen', cmd: 'prefetch', texts, settings: s, lang: 'en' }), [ahead], settings('server-error', false));
+  await sendAsWorker(run.browser, { target: 'offscreen', cmd: 'prefetch', texts: [ahead], settings: settings('server-error', false), lang: 'en' }, { wake: run.options });
   for (let i = 0; i < 50 && aheadCount() < 1; i++) await new Promise((r) => setTimeout(r, 100));
   await new Promise((r) => setTimeout(r, 500));
   assert.equal(aheadCount(), 1, 'the prefetch asked once');

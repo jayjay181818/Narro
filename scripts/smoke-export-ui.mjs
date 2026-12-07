@@ -174,7 +174,7 @@ try {
     await saveFrom(await popupFor(await tabIdOf(settings, `${server.origin}/rivers.html`)));
     tabWay = 'the popup as a page of its own (Chrome 116 has no way for DevTools to press the toolbar button)';
   }
-  const UNKNOWN = "UnknownNarro doesn't know what this voice charges, so it can't say what this file costs.";
+  const UNKNOWN = "UnknownTellry doesn't know what this voice charges, so it can't say what this file costs.";
   const MAY_COST = "I understand this file may cost money, and that Tellry can't say how much.";
   let quote = await view();
   assert.deepEqual(quote, { name: 'Rivers', waiting: false, text: '171 characters, in 5 parts', cost: UNKNOWN, agree: MAY_COST, notice: null, problem: null, start: 'Make the MP3 (disabled)' });
