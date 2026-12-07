@@ -10,9 +10,10 @@
 // - Test server against a LocalAI stand-in (blends joined with commas), with a + blend: the hint
 //   offers commas; one click saves "Join with commas" and the test passes, sending a,b.
 // - The same against a Kokoro-FastAPI stand-in (joined with +), with a comma blend: the hint offers +.
-// - Reading a page with a blend the server turns down: the player says the server didn't accept the
-//   voice blend and offers its settings first; with the style set, Play reads, sending the blend
-//   written the server's way.
+// - Reading a page with a blend the server turns down: the player says the server couldn't read the
+//   voice blend and offers Voices in Settings first. With a backup voice set, the backup reads on
+//   after the 500 and its card says what to check, its link opening Voices. With the style set, Play
+//   reads, sending the blend written the server's way.
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { mkdirSync } from 'node:fs';
@@ -155,7 +156,45 @@ try {
   assert.ok(voicesSent(localai).slice(before).every((voice) => voice === 'af_heart+af_sky'));
   await article.screenshot({ path: join(shots, '4-player-card.png') });
 
+  step('with a backup voice: after the 500 the backup reads on, and its card says what to check');
   await control('stop');
+  // Kokoro-FastAPI as the backup (its Voice blends is + from the step above), read without asking.
+  const setBackup = (fallbacks) => settingsPage.evaluate(async (fallbacks) => {
+    const { settings } = await chrome.storage.local.get('settings');
+    await chrome.storage.local.set({ settings: { ...settings, fallbacks, fallbackPrefs: { goBack: 'page', notify: true, askPaid: false } } });
+  }, fallbacks);
+  await setBackup([{ engine: 'localServer', profile: 'fa', options: { model: 'kokoro', voice: 'af_heart+af_sky' } }]);
+  await wait(SAVE);
+  const backupFrom = voicesSent(fastapi).length;
+  await control('toggle');
+  const backupCard = await until(() => card().then((c) => (/switched/.test(c?.title ?? '') ? c : null)), 'the backup to take over', { timeout: 30000 });
+  console.log('  backup:', JSON.stringify(backupCard));
+  assert.equal(backupCard.title, 'LocalAI may not take this voice blend, so Narro switched to Kokoro-FastAPI');
+  assert.deepEqual(backupCard.actions, ['OK', 'Check voice blends in settings', 'Stay with Kokoro-FastAPI']);
+  await until(() => voicesSent(fastapi).length > backupFrom, 'the backup to read', { timeout: 30000 });
+  assert.ok(voicesSent(fastapi).slice(backupFrom).every((voice) => voice === 'af_heart+af_sky'), 'the backup server gets the blend its own way');
+  await article.screenshot({ path: join(shots, '5-backup-card.png') });
+  // Its link opens the settings at Voices, where Voice blends is.
+  const opened = new Promise((done) => browser.on('targetcreated', (target) => { if (target.url().endsWith('/options.html#voices')) done(target); }));
+  const { root: tree } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
+  const label = (node) => (node.nodeType === 3 ? node.nodeValue : (node.children || []).map(label).join('')).trim();
+  const findButton = (node) => {
+    if (node.nodeName === 'BUTTON' && label(node) === 'Check voice blends in settings') return node;
+    for (const child of [...(node.children || []), ...(node.shadowRoots || [])]) {
+      const found = findButton(child);
+      if (found) return found;
+    }
+    return null;
+  };
+  const { model } = await cdp.send('DOM.getBoxModel', { nodeId: findButton(tree).nodeId });
+  const [x1, y1, , , x2, y2] = model.content;
+  await article.mouse.click((x1 + x2) / 2, (y1 + y2) / 2);
+  const voicesTab = await Promise.race([opened, wait(10000).then(() => null)]);
+  assert.ok(voicesTab, 'the settings opened at Voices');
+  await (await voicesTab.page())?.close();
+  await control('stop');
+  await setBackup([]);
+  await wait(SAVE);
   await settingsPage.select('#local-blend', 'comma');
   await wait(SAVE);
   const tried = voicesSent(localai).length;

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBackup, backupText, backupFileName, parseBackup, restoreBackup, BackupError, MAX_BACKUP_BYTES } from '../src/backup.js';
-import { readPreferences, preferencePaths, PREFERENCES, checkPreferences, applyPreferences, checkServer } from '../src/preferences.js';
+import { readPreferences, preferencePaths, PREFERENCES, checkPreferences, applyPreferences, checkServer, checkServers, applyServers } from '../src/preferences.js';
 import { serverAddress, serverEndpoint, serverCost, setServerCost } from '../src/local-profiles.js';
 import { DEFAULT_SETTINGS, ENGINE_ORIGINS, getSettings, updateSettings, saveSettingsChanges } from '../src/settings.js';
 import { createEngineAccess } from '../src/engine-choice.js';
@@ -715,4 +715,17 @@ test("a saved server's blend style is backed up and restored only when set; an u
   const { servers } = parseBackup(backupText(createBackup(settings, { servers: true, now: NOW }).backup));
   assert.equal(servers.profiles[0].blend, 'comma');
   assert.equal(Object.hasOwn(servers.profiles[1], 'blend'), false);
+});
+
+test('servers restored onto the same servers, saved before Voice blends existed, change nothing', () => {
+  const server = { id: 'default', name: 'Kokoro', baseUrl: 'http://localhost:8880/v1', model: 'kokoro', voice: 'af_bella+af_sky', voices: '' };
+  // As Narro 2.0.1 saved them: no blend on the server in use either.
+  const settings = { localServerProfiles: [{ ...server }], activeLocalProfile: 'default', localServer: { baseUrl: server.baseUrl, model: 'kokoro', voices: '', voice: 'af_bella+af_sky' } };
+  assert.equal(applyServers(settings, checkServers({ profiles: [server], active: 'default' })), false);
+  assert.equal(Object.hasOwn(settings.localServer, 'blend'), false);
+  // A server with Voice blends set brings it, and one without it then clears it.
+  assert.equal(applyServers(settings, checkServers({ profiles: [{ ...server, blend: 'comma' }], active: 'default' })), true);
+  assert.equal(settings.localServer.blend, 'comma');
+  assert.equal(applyServers(settings, checkServers({ profiles: [server], active: 'default' })), true);
+  assert.equal(settings.localServer.blend, '');
 });

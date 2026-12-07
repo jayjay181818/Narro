@@ -209,3 +209,24 @@ test('a result for a voice changed while the test ran offers no blend hint', asy
   await until(() => /^Local server 500/.test(page.status()), 'the test to fail');
   assert.equal(page.shown('#local-test-blend-box'), false);
 });
+
+test('a retry whose voice is changed while it runs passes, but sets nothing: it was a test of another voice', async () => {
+  const server = heldServer(async (voice, held) => {
+    if (voice.includes('+')) return refused();
+    await held;
+    return audio();
+  });
+  const page = await open({ voice: 'af_heart+bf_emma', voices: 'af_heart+bf_emma, af_sky' }, server);
+  page.$('#local-test').click();
+  await until(() => page.shown('#local-test-blend-box'), 'the hint');
+  page.$('#local-test-blend').click();
+  await until(() => server.sent.length === 2, 'the retry');
+  page.$('#local-voices').value = 'af_sky';
+  page.$('#local-voices').dispatchEvent(new page.window.Event('input', { bubbles: true }));
+  server.release();
+  await until(() => /^The server works/.test(page.status()), 'the retry to pass');
+  assert.equal(page.status(), 'The server works. Playing the sample.');
+  assert.equal(page.$('#local-blend').value, '');
+  await wait(SAVE_DELAY);
+  assert.equal(Object.hasOwn((await page.profiles()).ai, 'blend'), false);
+});

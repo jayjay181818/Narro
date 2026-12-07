@@ -187,7 +187,7 @@ export function fallbackCard({ from, to, main, reason, goBack, mainCost }) {
     // A 500 for a blend: the server may be failing, or may write blends the other way (engines.js).
     return {
       title,
-      body: `${body} ${main || 'Your server'} may be having problems of its own, or may join the voices in a blend another way: LocalAI and others built on the Kokoro library use commas, Kokoro-FastAPI uses +. Set Voice blends under Voices in Settings, then press Test server.`,
+      body: `${body} ${main || 'Your server'} may be having problems of its own, or may join the voices in a blend another way: check Voice blends under Voices in Settings, then press Test server.`,
       actions: [{ action: 'ok', label: 'OK' }, { action: 'voice-settings', label: 'Check voice blends in settings' }, back],
     };
   }

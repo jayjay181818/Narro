@@ -394,6 +394,12 @@ export function applyServers(settings, { profiles, active }, { replace = false }
   const chosen = merged.find((p) => p.id === active) ?? merged.find((p) => p.id === settings.activeLocalProfile) ?? merged[0];
   settings.localServerProfiles = merged;
   settings.activeLocalProfile = chosen.id;
-  settings.localServer = { baseUrl: chosen.baseUrl, model: chosen.model, voices: chosen.voices, voice: chosen.voice, blend: chosen.blend || '' };
+  // Voice blends only when set, or when the server in use already had one: settings saved before it
+  // existed, restored as they were, are unchanged.
+  const hadBlend = Object.hasOwn(settings.localServer ?? {}, 'blend');
+  settings.localServer = {
+    baseUrl: chosen.baseUrl, model: chosen.model, voices: chosen.voices, voice: chosen.voice,
+    ...(chosen.blend || hadBlend ? { blend: chosen.blend || '' } : {}),
+  };
   return JSON.stringify([settings.localServerProfiles, settings.activeLocalProfile, settings.localServer]) !== before;
 }

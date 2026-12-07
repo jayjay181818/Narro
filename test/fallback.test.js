@@ -568,7 +568,7 @@ test('a voice blend the server turned down: a backup reads on only after a 500, 
   const card = fallbackCard({ from: 'LocalAI', to: 'Kokoro', main: 'LocalAI', reason: 'blend', goBack: 'page' });
   assert.equal(card.title, 'LocalAI may not take this voice blend, so Narro switched to Kokoro');
   assert.match(card.body, /^Reading carries on with Kokoro, and goes back to LocalAI at the next page\. LocalAI may be having problems of its own, or may join the voices in a blend another way/);
-  assert.match(card.body, /Set Voice blends under Voices in Settings, then press Test server\.$/);
+  assert.match(card.body, /another way: check Voice blends under Voices in Settings, then press Test server\.$/);
   assert.deepEqual(card.actions.map((a) => a.action), ['ok', 'voice-settings', 'fallback-stay']);
   assert.deepEqual(fallbackCard({ from: 'LocalAI', to: 'Kokoro', main: 'LocalAI', reason: 'blend', goBack: 'manual' }).actions.map((a) => a.action), ['ok', 'voice-settings', 'main-voice']);
 });

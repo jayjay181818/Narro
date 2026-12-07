@@ -1021,9 +1021,7 @@ async function testLocalServer({ blend: trying } = {}) {
 
   const run = new AbortController();
   testRun = run;
-  const profile = settings.activeLocalProfile;
   const tested = testedServer();
-  const before = settings.localServer.blend || '';
   const fields = trying ? { ...settings.localServer, blend: trying } : settings.localServer;
   button.textContent = 'Cancel';
   let stage = 'reaching';
@@ -1054,7 +1052,7 @@ async function testLocalServer({ blend: trying } = {}) {
   }
   if (run.superseded) return 'cancelled';
   let works = 'The server works.';
-  if (trying && settings.activeLocalProfile === profile && (settings.localServer.blend || '') === before) {
+  if (trying && testedServer() === tested) { // the server, voice and Voice blends it was a test of
     setBlendStyle(trying);
     works = `The server works with the blend joined ${BLEND_WAYS[trying]}, so Voice blends is now Join ${BLEND_WAYS[trying]}.`;
   }
