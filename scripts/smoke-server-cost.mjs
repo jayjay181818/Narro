@@ -23,6 +23,7 @@ import { join, resolve } from 'node:path';
 import puppeteer from 'puppeteer-core';
 import { startMockServer } from './mock-speech-server.mjs';
 import { serverCost, serverEndpoint } from '../src/local-profiles.js';
+import { RELEASES } from '../src/update-check.js';
 
 const executablePath = process.env.CHROME_FOR_TESTING;
 if (!executablePath) throw new Error('Set CHROME_FOR_TESTING to the Chrome for Testing executable.');
@@ -306,9 +307,11 @@ try {
 
   const local = JSON.stringify(await c.evaluate(() => chrome.storage.local.get(null)));
   assert.ok(!/synthetic|apiKey/i.test(local));
-  const stray = requests.filter((url) => /^https?:/.test(url) && !loopback.has(new URL(url).origin));
+  // Apart from the daily check for a newer release (update-check.js), which an unpacked copy makes
+  // and which reaches nothing here, as no host name resolves.
+  const stray = requests.filter((url) => /^https?:/.test(url) && !loopback.has(new URL(url).origin) && url !== RELEASES.api);
   assert.deepEqual(stray, [], 'no request leaves the loopback servers');
-  assert.deepEqual(failed, [], 'the loopback servers answer every request');
+  assert.deepEqual(failed.filter((url) => url !== RELEASES.api), [], 'the loopback servers answer every request');
   const listed = [desk, studio, moved].map((server) => server.requests.filter((r) => r.path === '/v1/audio/voices').length);
   assert.ok(listed.some((n) => n > 0), 'the settings page fetched voice lists from the servers');
   assert.equal([desk, studio, moved].flatMap((server) => server.requests).some((r) => r.auth), false, 'no key sent');

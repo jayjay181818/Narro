@@ -94,11 +94,13 @@ export async function browserProfile({
  * none is given). Returns the window, helpers, and what the page asked of Chrome. `models` is what
  * the page reads as models.json; with `clock` ({ now }), new Date() and Date.now() on the page give
  * clock.now, which stays put until the test moves it. Unless `ready` is false, it returns once the
- * page has finished starting (its controls drawn and listening).
+ * page has finished starting (its controls drawn and listening). `manifest` is what
+ * chrome.runtime.getManifest gives; without one the page has no getManifest, and never checks for a
+ * newer release.
  */
 export async function openPage(page, {
   profile = null, hash = '', tab = { id: 7, url: 'https://example.com/story', windowId: 1, title: 'Story' }, selectionWords = 0, pdf = false,
-  fetch = null, confirm = () => true, reply = () => ({}), platform = 'win', models = MODELS, clock = null, ready = true, scriptError = '', ...options
+  fetch = null, confirm = () => true, reply = () => ({}), platform = 'win', models = MODELS, clock = null, ready = true, scriptError = '', manifest = null, ...options
 } = {}) {
   profile ??= await browserProfile(options);
   const html = readFileSync(new URL(`../src/${page}`, import.meta.url), 'utf8');
@@ -150,6 +152,9 @@ export async function openPage(page, {
       id: 'narro',
       getURL: (path) => `chrome-extension://narro/${path}`,
       getPlatformInfo: async () => ({ os: platform }),
+      // Only with `manifest` (as chrome.runtime.getManifest gives it): pages without it never check for
+      // a newer release (update-check.js).
+      ...(manifest ? { getManifest: () => structuredClone(manifest) } : {}),
       openOptionsPage: () => { record.opened += 1; },
       onMessage: { addListener: (fn) => record.listeners.add(fn), removeListener: (fn) => record.listeners.delete(fn) },
       sendMessage: async (message) => {

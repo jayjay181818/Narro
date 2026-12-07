@@ -23,6 +23,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import puppeteer from 'puppeteer-core';
+import { RELEASES } from '../src/update-check.js';
 
 const executablePath = process.env.CHROME_FOR_TESTING;
 if (!executablePath) throw new Error('Set CHROME_FOR_TESTING to the Chrome for Testing executable.');
@@ -537,6 +538,11 @@ try {
   // models and voices); nothing went anywhere else, and no key went to the address it moved to.
   assert.ok(failedRequests.some(({ url }) => url.startsWith(`${MOVED_AGAIN}/`)), 'the moved server was asked for its lists');
   for (const { url, auth } of failedRequests) {
+    // The daily check for a newer release (update-check.js), made by an unpacked copy, with no key.
+    if (url === RELEASES.api) {
+      assert.equal(auth, false, 'no key sent with the release check');
+      continue;
+    }
     assert.ok(url.startsWith(`${MOVED}/`) || url.startsWith(`${MOVED_AGAIN}/`), `a request only to the synthetic server: ${url}`);
     if (url.startsWith(`${MOVED_AGAIN}/`)) assert.equal(auth, false, `no key sent to the moved server: ${url}`);
   }

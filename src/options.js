@@ -40,6 +40,7 @@ import { backupsSection } from './backup-section.js';
 import { icon, addRevealButtons, fillChoices, updateRangeFill, rateText } from './ui.js';
 import { openVoicePicker } from './voice-picker.js';
 import { followVoicePickerRequests } from './voice-picker-request.js';
+import { followUpdateNotice } from './update-check.js';
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -1284,6 +1285,38 @@ function bindFields() {
   }
 }
 
+// --- A newer release (update-check.js), for a copy loaded from a zip or a build ---
+
+// The banner over the sections, and Shortcuts & help's switch: a store install updates itself, so it
+// has no switch, just a word on why.
+function setUpUpdateNotice() {
+  const notice = followUpdateNotice({
+    chrome,
+    getSettings,
+    show(found) {
+      $('#update-notice').hidden = !found;
+      if (!found) return;
+      $('#update-text').textContent = `Narro ${found.latest} is out. You have ${found.current}.`;
+      $('#update-whats-new').href = found.url;
+    },
+  });
+  $('#update-icon').innerHTML = icon('download');
+  let version = '';
+  try {
+    version = chrome.runtime.getManifest().version;
+  } catch {} // not one of Narro's pages
+  $('#update-version').textContent = version ? `You have Narro ${version}.` : '';
+  $('#update-switch').hidden = notice.fromStore;
+  $('#update-how').hidden = notice.fromStore;
+  $('#update-store-note').hidden = !notice.fromStore;
+  $('#update-later').addEventListener('click', () => {
+    // Focus stays on the page, at the top of the section, rather than falling to the body.
+    $('#update-notice').hidden = true;
+    $('#content').focus();
+    notice.dismiss().catch(() => {});
+  });
+}
+
 async function init() {
   buildTabs();
   showSection(sectionFromHash(location.hash, sections), { updateHash: false });
@@ -1293,6 +1326,8 @@ async function init() {
     if (sections.some((section) => section.id === id)) showSection(id, { updateHash: false });
   });
   followSectionRequests();
+  // What's stored is shown at once; a check, if the day's is due, doesn't hold up the page.
+  setUpUpdateNotice();
 
   // Styled dropdowns over the native selects; they follow the options and values set below.
   enhanceSelects(document);

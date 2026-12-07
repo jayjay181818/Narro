@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import puppeteer from 'puppeteer-core';
+import { RELEASES } from '../src/update-check.js';
 
 const executablePath = process.env.CHROME_FOR_TESTING;
 if (!executablePath) throw new Error('Set CHROME_FOR_TESTING to the Chrome for Testing executable.');
@@ -19,7 +20,8 @@ try {
   const outside = [];
   const watch = (page) => page.on('request', (request) => {
     const url = request.url();
-    if (!url.startsWith(own) && !url.startsWith('data:') && !url.startsWith('blob:')) outside.push(url);
+    // The daily check for a newer release (update-check.js) is no download.
+    if (!url.startsWith(own) && !url.startsWith('data:') && !url.startsWith('blob:') && url !== RELEASES.api) outside.push(url);
   });
 
   const setup = await browser.newPage();
