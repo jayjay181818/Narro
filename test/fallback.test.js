@@ -559,7 +559,16 @@ test('Spending limit: hasFreeFallback says whether one of the backups is free', 
   assert.equal(hasFreeFallback(settings({ fallbacks: [{ engine: 'localServer', profile: 'gone' }] })), false, 'a server no longer saved');
 });
 
-test('a voice blend the server turned down is a setting to change: no backup voice reads instead', () => {
-  assert.equal(failureReason({ code: 'voice-blend', status: 500 }, { engine: 'localServer' }), null);
+test('a voice blend the server turned down: a backup reads on only after a 500, which a failing server gives too', () => {
+  for (const status of [400, 404, 422]) assert.equal(failureReason({ code: 'voice-blend', status }, { engine: 'localServer' }), null, String(status));
+  assert.equal(failureReason({ code: 'voice-blend', status: 500 }, { engine: 'localServer' }), 'blend');
+  assert.equal(failureReason({ code: 'voice-blend', status: 500, cancelled: true }, { engine: 'localServer' }), null, 'stopped');
   assert.equal(failureReason({ status: 500 }, { engine: 'localServer' }), 'server', 'a 500 about anything else still is');
+  assert.equal(fallbackNotice({ from: 'LocalAI', to: 'Kokoro', reason: 'blend' }), 'Using backup: Kokoro (LocalAI may not take this voice blend)');
+  const card = fallbackCard({ from: 'LocalAI', to: 'Kokoro', main: 'LocalAI', reason: 'blend', goBack: 'page' });
+  assert.equal(card.title, 'LocalAI may not take this voice blend, so Narro switched to Kokoro');
+  assert.match(card.body, /^Reading carries on with Kokoro, and goes back to LocalAI at the next page\. LocalAI may be having problems of its own, or may join the voices in a blend another way/);
+  assert.match(card.body, /Set Voice blends under Voices in Settings, then press Test server\.$/);
+  assert.deepEqual(card.actions.map((a) => a.action), ['ok', 'voice-settings', 'fallback-stay']);
+  assert.deepEqual(fallbackCard({ from: 'LocalAI', to: 'Kokoro', main: 'LocalAI', reason: 'blend', goBack: 'manual' }).actions.map((a) => a.action), ['ok', 'voice-settings', 'main-voice']);
 });

@@ -51,6 +51,7 @@ test('a name in square brackets or double quotes keeps its commas: a blend writt
   assert.deepEqual(parseVoiceList('[ af_bella(2) + af_sky ]'), ['af_bella(2)+af_sky'], 'spaces around the voices go');
   assert.deepEqual(parseVoiceList('af_heart, [af_sky,am_adam'), ['af_heart', 'af_sky,am_adam'], 'unclosed: the rest of the text');
   assert.deepEqual(parseVoiceList('[], "", af_heart'), ['af_heart'], 'empty brackets are no name');
+  assert.deepEqual(parseVoiceList('[af_heart,,bf_emma,], [,]'), ['af_heart,bf_emma'], 'nor are empty voices in a blend');
   assert.deepEqual(parseVoiceList('voice[1], say "hi"'), ['voice[1]', 'say "hi"'], 'brackets and quotes later in a name are kept');
 });
 
@@ -66,6 +67,8 @@ test("a blend's voices and weights, merged by name; none for a single voice or +
   assert.equal(blendParts('a+b,c'), null);
   assert.equal(blendParts('af_heart'), null);
   assert.equal(blendParts('a(0)+b'), null, 'a weight of nothing');
+  assert.deepEqual(blendParts('a(.5)+b(1.5)'), [{ voice: 'a', weight: 0.5 }, { voice: 'b', weight: 1.5 }], 'a weight may start with its point');
+  for (const voice of ['a(-1)+b', 'a(x)+b', 'a()+b', 'a(1e3)+b', 'a(2.)+b']) assert.equal(blendParts(voice), null, `${voice}: not a weight Narro reads`);
 });
 
 test('a blend goes to the server written its way, keeping the proportions as near as whole numbers allow', () => {
@@ -81,11 +84,16 @@ test('a blend goes to the server written its way, keeping the proportions as nea
     ['a,b', 'plus', 'a+b'],
     ['a, b', 'plus', 'a+b'],
     ['a,a,b', 'plus', 'a(2)+b(1)'],
+    ['a,b,a,a', 'plus', 'a(3)+b(1)'],
+    [`${'a,'.repeat(11)}b`, 'plus', 'a(11)+b(1)'],
+    ['a,a,b,b', 'plus', 'a+b'],
+    ['a(.5)+b', 'comma', 'a,b,b'],
+    ['a(0.0000001)+b(0.0000002)', 'comma', 'a,b,b'],
   ]) {
     assert.equal(serverVoice(voice, style), sent, `${voice} (${style})`);
   }
   // As it is: a blend already written that way, a single voice, no style or an unknown one, + and commas mixed.
-  for (const [voice, style] of [['a+b', 'plus'], ['a,b', 'comma'], ['af_heart', 'comma'], ['a+b', ''], ['a+b', 'semicolon'], ['a+b,c', 'comma'], ['a+b,c', 'plus'], [undefined, 'comma']]) {
+  for (const [voice, style] of [['a+b', 'plus'], ['a,b', 'comma'], ['af_heart', 'comma'], ['a+b', ''], ['a+b', 'semicolon'], ['a+b,c', 'comma'], ['a+b,c', 'plus'], [undefined, 'comma'], ['a(0)+b', 'comma'], ['a(x),b', 'plus']]) {
     assert.equal(serverVoice(voice, style), voice, `${voice} (${style})`);
   }
   assert.deepEqual(BLEND_STYLES, ['', 'plus', 'comma']);
@@ -95,4 +103,8 @@ test('the other way to try when a server turns a blend down', () => {
   assert.equal(otherBlendStyle('af_heart+bf_emma'), 'comma');
   assert.equal(otherBlendStyle('af_heart,bf_emma'), 'plus');
   assert.equal(otherBlendStyle('af_heart'), null);
+  assert.equal(otherBlendStyle('af_bella(2)+af_sky'), 'comma');
+  assert.equal(otherBlendStyle('a(0)+b'), null, 'no other way Narro would write it');
+  assert.equal(otherBlendStyle('a+b,c'), null);
+  assert.equal(otherBlendStyle(undefined), null);
 });

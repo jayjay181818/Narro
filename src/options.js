@@ -874,6 +874,11 @@ function freeDropped(before, after) {
 // After the server in use changes as a whole (switched, added, deleted, or changed elsewhere):
 // its fields, its voice and model lists, and the profile list.
 function showLocalServer() {
+  // A test under way was of the server shown before: its result, and any blend it would set, aren't this one's.
+  if (testRun) {
+    testRun.superseded = true;
+    testRun.abort();
+  }
   sources.live.localServer = [];
   $('#local-models').replaceChildren();
   refreshInputs();
@@ -974,23 +979,27 @@ function setBlendStyle(style) {
   updateBlendField();
 }
 
-// Tests again with the other way of writing blends. If that fails too, the blend wasn't the trouble:
-// the style goes back to what it was, and the status says so.
-async function retryWithOtherBlend() {
-  const before = settings.localServer.blend || '';
-  setBlendStyle($('#local-test-blend').dataset.style);
+const BLEND_WAYS = { comma: 'with commas', plus: 'with +' };
+
+// What a test is of: the saved server, and what decides the speech it asks for. A failure after
+// these changed is shown, but no blend hint is offered for it.
+function testedServer() {
+  const { baseUrl, model, voice, blend } = settings.localServer;
+  return JSON.stringify([settings.activeLocalProfile, baseUrl, model, voice, blend || '']);
+}
+
+// Tests again with the blend written the other way. Voice blends changes only if the server reads it.
+function retryWithOtherBlend() {
   $('#local-test').focus(); // the hint goes; the test button shows the new test's progress
-  if (await testLocalServer() !== 'failed') return;
-  setBlendStyle(before);
-  const label = $(`#local-blend option[value="${before}"]`)?.textContent ?? 'Send as written';
-  setTestStatus(`${$('#local-test-status').textContent} Writing the blend the other way didn't help, so Voice blends is back to ${label}.`, true);
-  $('#local-test-blend-box').hidden = true;
+  testLocalServer({ blend: $('#local-test-blend').dataset.style });
 }
 
 // Saves, gets access to the server, checks it answers, then has it speak a sentence and plays it.
-// Pressing the button again while it runs cancels it. Resolves to 'passed', 'failed' or 'cancelled',
-// or nothing when no test was made.
-async function testLocalServer() {
+// Pressing the button again while it runs cancels it, as does showing another server. `blend`: a
+// Voice blends style to try in place of the saved one (the hint's "Join with … and test again"),
+// saved only if the server reads with it. Resolves to 'passed', 'failed' or 'cancelled', or nothing
+// when no test was made.
+async function testLocalServer({ blend: trying } = {}) {
   if (testRun) {
     testRun.abort();
     return;
@@ -1012,37 +1021,50 @@ async function testLocalServer() {
 
   const run = new AbortController();
   testRun = run;
+  const profile = settings.activeLocalProfile;
+  const tested = testedServer();
+  const before = settings.localServer.blend || '';
+  const fields = trying ? { ...settings.localServer, blend: trying } : settings.localServer;
   button.textContent = 'Cancel';
   let stage = 'reaching';
   let since = Date.now();
-  const show = () => setTestStatus(stage === 'reaching'
+  const show = () => run.superseded || setTestStatus(stage === 'reaching'
     ? 'Checking the server answers…'
     : `Making a sample… ${Math.round((Date.now() - since) / 1000)} s. A model loading for the first time can take a minute or two.`);
   show();
   const clock = setInterval(show, 1000);
   let audio;
-  const sent = serverVoice(settings.localServer.voice, settings.localServer.blend);
+  const sent = serverVoice(fields.voice, fields.blend);
   try {
-    audio = await testSpeech(settings.localServer, {
+    audio = await testSpeech(fields, {
       signal: run.signal,
       onStage: (next) => { stage = next; since = Date.now(); show(); },
     });
   } catch (error) {
-    setTestStatus(error.cancelled ? 'Test cancelled.' : hideKey(error.message, { engine: 'localServer', localServer: settings.localServer }), !error.cancelled);
-    if (!error.cancelled) showBlendHint(error, sent);
+    if (run.superseded) return 'cancelled'; // another server is shown, with a status of its own
+    const message = error.cancelled ? 'Test cancelled.' : hideKey(error.message, { engine: 'localServer', localServer: fields });
+    if (trying && !error.cancelled) setTestStatus(`${message} Joined ${BLEND_WAYS[trying]}, the blend failed too, so Voice blends is left as it was.`, true);
+    else setTestStatus(message, !error.cancelled);
+    if (!error.cancelled && !trying && testedServer() === tested) showBlendHint(error, sent);
     return error.cancelled ? 'cancelled' : 'failed';
   } finally {
     clearInterval(clock);
     if (testRun === run) testRun = null;
     button.textContent = 'Test server';
   }
+  if (run.superseded) return 'cancelled';
+  let works = 'The server works.';
+  if (trying && settings.activeLocalProfile === profile && (settings.localServer.blend || '') === before) {
+    setBlendStyle(trying);
+    works = `The server works with the blend joined ${BLEND_WAYS[trying]}, so Voice blends is now Join ${BLEND_WAYS[trying]}.`;
+  }
   if (sampleUrl) URL.revokeObjectURL(sampleUrl);
   sampleUrl = URL.createObjectURL(audio);
-  setTestStatus('The server works. Playing the sample.');
+  setTestStatus(`${works} Playing the sample.`);
   lookUpLocalServer(); // with access granted, its voices and models can be listed
   // After a long wait the browser may no longer let the page play sound by itself.
   new Audio(sampleUrl).play().catch(() => {
-    setTestStatus('The server works.');
+    setTestStatus(works);
     $('#local-test-play').hidden = false;
   });
   return 'passed';

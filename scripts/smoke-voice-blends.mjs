@@ -88,6 +88,7 @@ try {
   step('one click: Join with commas, saved, and the test passes');
   await settingsPage.click('#local-test-blend');
   await settingsPage.waitForFunction(() => /^The server works/.test(document.querySelector('#local-test-status').textContent), { timeout: 15000 });
+  assert.match(await text('#local-test-status'), /^The server works with the blend joined with commas, so Voice blends is now Join with commas\./);
   assert.deepEqual(voicesSent(localai), ['af_heart+af_sky', 'af_heart,af_sky'], 'the test is asked once each time');
   assert.equal(await settingsPage.$eval('#local-blend', (el) => el.value), 'comma');
   assert.equal(await shown('#local-test-blend-box'), false);
@@ -149,8 +150,8 @@ try {
   await control('toggle');
   const shownCard = await until(() => card().then((c) => (c?.title ? c : null)), 'the player to say what went wrong', { timeout: 30000 });
   console.log('  player:', JSON.stringify(shownCard));
-  assert.equal(shownCard.title, "Your server didn't accept the voice blend");
-  assert.equal(shownCard.actions[0], 'Change voice blends in settings');
+  assert.equal(shownCard.title, "Your server couldn't read this voice blend");
+  assert.deepEqual(shownCard.actions, ['Check voice blends in settings', 'Try again', 'Switch to Kokoro (free)']);
   assert.ok(voicesSent(localai).slice(before).every((voice) => voice === 'af_heart+af_sky'));
   await article.screenshot({ path: join(shots, '4-player-card.png') });
 

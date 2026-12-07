@@ -232,3 +232,24 @@ test('Previews: a Kitten TTS 2, Supertonic or Piper voice previews in its own la
   const ja = kitten('kitten-2-mini', 'ja');
   assert.notEqual(previewKey(ja, previewText(ja)), previewKey(ja, PREVIEW_TEXT), 'kept apart by text');
 });
+
+test('Voice targets: a backup or preview on a saved server writes voice blends as that server does', () => {
+  const profiles = [
+    { id: 'fastapi', name: 'FastAPI', baseUrl: 'http://localhost:8880/v1', model: 'kokoro', voice: 'af_bella+af_sky', voices: '', blend: 'plus' },
+    { id: 'localai', name: 'LocalAI', baseUrl: 'http://192.168.1.20:8080/v1', model: 'kokoro', voice: 'af_heart', voices: '', blend: 'comma' },
+  ];
+  const saved = settings({ engine: 'localServer', localServerProfiles: profiles, activeLocalProfile: 'fastapi', localServer: { ...profiles[0] } });
+  const target = { engine: 'localServer', profile: 'localai', options: { voice: 'af_heart+bf_emma', blend: 'plus' } };
+  assert.deepEqual(normaliseTarget(target).options, { voice: 'af_heart+bf_emma' }, "a target can't say how blends are written: its server does");
+  const backup = targetSettings(saved, target);
+  assert.equal(backup.localServer.blend, 'comma');
+  // Changing the server's way changes the backup's voice: it is another voice now.
+  const before = voiceIdentity(backup);
+  delete profiles[1].blend;
+  assert.notEqual(voiceIdentity(targetSettings(saved, target)), before);
+  assert.equal(targetSettings(saved, target).localServer.blend, '', "not the server in use's");
+  // The voice in use and a target for it are the same voice, with or without a way set.
+  assert.ok(sameVoice(saved, targetSettings(saved, voiceTarget(saved))));
+  const old = settings({ engine: 'localServer', localServerProfiles: [{ ...profiles[0], blend: undefined }], activeLocalProfile: 'fastapi', localServer: { ...profiles[0], blend: undefined } });
+  assert.ok(sameVoice(old, targetSettings(old, voiceTarget(old))), 'a server saved before Voice blends existed');
+});

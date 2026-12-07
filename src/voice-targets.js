@@ -18,8 +18,8 @@ import { serverFields } from './local-profiles.js';
 
 const isObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
 const isPlain = (value) => ['string', 'number', 'boolean'].includes(typeof value);
-// A local server's options: its address comes from the saved server, and its list of voice names
-// changes no speech.
+// A local server's options: its address, and how it writes voice blends, come from the saved server
+// (serverFields), so a backup or preview follows them; its list of voice names changes no speech.
 const SERVER_OPTIONS = ['model', 'voice'];
 
 /**

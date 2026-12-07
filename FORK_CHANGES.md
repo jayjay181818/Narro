@@ -198,14 +198,18 @@ as an error after reading started, and a model the server didn't list couldn't b
   ([issue #1](https://github.com/swrdfish/Narro/issues/1)).
 - **Voice blends** (2.1): each saved server can say how it joins the voices in a blend, with `+`
   (Kokoro-FastAPI) or with commas (the Kokoro library), and a blend written the other way is
-  rewritten on the way out (`local-server.js` `serverVoice`): weights become repeats for commas,
-  and repeats become weights for `+`. It shows once a blend is listed or chosen, and is kept with
-  the server only when set, as its cost is. A server that answers a blend with HTTP 400, 404, 422
-  or 500 gives the error Narro's own code `voice-blend`, decided from the voice sent and the status,
-  never the server's words, unless that server has already spoken with that blend since Narro
-  started (a server failing for a moment then gets a backup voice as before). Test server then
-  offers the other way in one click, and puts the setting back if that fails too; the player's card
-  points to the setting, and no backup voice takes over for what is a setting to change.
+  rewritten on the way out (`local-server.js` `serverVoice`): weights become repeats for commas (at
+  most 10 of a voice), and repeats become exact weights for `+`. A weight that isn't a number above
+  nothing leaves the voice as written. It shows once a blend is listed or chosen, and is kept with
+  the server only when set, as its cost is. A server that answers a blend Narro could write the
+  other way with HTTP 400, 404, 422 or 500 gives the error Narro's own code `voice-blend`, decided
+  from the voice sent and the status, never the server's words, unless that server has already
+  spoken with that blend since Narro started. Test server then offers the other way in one click,
+  trying it without saving it, and sets it only if the server reads with it; a test still under way
+  when another server is shown is dropped. The player's card opens Voices in Settings. After a 400,
+  404 or 422 no backup voice takes over for what is a setting to change; after a 500, which a
+  failing server gives too, a backup reads on (fallback reason `blend`) and its card says what to
+  check.
 - **Voice** is now a dropdown: the saved voice (if neither list has it, so it's never changed
   unasked), then your names, then any the server reports that you didn't type.
 - **Model** is a text box that suggests the server's models, so any name can be entered.

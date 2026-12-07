@@ -298,11 +298,13 @@ A blend of voices is one name in the Voices list, and servers write blends in on
 
 Once a blend is listed or chosen, **Voice blends** appears under Voice. Set it to how the server
 joins voices, and Narro rewrites a blend written the other way before sending it, keeping its
-proportions as closely as whole numbers allow: `af_bella(2)+af_sky` goes to LocalAI as
-`af_bella,af_bella,af_sky`. Each saved server keeps its own setting. If a server turns a blend down,
-**Test server** offers to switch to the other way and test again, and the player points to the
-setting rather than reporting a fault on the server's side. To try both kinds of server, run the
-mock with `--blends comma` for LocalAI's way.
+proportions (with commas, as closely as whole numbers allow): `af_bella(2)+af_sky` goes to LocalAI
+as `af_bella,af_bella,af_sky`. Each saved server keeps its own setting. If a server turns a blend
+down, **Test server** offers to try the other way and test again, and sets **Voice blends** only if
+that works. The player's card says the server may write blends the other way and opens Voices in
+Settings. A server's error 500 can also mean it's failing, so after one a backup voice still reads
+on if you've set one, and its card says what to check. To try both kinds of server, run the mock
+with `--blends comma` for LocalAI's way.
 
 ## Development
 

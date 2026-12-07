@@ -3,7 +3,7 @@ import { KITTEN_VOICES, isRealtimeModel, speechFields, OPENAI_REALTIME_VOICES, G
 import { alignWordTimings } from './word-timing.js';
 import { createLocalHost } from './local-host.js';
 import { kittenUpToDate } from './kitten2.js';
-import { isBlend, serverVoice } from './local-server.js';
+import { isBlend, otherBlendStyle, serverVoice } from './local-server.js';
 
 // Cloud requests occasionally stall: no response, or audio that stops arriving partway. Without a
 // limit the sentence would wait forever (and stay cached as a pending request), so give up after
@@ -217,9 +217,10 @@ async function openaiSpeech(fields, text, label, options) { // options: { onStat
 // A local server that turns down a blend of voices may write blends the other way (local-server.js
 // serverVoice), so the error says so with a code of Narro's own, 'voice-blend', and the player and
 // Test server suggest the other form. Only Narro's own facts decide it, as diagnostics.js requires:
-// the voice it sent, the HTTP status, and whether that server has already spoken with that blend
-// since Narro started (then the error is about something else, such as a server that is briefly
-// failing, and a backup voice may read on), never the server's words.
+// the voice it sent (a blend Narro could write the other way), the HTTP status, and whether that
+// server has already spoken with that blend since Narro started (then the error is about something
+// else, such as a server that is briefly failing), never the server's words. A 500 may still be an
+// outage, so a backup voice may read on after one (fallback.js 'blend').
 const BLEND_STATUSES = new Set([400, 404, 422, 500]);
 const SPOKEN_BLENDS = new Set(); // `${baseUrl}|${model}|${voice}` that made speech
 const MAX_SPOKEN_BLENDS = 100;
@@ -232,7 +233,7 @@ function blendSpoken(server, voice) {
 }
 
 function blendTrouble(error, server, voice) {
-  if (error && typeof error === 'object' && !error.code && BLEND_STATUSES.has(error.status) && isBlend(voice)
+  if (error && typeof error === 'object' && !error.code && BLEND_STATUSES.has(error.status) && otherBlendStyle(voice)
     && !SPOKEN_BLENDS.has(blendKey(server, voice))) error.code = 'voice-blend';
   return error;
 }

@@ -627,6 +627,27 @@ test("Local server: a blend it turns down is 'voice-blend', so the player can sa
   await assert.rejects(synthesize(localai(), 'Hello.'), (error) => error.status === 401 && error.code === undefined);
 });
 
+test('Local server: the voice on the wire is the blend written as the server writes blends', async () => {
+  const sent = async (overrides) => {
+    const calls = fakeFetch(() => mp3());
+    await synthesize(localServer({ baseUrl: 'http://wire.test:8880/v1', ...overrides }), 'Hello.');
+    return calls[0].body.voice;
+  };
+  assert.equal(await sent({}), 'af_bella+af_sky', 'none chosen: as written');
+  assert.equal(await sent({ blend: 'comma' }), 'af_bella,af_sky');
+  assert.equal(await sent({ blend: 'comma', voice: 'af_bella(2)+af_sky(1)' }), 'af_bella,af_bella,af_sky');
+  assert.equal(await sent({ blend: 'plus', voice: 'af_heart,af_heart,bf_emma' }), 'af_heart(2)+bf_emma(1)');
+  assert.equal(await sent({ blend: 'comma', voice: 'af_heart' }), 'af_heart', 'one voice is never changed');
+  assert.equal(await sent({ blend: 'nonsense', voice: 'a+b' }), 'a+b', "a way that isn't known: as written");
+});
+
+test("Local server: a blend Narro wouldn't write another way isn't blamed", async () => {
+  fakeFetch(() => new Response(JSON.stringify({ detail: 'Bad voice' }), { status: 400 }));
+  for (const voice of ['af_bella(0)+af_sky', 'af_bella+af_sky,am_adam']) {
+    await assert.rejects(synthesize(localServer({ baseUrl: 'http://odd.test:8880/v1', voice }), 'Hello.'), (error) => error.status === 400 && error.code === undefined, voice);
+  }
+});
+
 test('Local server: a blend that has already been read with is not blamed when the server fails later', async (t) => {
   const server = localServer({ baseUrl: 'http://flaky.test:8880/v1', voice: 'af_bella(2)+af_sky' });
   fakeFetch(() => mp3());

@@ -723,3 +723,48 @@ test('what a saved server costs is never synced, and a synced server can never b
   const moved = a.settings().localServerProfiles.find((p) => p.id === 'gpu');
   assert.deepEqual([moved.baseUrl, moved.cost, moved.costAt], ['http://10.0.0.6:8000/v1', undefined, undefined]);
 });
+
+// --- Voice blends: how a saved server writes them syncs with it -------------------------------------
+
+test('how a server writes voice blends syncs with it; a server sending voices as written looks as it did before', async () => {
+  const sync = sharedSync();
+  const profiles = [
+    { id: 'one', name: 'LocalAI', baseUrl: 'http://10.0.0.1/v1', model: 'kokoro', voice: 'af_heart+bf_emma', voices: '' },
+    { id: 'two', name: 'FastAPI', baseUrl: 'http://10.0.0.2/v1', model: 'kokoro', voice: 'af_sky', voices: '' },
+  ];
+  // As Narro 2.0.1 saved them: no blend anywhere.
+  const servers = (p) => ({ localServer: { baseUrl: p[0].baseUrl, model: 'kokoro', voice: p[0].voice, voices: '' }, localServerProfiles: p, activeLocalProfile: p[0].id });
+  const a = await computer(servers(structuredClone(profiles)));
+  const b = await computer(servers(structuredClone(profiles)));
+  await on(a, sync, { servers: true });
+  await on(b, sync, { servers: true, prefer: 'synced' });
+  assert.ok(sync.peek(SYNC_ITEM).servers.profiles.every((p) => !Object.hasOwn(p, 'blend')), 'nothing new in the item for servers sending voices as written');
+  const writes = sync.writes();
+  for (let i = 0; i < 2; i++) {
+    await step(a, sync);
+    await step(b, sync);
+  }
+  assert.equal(sync.writes(), writes, 'no write from upgrading alone');
+
+  await a.change((s) => {
+    s.localServerProfiles[0].blend = 'comma';
+    s.localServer.blend = 'comma';
+  });
+  await step(a, sync);
+  await step(b, sync);
+  assert.equal(sync.peek(SYNC_ITEM).servers.profiles[0].blend, 'comma');
+  assert.equal(b.settings().localServerProfiles.find((p) => p.id === 'one').blend, 'comma');
+  assert.equal(b.settings().localServer.blend, 'comma', 'the server in use there follows');
+  assert.equal(Object.hasOwn(b.settings().localServerProfiles.find((p) => p.id === 'two'), 'blend'), false);
+
+  // A way this version doesn't know (from a later one) is left out; the rest of the server is taken.
+  const item = structuredClone(sync.peek(SYNC_ITEM));
+  item.servers.profiles[1].blend = 'semicolon';
+  item.servers.profiles[1].model = 'kokoro-v2';
+  item.rev += 1;
+  await sync.set({ [SYNC_ITEM]: item });
+  await step(b, sync);
+  const two = b.settings().localServerProfiles.find((p) => p.id === 'two');
+  assert.equal(two.model, 'kokoro-v2');
+  assert.equal(Object.hasOwn(two, 'blend'), false);
+});

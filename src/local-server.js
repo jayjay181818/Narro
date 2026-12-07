@@ -24,7 +24,8 @@ export function parseVoiceList(text) {
       const close = end < 0 ? source.length : end;
       const comma = source.indexOf(',', close);
       const next = comma < 0 ? source.length : comma;
-      name = (source.slice(i + 1, close) + source.slice(close + 1, next)).trim().replace(/\s*([,+])\s*/g, '$1');
+      name = (source.slice(i + 1, close) + source.slice(close + 1, next)).trim().replace(/\s*([,+])\s*/g, '$1')
+        .split(',').filter(Boolean).join(','); // "[a,,b,]" is "a,b"
       i = next + 1;
     } else {
       const comma = source.indexOf(',', i);
@@ -46,7 +47,8 @@ export function parseVoiceList(text) {
 
 export const BLEND_STYLES = ['', 'plus', 'comma'];
 const SEPARATORS = { plus: '+', comma: ',' };
-const WEIGHTED = /^(.*?)\(\s*(\d+(?:\.\d+)?)\s*\)$/;
+const WEIGHTED = /^(.*?)\(([^()]*)\)$/; // a name, and what's in brackets at its end
+const WEIGHT = /^\s*(\d+(?:\.\d+)?|\.\d+)\s*$/; // 2, 0.5 or .5
 const MAX_SHARE = 10; // the most times one voice is named when weights become repeats
 
 /** Whether `voice` mixes voices: two or more names joined by + or a comma. */
@@ -56,7 +58,8 @@ export function isBlend(voice) {
 
 /**
  * The voices in a blend with their weights, merged by name, in order: [{ voice, weight }], or null
- * for anything that isn't a blend in one of the two forms (a single voice, or + and commas mixed).
+ * for anything that isn't a blend in one of the two forms (a single voice, or + and commas mixed) or
+ * has a weight that isn't a number above nothing ("a(0)+b", "a(x)+b"): Narro doesn't rewrite those.
  */
 export function blendParts(voice) {
   const text = String(voice ?? '').trim();
@@ -65,7 +68,7 @@ export function blendParts(voice) {
   for (const piece of text.split(text.includes('+') ? '+' : ',')) {
     const match = WEIGHTED.exec(piece.trim());
     const name = (match ? match[1] : piece).trim();
-    const weight = match ? Number(match[2]) : 1;
+    const weight = match ? Number(WEIGHT.exec(match[2])?.[1] ?? NaN) : 1;
     if (!name || !(weight > 0)) return null;
     const known = parts.find((part) => part.voice === name);
     if (known) known.weight += weight;
@@ -100,8 +103,8 @@ function wholeShares(weights) {
 
 /**
  * The voice to send to a server whose blend style is `style` (see BLEND_STYLES): a blend written the
- * other way is rewritten, keeping its proportions as near as whole numbers allow; anything else,
- * including a blend already written this way, is sent as it is.
+ * other way is rewritten, keeping its proportions (with commas, as near as whole numbers allow);
+ * anything else, including a blend already written this way, is sent as it is.
  */
 export function serverVoice(voice, style) {
   const separator = SEPARATORS[style];
@@ -109,16 +112,26 @@ export function serverVoice(voice, style) {
   const parts = blendParts(voice);
   if (!parts) return voice;
   if (parts.length === 1) return parts[0].voice;
-  const shares = wholeShares(parts.map((part) => part.weight));
-  if (style === 'comma') return parts.flatMap((part, i) => Array(shares[i]).fill(part.voice)).join(',');
-  const even = shares.every((share) => share === shares[0]);
-  return parts.map((part, i) => (even ? part.voice : `${part.voice}(${shares[i]})`)).join('+');
+  if (style === 'comma') {
+    const shares = wholeShares(parts.map((part) => part.weight));
+    return parts.flatMap((part, i) => Array(shares[i]).fill(part.voice)).join(',');
+  }
+  // Weights after +, exactly: a voice named eleven times is af_x(11), with no cap as repeats have.
+  const weights = parts.map((part) => part.weight);
+  if (weights.every((weight) => weight === weights[0])) return parts.map((part) => part.voice).join('+');
+  const common = weights.every(Number.isInteger) ? weights.reduce(gcd) : 1;
+  return parts.map((part) => `${part.voice}(${part.weight / common})`).join('+');
 }
 
-/** The other blend style to suggest when a server turns down `sent`, a blend: 'plus' or 'comma', or null. */
+/**
+ * The other blend style to try when a server turns down `sent`: 'comma' for a blend joined with +,
+ * 'plus' for one joined with commas, or null when there's no other way Narro would write it (a
+ * single voice, or a blend it doesn't rewrite).
+ */
 export function otherBlendStyle(sent) {
-  if (!isBlend(sent)) return null;
-  return String(sent).includes('+') ? 'comma' : 'plus';
+  if (!blendParts(sent)) return null;
+  const style = String(sent).includes('+') ? 'comma' : 'plus';
+  return serverVoice(sent, style) === sent ? null : style;
 }
 
 /**

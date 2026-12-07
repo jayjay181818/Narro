@@ -70,13 +70,13 @@ test('the spending limit: its own codes and cards, a free voice and Usage & spen
   assert.deepEqual(unchecked.actions.map((a) => a.action), ['retry', 'free-voice', 'usage-settings']);
 });
 
-test('every category has advice, and actions only from retry, settings, usage-settings and free-voice', () => {
+test('every category has advice, and actions only from retry, settings, voice-settings, usage-settings and free-voice', () => {
   for (const category of ERROR_CATEGORIES) {
     const advice = recoveryFor(category, { engine: 'openai', name: 'OpenAI' });
     assert.ok(['error', 'lock', 'info'].includes(advice.tone), category);
     assert.ok(advice.title, category);
     for (const { action, label } of advice.actions) {
-      assert.ok(['retry', 'settings', 'usage-settings', 'free-voice'].includes(action), `${category}: ${action}`);
+      assert.ok(['retry', 'settings', 'voice-settings', 'usage-settings', 'free-voice'].includes(action), `${category}: ${action}`);
       assert.ok(label);
     }
   }
@@ -160,9 +160,9 @@ test('a voice blend the server turned down: its own category, and advice to chan
   assert.equal(classifyError({ code: 'voice-blend', status: 400 }), 'voice-blend');
   assert.ok(ERROR_CODES.includes('voice-blend'), 'the code may cross to the page');
   const advice = recoveryFor('voice-blend', { engine: 'localServer', name: 'your server' });
-  assert.equal(advice.title, "Your server didn't accept the voice blend");
-  assert.match(advice.body, /Kokoro-FastAPI with \+/);
-  assert.match(advice.body, /LocalAI .* with commas/);
-  assert.deepEqual(advice.actions.map((a) => a.action), ['settings', 'retry', 'free-voice']);
-  assert.equal(advice.actions[0].label, 'Change voice blends in settings');
+  assert.equal(advice.title, "Your server couldn't read this voice blend");
+  assert.match(advice.body, /^It may join the voices in a blend another way/, 'a possible cause, not a verdict');
+  assert.match(advice.body, /LocalAI .* commas, Kokoro-FastAPI uses \+/);
+  assert.deepEqual(advice.actions.map((a) => a.action), ['voice-settings', 'retry', 'free-voice'], 'Voices, where the setting is, first');
+  assert.equal(advice.actions[0].label, 'Check voice blends in settings');
 });

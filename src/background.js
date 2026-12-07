@@ -154,7 +154,7 @@ async function backupShown(tabId, settings, voice) {
 }
 
 // Parts of the settings page the player may open it at.
-const OPTION_SECTIONS = ['fallbacks', 'usage'];
+const OPTION_SECTIONS = ['fallbacks', 'usage', 'voices'];
 
 // Who receives the text, and about what it costs, before a backup that may cost money reads.
 const consent = (voice) => consentFacts(voice, { costs: MODELS.cost });
@@ -517,7 +517,8 @@ async function handleFromTab(msg, tabId, title) {
       await stopSpeech();
       return { ok: true };
     case 'open-options':
-      // `section`: a part of the settings to open at (the player's "Fallback settings").
+      // `section`: a part of the settings to open at (the player's "Fallback settings", or Voices for
+      // a voice blend a server turned down).
       if (OPTION_SECTIONS.includes(msg.section)) await chrome.tabs.create({ url: chrome.runtime.getURL(`options.html#${msg.section}`) });
       else chrome.runtime.openOptionsPage();
       return { ok: true };
