@@ -99,9 +99,9 @@ body { font-family: Inter, sans-serif; color: var(--ink); -webkit-font-smoothing
 </style></head>
 <body>
 
-<template id="logo"><svg class="logo" viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#1a1917"/><g fill="#4fb56e">
-  <rect class="b0" x="18" y="35" width="10" height="30" rx="5"/><rect class="b1" x="36" y="22" width="10" height="56" rx="5"/>
-  <rect class="b2" x="54" y="30" width="10" height="40" rx="5"/><rect class="b3" x="72" y="40" width="10" height="20" rx="5"/></g></svg></template>
+<template id="logo"><svg class="logo" viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#1a1917"/><rect x="21" y="14" width="58" height="72" rx="10" fill="#4fb56e"/><g fill="#1a1917">
+  <rect class="b0" x="30" y="27" width="5" height="13" rx="2.5"/><rect class="b1" x="38" y="22" width="5" height="23" rx="2.5"/><rect class="b2" x="46" y="28" width="5" height="11" rx="2.5"/>
+  <rect x="55" y="31" width="15" height="5" rx="2.5"/><rect x="30" y="51" width="40" height="5" rx="2.5"/><rect x="30" y="61" width="40" height="5" rx="2.5"/><rect x="30" y="71" width="25" height="5" rx="2.5"/></g></svg></template>
 
 <!-- 1. Intro -->
 <section class="scene" id="intro">
@@ -251,12 +251,12 @@ function render(t) {
     el.style.zIndex = i;
   });
 
-  // Intro: logo bars pulse like a voice, text rises in.
+  // Intro: the sound wave on the logo's page pulses like a voice, text rises in.
   const ti = t - S.intro[0];
   document.querySelectorAll('#intro .logo rect[class]').forEach((r, i) => {
-    const base = [30, 56, 40, 20][i];
+    const base = [13, 23, 11][i];
     const h = base * (0.75 + 0.25 * Math.sin(ti * 7 + i * 1.3));
-    r.setAttribute('height', h); r.setAttribute('y', 50 - h / 2);
+    r.setAttribute('height', h); r.setAttribute('y', 33.5 - h / 2);
   });
   rise($('#intro .brand'), t, 0.1, 30);
   rise($('#intro .tagline'), t, 0.6);
@@ -352,9 +352,9 @@ function render(t) {
   rise($('#outro .sub'), t, o0 + 0.5);
   rise($('#outro .cta'), t, o0 + 0.8);
   document.querySelectorAll('#outro .logo rect[class]').forEach((r, i) => {
-    const base = [30, 56, 40, 20][i];
+    const base = [13, 23, 11][i];
     const h = base * (0.75 + 0.25 * Math.sin((t - o0) * 7 + i * 1.3));
-    r.setAttribute('height', h); r.setAttribute('y', 50 - h / 2);
+    r.setAttribute('height', h); r.setAttribute('y', 33.5 - h / 2);
   });
 }
 window.render = render;
