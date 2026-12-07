@@ -190,8 +190,10 @@ Open **Settings → Shortcuts & help** to see the keyboard controls. Change Chro
 
 An unpacked extension doesn't update itself. Narro tells you when a new version is out: the
 popup shows a line, and the settings page a notice with what's new and how to update. **Not now**
-hides it until a newer version comes out, and you can turn the check off in **Shortcuts & help**
-(see [Privacy](#privacy)). See the [changelog](CHANGELOG.md) for what each version changes.
+hides it until a newer version comes out. Under **Updates** in **Shortcuts & help** you can check
+at once or turn the check off (see [Privacy](#privacy)). Experimental releases, marked
+**Pre-release** on GitHub, aren't announced. See the [changelog](CHANGELOG.md) for what each
+version changes.
 
 - **From a release:** download the new zip and unzip it over the same folder, replacing its files.
 - **From a build:** pull the changes and build again:
@@ -233,13 +235,15 @@ to keep Narro loaded: it only works while developer mode is on.
   A saved server's key is imported only for a server at the address it was entered for.
 - **Error reports.** **Copy details** copies the report shown in the player. It includes the extension and browser versions, platform, engine and error category. Custom voice names, page content, URLs, keys and the server's response stay out of the copied report.
 - **New versions.** A copy loaded unpacked (from a release zip or a build) asks GitHub for the
-  latest release's version number once a day, when you open the popup or the settings page. The
-  request carries no key, cookies or anything about you or what you read. Like any web request,
-  GitHub sees your IP address and browser, and Chrome adds Narro's extension ID as the request's
-  origin (for an unpacked copy, the ID comes from the folder it's loaded from). Narro keeps only when it last asked and the latest version and its
-  release page, on this computer, never in a backup or in sync. Turn it off with **Tell me when a
-  new version is out** in **Shortcuts & help**, and nothing is asked at all. A copy installed from
-  a store updates itself and never asks.
+  newest release's version number about once a day, when you open the popup or the settings page,
+  but not on the day it's installed or updated. GitHub sees your IP address and browser, as any
+  website does. The request carries nothing else: no key, cookies or page address, and not Narro's
+  extension ID, which for an unpacked copy comes from the folder it's loaded from. It's sent from a
+  sandboxed page, so Chrome names no extension as its origin. Narro keeps, on this computer and never
+  in a backup or in sync, when it last asked, the version that asked, the newest version found, and
+  any version you put off with **Not now**. Turn it off with **Tell me when a new version is out** in
+  **Shortcuts & help**, and nothing is asked unless you press **Check now**. A copy installed from a
+  store updates itself and never asks.
 - **Narro has no analytics, accounts or servers of its own**.
 
 ## Kindle Cloud Reader

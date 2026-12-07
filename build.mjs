@@ -67,7 +67,7 @@ cpSync('manifest.json', `${out}/manifest.json`);
 for (const f of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) cpSync(f, `${out}/${f}`);
 cpSync('icons', `${out}/icons`, { recursive: true });
 cpSync('src/fonts', `${out}/fonts`, { recursive: true });
-for (const f of ['offscreen.html', 'options.html', 'options.css', 'reading-display.css', 'popup.html', 'popup.css', 'ui.css', 'voice-picker.css', 'reader.html', 'reader.css', 'queue.css', 'export.css']) cpSync(`src/${f}`, `${out}/${f}`);
+for (const f of ['offscreen.html', 'update-frame.html', 'options.html', 'options.css', 'reading-display.css', 'popup.html', 'popup.css', 'ui.css', 'voice-picker.css', 'reader.html', 'reader.css', 'queue.css', 'export.css']) cpSync(`src/${f}`, `${out}/${f}`);
 // The reader view's typefaces, regular and bold, with their licences: Atkinson Hyperlegible (Latin
 // and Latin Extended) and OpenDyslexic (Latin).
 const FONTS = [
@@ -110,6 +110,9 @@ const common = { bundle: true, target: 'chrome116', logLevel: 'info', legalComme
 const contexts = await Promise.all([
   // Content scripts can't be modules.
   esbuild.context({ ...common, entryPoints: ['src/content.js'], outfile: `${out}/content.js`, format: 'iife' }),
+  // The sandboxed page that asks GitHub for the latest release has an opaque origin, from which a
+  // module script would be a cross-origin load: a classic script it is.
+  esbuild.context({ ...common, entryPoints: ['src/update-frame.js'], outdir: out, format: 'iife' }),
   esbuild.context({ ...common, entryPoints: ['src/background.js', 'src/options.js', 'src/popup.js', 'src/reader.js'], outdir: out, format: 'esm' }),
   esbuild.context({ ...common, entryPoints: ['src/offscreen.js'], outdir: out, format: 'esm' }),
   esbuild.context({ ...common, entryPoints: ['src/pdf-extract.js'], outdir: out, format: 'esm', minify: true }),

@@ -394,11 +394,15 @@ function setUpPageTools() {
 function setUpUpdateLine() {
   const line = $('#update-line');
   const link = $('#update-link');
+  let first = true;
   const notice = followUpdateNotice({
     chrome,
     getSettings,
     show(found) {
       line.hidden = !found;
+      // Found by a check while the popup is open, it's said too; what was known as it opened is just there.
+      $('#update-said').textContent = found && !first ? `Narro ${found.latest} is out.` : '';
+      first = false;
       if (!found) return;
       link.textContent = `Narro ${found.latest} is out`;
       link.href = found.url;

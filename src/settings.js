@@ -106,8 +106,9 @@ export const DEFAULT_SETTINGS = {
     warnAt: 0.8,
     whenReached: 'warn',
   },
-  // Say when a newer release is out (update-check.js): once a day, as the popup or the settings page
-  // opens, a copy not installed from a store asks GitHub for the latest version number. Off: never asks.
+  // Say when a newer release is out (update-check.js): about once a day, as the popup or the settings
+  // page opens, a copy not installed from a store asks GitHub for the newest version number. Off: it
+  // asks only when Check now is pressed.
   notifyUpdates: true,
 };
 

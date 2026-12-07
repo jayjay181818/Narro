@@ -2,38 +2,50 @@
 //
 // Narro is mostly installed from a release zip and loaded unpacked, and an unpacked extension never
 // updates. So when the popup or the settings page opens, at most once a day, Narro asks GitHub's
-// public API for the latest release's version number, and the page says when it's newer than this
-// copy. Nothing else asks: no timers, no alarms, nothing in the service worker.
+// public API for the latest release, and the page says when it's newer than this copy. Nothing else
+// asks: no timers, no alarms, nothing in the service worker.
 //
 // - Only a copy that wasn't installed from a store asks: a store install (its manifest has an
 //   update_url) updates itself.
-// - Only when the person hasn't turned it off (settings.notifyUpdates, in Shortcuts & help).
-// - The request carries no key, no cookies and nothing about the person or what they read: a plain
-//   GET of RELEASES.api, as any web request, so GitHub sees the computer's address.
-// - What comes back is trusted for two things only, each checked: a version of the form X.Y.Z (or
-//   vX.Y.Z) and a release page at RELEASES.page. Anything else is ignored.
-// - A failure of any kind (offline, a rate limit, an answer that doesn't pass) is silent and counts as
-//   that day's check: the time is stored before the request is made.
+// - Only when the person hasn't turned it off (settings.notifyUpdates, in Shortcuts & help), read
+//   again just before asking. **Check now**, in the same place, asks at once whatever the switch says.
+// - Never on the day a version first opens. A new install or an update starts its day then, so the
+//   first check comes a day later, by which time the switch may have been turned off.
+// - The request is made from update-frame.html, a sandboxed page whose origin is opaque, so Chrome
+//   sends it with `Origin: null`. From the popup or the settings page it would carry
+//   `chrome-extension://<id>`, and an unpacked copy's ID comes from the folder it's loaded from. It's
+//   a GET with no key, cookies, referrer or headers of Narro's own: GitHub sees the computer's
+//   address and browser, as with any request, and nothing else.
+// - Of the answer, only the tag is used: when it's vX.Y.Z (or X.Y.Z), and the answer says the
+//   release is neither a draft nor a pre-release. The release page's address is made here, from
+//   RELEASES.tag and that tag; any address in the answer is ignored.
+// - A failure of any kind (offline, a rate limit, an answer that doesn't pass) is silent and counts
+//   as that day's check: the time is stored before asking. The release already known is kept.
 // - "Not now" hides the notice until a version newer than the one dismissed comes out.
 //
 // The state is its own item in chrome.storage.local (UPDATE_KEY), never in the settings, so it's
-// never in a backup or in Chrome sync: { checkedAt, latest: { version, url } | null, dismissed }.
+// never in a backup or in Chrome sync: { checkedAt, seen, latest: { version, tag } | null, dismissed },
+// where `seen` is the version of Narro that made the last check (or started the day).
 
 import { withLock } from './locks.js';
 
 /** The one place the repository is named: where releases come from, and where people read about them. */
 export const RELEASES = Object.freeze({
-  // GitHub's latest release, drafts and prereleases left out. No key, so 60 requests an hour an address.
+  // GitHub's latest release: drafts and pre-releases left out. No key, so 60 requests an hour an address.
   api: 'https://api.github.com/repos/jayjay181818/Narro/releases/latest',
-  // A release page must be under this.
-  page: 'https://github.com/jayjay181818/Narro/releases/',
+  // A release's page is this and its tag.
+  tag: 'https://github.com/jayjay181818/Narro/releases/tag/',
   howToUpdate: 'https://github.com/jayjay181818/Narro#updating',
 });
 
 export const UPDATE_KEY = 'updateCheck'; // chrome.storage.local
 export const CHECK_EVERY = 24 * 60 * 60 * 1000;
+/** The key of update-frame.html's one message to the page that framed it. */
+export const FRAME_ANSWER = 'narroLatestRelease';
+export const FRAME_PAGE = 'update-frame.html';
 const LOCK = 'narro-update-check';
-const TIMEOUT = 10_000;
+// The frame gives up on GitHub after 10 seconds (update-frame.js); the page waits a little longer.
+const FRAME_TIMEOUT = 12_000;
 
 // --- Versions ---
 
@@ -61,43 +73,32 @@ const versionText = (version) => version.join('.');
 
 // --- What GitHub says ---
 
-/** A release page's address, if it's an https page under RELEASES.page on github.com (no port, user, query or fragment), else null. */
-export function releasePage(address) {
-  if (typeof address !== 'string' || address.length > 300) return null;
-  let url;
-  try {
-    url = new URL(address);
-  } catch {
-    return null;
-  }
-  const allowed = new URL(RELEASES.page);
-  if (url.protocol !== 'https:' || url.hostname !== allowed.hostname || url.port || url.username || url.password || url.search || url.hash) return null;
-  if (!url.pathname.startsWith(allowed.pathname) || url.pathname.length === allowed.pathname.length) return null;
-  return url.href;
-}
+/** A release's page, for a tag that parseVersion takes: made from RELEASES.tag, never from an answer. */
+export const releasePage = (tag) => `${RELEASES.tag}${encodeURIComponent(tag)}`;
 
 /**
- * The latest release in an answer from RELEASES.api: { version: 'X.Y.Z', url }, or null when it isn't
- * one Narro can use (not an object, a draft or prerelease, a tag not X.Y.Z, a page elsewhere).
+ * The latest release in an answer from RELEASES.api: { version: 'X.Y.Z', tag }, the tag exactly as
+ * GitHub gives it, or null when it isn't one Narro can use: not an object, a tag not X.Y.Z, or a
+ * release the answer doesn't say outright is neither a draft nor a pre-release.
  */
 export function releaseFrom(answer) {
   if (!answer || typeof answer !== 'object' || Array.isArray(answer)) return null;
-  if (answer.draft === true || answer.prerelease === true) return null;
+  if (answer.draft !== false || answer.prerelease !== false) return null;
   const version = parseVersion(answer.tag_name);
-  const url = releasePage(answer.html_url);
-  return version && url ? { version: versionText(version), url } : null;
+  return version ? { version: versionText(version), tag: answer.tag_name } : null;
 }
 
 // --- The stored state ---
 
-/** The stored state, each part checked again (storage can hold anything): { checkedAt, latest, dismissed }. */
+/** The stored state, each part checked again (storage can hold anything): { checkedAt, seen, latest, dismissed }. */
 export function readState(raw) {
   const state = raw && typeof raw === 'object' ? raw : {};
   const checkedAt = Number.isFinite(state.checkedAt) ? state.checkedAt : 0;
+  const seen = typeof state.seen === 'string' && /^\d{1,6}(\.\d{1,6}){0,3}$/.test(state.seen) ? state.seen : '';
   const latest = state.latest && typeof state.latest === 'object'
-    ? releaseFrom({ tag_name: state.latest.version, html_url: state.latest.url }) : null;
-  const dismissed = parseVersion(state.dismissed) ? state.dismissed : '';
-  return { checkedAt, latest, dismissed };
+    ? releaseFrom({ tag_name: state.latest.tag, draft: false, prerelease: false }) : null;
+  const dismissed = parseVersion(state.dismissed) ? versionText(parseVersion(state.dismissed)) : '';
+  return { checkedAt, seen, latest, dismissed };
 }
 
 async function loadState(storage) {
@@ -107,10 +108,13 @@ async function loadState(storage) {
 /** Whether this copy came from a store, which updates it itself. */
 export const fromStore = (manifest) => typeof manifest?.update_url === 'string' && manifest.update_url !== '';
 
-/** Whether the notice applies to this copy at all: not from a store, and not turned off. */
-export const watching = ({ manifest, settings }) => !!manifest && !fromStore(manifest) && settings?.notifyUpdates !== false;
+/** Whether this copy asks at all: one of Narro's pages, with a version, and not from a store. */
+export const asks = (manifest) => !!ownVersion(manifest) && !fromStore(manifest);
 
-/** Whether the day's check is due at `now`: never made, made a day ago or more, or stamped in the future (the clock went back). */
+/** Whether the notice applies: a copy that asks, with the switch on. */
+export const watching = ({ manifest, settings }) => asks(manifest) && settings?.notifyUpdates !== false;
+
+/** Whether the day's check is due at `now`: made a day ago or more, or stamped in the future (the clock went back). */
 export function checkDue(state, now) {
   const since = now - state.checkedAt;
   return !state.checkedAt || since < 0 || since >= CHECK_EVERY;
@@ -128,71 +132,128 @@ export function noticeFor({ state, manifest, settings }) {
   if (!current || !latest || compareVersions(latest, current) <= 0) return null;
   const dismissed = parseVersion(state.dismissed);
   if (dismissed && compareVersions(latest, dismissed) <= 0) return null;
-  return { latest: versionText(latest), current: versionText(current), url: state.latest.url };
+  return { latest: versionText(latest), current: versionText(current), url: releasePage(state.latest.tag) };
 }
 
 /**
- * Asks GitHub for the latest release when the day's check is due, and stores what it says. The time
- * is stored before asking, under a lock, so pages opening together ask once, and a failure, or a page
- * closed before the answer, still counts as the day's check. A failure keeps the release already known.
- * Never throws. Resolves with the state as stored afterwards (or as it was, when nothing was asked).
+ * Asks GitHub when the day's check is due, or at once for Check now (`asked`), and stores what it
+ * says. Resolves with { result, state }, the state as stored afterwards, and never throws. The result:
+ * - 'off': this copy doesn't ask, or (unless `asked`) the switch is off. Nothing stored.
+ * - 'started': the first time this version opens. The day starts now; nothing is asked.
+ * - 'waiting': the day's check was made less than a day ago.
+ * - 'newer' or 'current': GitHub answered, and the release is newer than this copy, or isn't.
+ * - 'failed': no answer Narro can use. The release already known is kept.
+ * - 'overtaken': another check stamped the time since this one asked, and only its answer counts.
+ *
+ * The time is stored, under a lock, before asking: pages opening together ask once, and a failure,
+ * or a page closed before the answer, still counts as the day's check. `getSettings` is read under
+ * that lock, so a switch turned off while this check waited its turn is obeyed. `ask()` resolves
+ * with GitHub's answer, or null (askThroughFrame, on a page).
  */
-export async function checkForUpdate({ storage, manifest, settings, fetch = globalThis.fetch, now = Date.now(), locks, timeout = TIMEOUT } = {}) {
+export async function checkForUpdate({ storage, manifest, getSettings, ask, at = Date.now(), asked = false, locks } = {}) {
   try {
-    if (!watching({ manifest, settings })) return null;
-    const due = await withLock(LOCK, async () => {
+    if (!asks(manifest)) return { result: 'off', state: null };
+    const version = String(manifest.version);
+    const early = await withLock(LOCK, async () => {
       const state = await loadState(storage);
-      if (!checkDue(state, now)) return null;
-      await storage.set({ [UPDATE_KEY]: { ...state, checkedAt: now } });
-      return true;
+      if (!asked) {
+        if ((await getSettings())?.notifyUpdates === false) return { result: 'off', state };
+        if (state.seen !== version) {
+          const started = { ...state, checkedAt: at, seen: version };
+          await storage.set({ [UPDATE_KEY]: started });
+          return { result: 'started', state: started };
+        }
+        if (!checkDue(state, at)) return { result: 'waiting', state };
+      }
+      await storage.set({ [UPDATE_KEY]: { ...state, checkedAt: at, seen: version } });
+      return null;
     }, locks);
-    if (!due) return await loadState(storage);
-    const release = await askGitHub(fetch, timeout);
-    if (!release) return await loadState(storage);
+    if (early) return early;
+    const release = releaseFrom(await Promise.resolve().then(ask).catch(() => null));
     return await withLock(LOCK, async () => {
       const state = await loadState(storage);
+      // The clock moved back, or Check now was pressed, while this check waited for its answer: the
+      // later stamp's check writes, and this answer, maybe older, is dropped.
+      if (state.checkedAt !== at) return { result: 'overtaken', state };
+      if (!release) return { result: 'failed', state };
       const next = { ...state, latest: release };
       await storage.set({ [UPDATE_KEY]: next });
-      return next;
+      const newer = compareVersions(parseVersion(release.version), ownVersion(manifest)) > 0;
+      return { result: newer ? 'newer' : 'current', state: next };
     }, locks);
   } catch {
-    return null;
+    return { result: 'failed', state: null };
   }
 }
 
-// The latest release, or null for any failure: a GET with no credentials and no headers of its own
-// (so no preflight), given up after `timeout`.
-async function askGitHub(fetch, timeout) {
-  const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), timeout);
-  try {
-    const response = await fetch(RELEASES.api, { method: 'GET', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: stop.signal });
-    if (!response?.ok) return null;
-    return releaseFrom(await response.json());
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
+/**
+ * What Check now found, from checkForUpdate's { result, state }: { found: 'newer', latest, url } when
+ * the latest release known is newer than this copy (dismissed or not), { found: 'current' } when it
+ * isn't, or { found: 'failed' } when GitHub gave no usable answer. Overtaken by a later check, it
+ * tells what's known so far.
+ */
+export function checkedNow({ result, state } = {}, manifest) {
+  const latest = state?.latest;
+  if (result === 'failed' || result === 'off' || !latest) return { found: 'failed' };
+  const current = ownVersion(manifest);
+  if (current && compareVersions(parseVersion(latest.version), current) > 0) {
+    return { found: 'newer', latest: latest.version, url: releasePage(latest.tag) };
   }
+  return { found: 'current' };
 }
 
-/** "Not now": hides the notice for `version` and anything older. */
+/** "Not now": hides the notice for `version` and anything older. A later version dismissed (on another page, say) stays dismissed. */
 export async function dismissUpdate(storage, version, { locks } = {}) {
-  if (!parseVersion(version)) return;
+  const dismissing = parseVersion(version);
+  if (!dismissing) return;
   await withLock(LOCK, async () => {
     const state = await loadState(storage);
-    await storage.set({ [UPDATE_KEY]: { ...state, dismissed: version } });
+    const already = parseVersion(state.dismissed);
+    if (already && compareVersions(already, dismissing) >= 0) return;
+    await storage.set({ [UPDATE_KEY]: { ...state, dismissed: versionText(dismissing) } });
   }, locks);
 }
 
 // --- On a page ---
 
 /**
- * Follows the notice for a page: calls `show(notice | null)` with what's stored at once, checks if the
- * day's check is due, and calls it again whenever the state or the setting changes (in this page or
- * another). `getSettings()` gives the settings as they are now. Returns { dismiss() }.
+ * Asks GitHub from update-frame.html: frames it out of sight, takes its one message (or nothing,
+ * after `timeout`), and removes it. Resolves with the answer it passed back, or null.
  */
-export function followUpdateNotice({ chrome, getSettings, show, now = () => Date.now(), fetch = globalThis.fetch }) {
+export function askThroughFrame({ document = globalThis.document, chrome = globalThis.chrome, timeout = FRAME_TIMEOUT } = {}) {
+  return new Promise((resolve) => {
+    const view = document.defaultView;
+    const frame = document.createElement('iframe');
+    frame.hidden = true;
+    frame.tabIndex = -1;
+    frame.setAttribute('aria-hidden', 'true');
+    let timer;
+    const heard = (event) => {
+      // Only the frame made here, whose origin is opaque, is listened to.
+      if (event.source !== frame.contentWindow || event.origin !== 'null') return;
+      const data = event.data;
+      done(data && typeof data === 'object' && FRAME_ANSWER in data ? data[FRAME_ANSWER] : null);
+    };
+    function done(answer) {
+      clearTimeout(timer);
+      view.removeEventListener('message', heard);
+      frame.remove();
+      resolve(answer ?? null);
+    }
+    view.addEventListener('message', heard);
+    timer = setTimeout(() => done(null), timeout);
+    frame.src = chrome.runtime.getURL(FRAME_PAGE);
+    document.body.append(frame);
+  });
+}
+
+/**
+ * Follows the notice for a page: calls `show(notice | null)` with what's stored at once, makes the
+ * day's check if it's due, and calls it again whenever the state or the setting changes (in this page
+ * or another). `getSettings()` gives the settings as they are now. Returns { ready, asks, fromStore,
+ * dismiss(), checkNow() }; checkNow resolves with checkForUpdate's result.
+ */
+export function followUpdateNotice({ chrome, document = globalThis.document, getSettings, show, now = () => Date.now(), ask = () => askThroughFrame({ document, chrome }) }) {
   const storage = chrome?.storage?.local;
   let manifest = null;
   try {
@@ -207,12 +268,13 @@ export function followUpdateNotice({ chrome, getSettings, show, now = () => Date
     shown = notice;
     show(notice);
   };
-  const check = async () => {
-    if (!storage || !manifest) return;
-    await checkForUpdate({ storage, manifest, settings: await getSettings(), fetch, now: now() });
+  const check = async (asked = false) => {
+    if (!storage || !manifest) return { result: 'off', state: null };
+    const done = await checkForUpdate({ storage, manifest, getSettings, ask, at: now(), asked });
     await draw();
+    return done;
   };
-  const ready = draw().catch(() => {}).then(check).catch(() => {});
+  const ready = draw().catch(() => {}).then(() => check()).catch(() => {});
   chrome?.storage?.onChanged?.addListener((changes, area) => {
     if (area !== 'local') return;
     if (UPDATE_KEY in changes) draw().catch(() => {});
@@ -226,9 +288,11 @@ export function followUpdateNotice({ chrome, getSettings, show, now = () => Date
   });
   return {
     ready,
+    asks: asks(manifest),
     fromStore: fromStore(manifest),
     dismiss: async () => {
       if (shown) await dismissUpdate(storage, shown.latest);
     },
+    checkNow: () => check(true),
   };
 }

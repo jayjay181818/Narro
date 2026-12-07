@@ -40,7 +40,7 @@ import { backupsSection } from './backup-section.js';
 import { icon, addRevealButtons, fillChoices, updateRangeFill, rateText } from './ui.js';
 import { openVoicePicker } from './voice-picker.js';
 import { followVoicePickerRequests } from './voice-picker-request.js';
-import { followUpdateNotice, RELEASES } from './update-check.js';
+import { followUpdateNotice, checkedNow, RELEASES } from './update-check.js';
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -1287,14 +1287,18 @@ function bindFields() {
 
 // --- A newer release (update-check.js), for a copy loaded from a zip or a build ---
 
-// The banner over the sections, and Shortcuts & help's switch: a store install updates itself, so it
-// has no switch, just a word on why.
+// The banner over the sections, and Shortcuts & help's Updates: the switch, Check now and how to
+// update. A store install updates itself, so it has none of them, just a word on why.
 function setUpUpdateNotice() {
+  let first = true;
   const notice = followUpdateNotice({
     chrome,
     getSettings,
     show(found) {
       $('#update-notice').hidden = !found;
+      // Found by a check while the page is open, it's said too; what was known as it opened is just there.
+      $('#update-said').textContent = found && !first ? `Narro ${found.latest} is out.` : '';
+      first = false;
       if (!found) return;
       $('#update-text').textContent = `Narro ${found.latest} is out. You have ${found.current}.`;
       $('#update-whats-new').href = found.url;
@@ -1302,19 +1306,43 @@ function setUpUpdateNotice() {
   });
   $('#update-icon').innerHTML = icon('download');
   for (const link of $$('[data-link=how-to-update]')) link.href = RELEASES.howToUpdate;
-  let version = '';
+  let manifest = null;
   try {
-    version = chrome.runtime.getManifest().version;
+    manifest = chrome.runtime.getManifest();
   } catch {} // not one of Narro's pages
-  $('#update-version').textContent = version ? `You have Narro ${version}.` : '';
-  $('#update-switch').hidden = notice.fromStore;
-  $('#update-how').hidden = notice.fromStore;
+  $('#update-version').textContent = manifest?.version ? `You have Narro ${manifest.version}.` : '';
+  $('#update-asks').hidden = !notice.asks;
   $('#update-store-note').hidden = !notice.fromStore;
   $('#update-later').addEventListener('click', () => {
     // Focus stays on the page, at the top of the section, rather than falling to the body.
     $('#update-notice').hidden = true;
     $('#content').focus();
     notice.dismiss().catch(() => {});
+  });
+
+  // Check now: asks at once, switch on or off, and says what it found here. "Not now" is left as it
+  // was: a version put off stays off the banner, though it's named here.
+  const button = $('#update-check');
+  const status = $('#update-check-status');
+  let checking = false;
+  button.addEventListener('click', async () => {
+    if (checking) return;
+    // Not disabled while it asks, which would drop the focus: it's marked busy and ignores presses.
+    checking = true;
+    button.setAttribute('aria-disabled', 'true');
+    status.textContent = 'Checking…';
+    try {
+      const found = checkedNow(await notice.checkNow(), manifest);
+      if (found.found === 'newer') {
+        const link = Object.assign(document.createElement('a'), { href: found.url, target: '_blank', rel: 'noopener', textContent: "What's new" });
+        status.replaceChildren(`Narro ${found.latest} is out. `, link);
+      } else {
+        status.textContent = found.found === 'current' ? 'You have the newest version.' : "Couldn't reach GitHub. Try again later.";
+      }
+    } finally {
+      checking = false;
+      button.removeAttribute('aria-disabled');
+    }
   });
 }
 

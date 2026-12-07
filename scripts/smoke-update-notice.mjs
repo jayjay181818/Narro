@@ -1,15 +1,19 @@
-// Real-Chrome check of the notice that a newer release is out (update-check.js), with GitHub faked
-// by request interception: nothing reaches GitHub (every other host name resolves to nothing anyway,
-// see smoke-kit.mjs), and the answer is the one given here.
+// Real-Chrome check of the notice that a newer release is out (update-check.js, update-frame.js), with
+// GitHub faked by request interception: nothing reaches GitHub (every other host name resolves to
+// nothing anyway, see smoke-kit.mjs), and the answer is the one given here.
 //
 // What it covers:
-// - A copy loaded unpacked asks GitHub once, with no cookies, and the settings page shows the notice
-//   ("Narro X is out. You have Y.", What's new, How to update, Not now), in light and dark.
+// - A new install asks nothing the day it first opens.
+// - With the day's check due, the request goes from the sandboxed frame: `Origin: null`, and no
+//   header carries the extension's ID, a cookie, a key or a page address. The frame is gone after.
+// - The settings page shows the notice ("Narro X is out. You have Y.", What's new, How to update,
+//   Not now) and says it for screen readers, in light and dark, wide and narrow (no sideways scroll at
+//   390 or 320 pixels). Updates has the switch, Check now (whose answer shows beside it) and How to
+//   update.
 // - The popup shows its line under the footer, and the line moves none of the popup's controls,
 //   whether it's there as the popup opens or comes with an answer after.
-// - "Not now" hides it on both pages, and it stays hidden on opening them again.
-// - Opening the pages again the same day asks nothing.
-// - With the setting off (and the day's check due) nothing is asked at all; switched on, it asks.
+// - "Not now" hides it on both pages, and it stays hidden on opening them again, the same day.
+// - With the switch off (and the day's check due) nothing is asked at all; switched on, it asks.
 // - A store install (a manifest with update_url) asks nothing and has no switch.
 //
 //   node build.mjs && node scripts/smoke-update-notice.mjs [dist] [screenshots-dir]
@@ -19,7 +23,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { copyExtension, launchWithExtension, wait, whenShown, until } from './smoke-kit.mjs';
-import { RELEASES, UPDATE_KEY } from '../src/update-check.js';
+import { RELEASES, UPDATE_KEY, CHECK_EVERY } from '../src/update-check.js';
 
 const dist = resolve(process.argv[2] || 'dist');
 const shots = resolve(process.argv[3] || join(tmpdir(), 'narro-update-shots'));
@@ -31,7 +35,7 @@ const [major, minor] = current.split('.').map(Number);
 const newer = `${major}.${minor + 1}.0`;
 const releaseUrl = `https://github.com/jayjay181818/Narro/releases/tag/v${newer}`;
 
-const asked = []; // every request for RELEASES.api, from any page: { url, credentials, cookie }
+const asked = []; // every request for RELEASES.api, from any page or frame: { url, method, headers, frame }
 const problems = [];
 
 /** A page of Narro's at `path`, with GitHub's API answered here (and every request for it counted). */
@@ -43,12 +47,13 @@ async function openFaked(browser, id, path, { width = 1100, height = 900, scheme
   await page.setRequestInterception(true);
   page.on('request', (request) => {
     if (request.url() !== RELEASES.api) return request.continue();
-    asked.push({ url: request.url(), method: request.method(), headers: request.headers() });
+    asked.push({ url: request.url(), method: request.method(), headers: request.headers(), frame: request.frame()?.url() });
     return request.respond({
       status: 200,
       contentType: 'application/json',
       headers: { 'access-control-allow-origin': '*' },
-      body: JSON.stringify({ tag_name: `v${newer}`, html_url: releaseUrl, draft: false, prerelease: false, name: `Narro ${newer}` }),
+      // GitHub's own address for the release is ignored: Narro makes it from the tag.
+      body: JSON.stringify({ tag_name: `v${newer}`, html_url: 'https://github.com/jayjay181818/Narro/releases/tag/v1.0.0', draft: false, prerelease: false, name: `Narro ${newer}` }),
     });
   });
   await page.goto(`chrome-extension://${id}/${path}`, { waitUntil: 'load' });
@@ -56,15 +61,18 @@ async function openFaked(browser, id, path, { width = 1100, height = 900, scheme
 }
 
 const stored = (page) => page.evaluate(async (key) => (await chrome.storage.local.get(key))[key], UPDATE_KEY);
+const store = (page, value) => page.evaluate((key, state) => chrome.storage.local.set({ [key]: state }), UPDATE_KEY, value);
+// This version's check, made a day ago: the next page to open asks.
+const due = () => ({ checkedAt: Date.now() - CHECK_EVERY - 1000, seen: current, latest: null, dismissed: '' });
 const setNotify = (page, on) => page.evaluate(async (value) => {
   const { settings } = await chrome.storage.local.get('settings');
   await chrome.storage.local.set({ settings: { ...settings, notifyUpdates: value } });
 }, on);
-const forgetCheck = (page) => page.evaluate((key) => chrome.storage.local.remove(key), UPDATE_KEY);
 // Where each of the popup's controls is, to compare with and without the line.
 const controlBoxes = (page) => page.evaluate(() => [...document.querySelectorAll('.popup button, .popup input, .popup select')]
   .filter((el) => !el.closest('#update-line') && el.getClientRects().length)
   .map((el) => { const r = el.getBoundingClientRect(); return `${el.id || el.className}:${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)}x${Math.round(r.height)}`; }));
+const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
 // --- A copy loaded unpacked ---
 const unpacked = await launchWithExtension(dist);
@@ -72,23 +80,33 @@ try {
   console.log(unpacked.version);
   const { browser, id } = unpacked;
 
-  step('settings: one request, no cookies, and the notice');
+  step('a new install: its day starts, nothing asked');
+  const first = await openFaked(browser, id, 'options.html');
+  await until(async () => (await stored(first))?.seen === current, 'the day to start');
+  await wait(500);
+  assert.equal(asked.length, 0, 'nothing asked the day it first opens');
+  await store(first, due());
+  await first.close();
+
+  step('settings: one request, from the sandboxed frame, with nothing that names this copy');
   const settings = await openFaked(browser, id, 'options.html#shortcuts');
   await whenShown(settings, '#update-notice');
   assert.equal(asked.length, 1, 'asked once');
-  assert.equal(asked[0].method, 'GET');
-  assert.equal(asked[0].headers.cookie, undefined, 'no cookies');
-  assert.equal(asked[0].headers.authorization, undefined, 'no key');
-  assert.ok(!asked[0].headers.referer, 'no page address');
-  assert.equal(asked[0].headers.origin, `chrome-extension://${id}`, 'the browser names the extension, as on any request from its pages');
-  console.log(`  sent: GET ${asked[0].url} with ${Object.keys(asked[0].headers).sort().join(', ')}; origin ${asked[0].headers.origin}, referer ${asked[0].headers.referer}`);
+  const [request] = asked;
+  assert.equal(request.method, 'GET');
+  assert.equal(request.frame, `chrome-extension://${id}/update-frame.html`, 'from the frame');
+  assert.equal(request.headers.origin, 'null', 'an opaque origin, not the extension\'s');
+  for (const [name, value] of Object.entries(request.headers)) assert.ok(!value.includes(id), `${name} doesn't carry the extension's ID`);
+  for (const name of ['cookie', 'authorization', 'referer']) assert.ok(!request.headers[name], `no ${name}`);
+  console.log(`  sent: GET ${request.url} with ${Object.keys(request.headers).sort().join(', ')}; origin ${request.headers.origin}`);
+  await until(() => settings.evaluate(() => !document.querySelector('iframe')), 'the frame to go');
   assert.equal(await settings.$eval('#update-text', (el) => el.textContent), `Narro ${newer} is out. You have ${current}.`);
-  assert.equal(await settings.$eval('#update-whats-new', (el) => el.href), releaseUrl);
+  assert.equal(await settings.$eval('#update-whats-new', (el) => el.href), releaseUrl, 'made from the tag');
   assert.deepEqual(await settings.$$eval('#update-notice a, #update-notice button', (els) => els.map((el) => el.textContent.trim())), ["What's new", 'How to update', 'Not now']);
-  assert.equal(await settings.$eval('#update-switch', (el) => el.hidden), false);
+  assert.equal(await settings.$eval('#update-said', (el) => el.textContent), `Narro ${newer} is out.`, 'said for screen readers');
+  assert.equal(await settings.$eval('#update-asks', (el) => el.hidden), false);
   assert.equal(await settings.$eval('[data-key=notifyUpdates]', (el) => el.checked), true);
-  const state = await stored(settings);
-  assert.equal(state.latest.version, newer);
+  assert.equal((await stored(settings)).latest.tag, `v${newer}`);
   await settings.screenshot({ path: join(shots, 'settings-light.png') });
   await settings.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
   await wait(100);
@@ -97,12 +115,45 @@ try {
   const contrast = await settings.$eval('#update-notice', (el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el.querySelector('p')).color]);
   assert.notEqual(contrast[0], contrast[1]);
 
+  step('narrow windows: the banner and Updates wrap, with nothing off the side');
+  for (const width of [390, 320]) {
+    await settings.setViewport({ width, height: 900 });
+    await wait(150);
+    assert.ok(await sideways(settings) <= 0, `no sideways scroll at ${width}px`);
+    const actions = await settings.$$eval('#update-notice .b-actions > *', (els) => els.map((el) => el.getBoundingClientRect().right));
+    assert.ok(actions.every((right) => right <= width), `every action in view at ${width}px`);
+    await settings.screenshot({ path: join(shots, `settings-${width}-dark.png`) });
+  }
+  await settings.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+  await settings.setViewport({ width: 390, height: 900 });
+  await wait(400); // the buttons' colours ease into the light theme
+  await settings.screenshot({ path: join(shots, 'settings-390-light.png') });
+  await settings.setViewport({ width: 1100, height: 900 });
+
+  step('Check now: asks again at once, and says what it found beside the button');
+  await settings.$eval('#update-check', (el) => el.scrollIntoView({ block: 'center' }));
+  await settings.focus('#update-check');
+  await settings.keyboard.press('Enter');
+  await until(async () => (await settings.$eval('#update-check-status', (el) => el.textContent)).startsWith(`Narro ${newer}`), 'the answer');
+  assert.equal(asked.length, 2, 'asked at once, though the day\'s check is done');
+  assert.equal(await settings.$eval('#update-check-status', (el) => el.textContent), `Narro ${newer} is out. What's new`);
+  assert.equal(await settings.$eval('#update-check-status a', (el) => el.href), releaseUrl);
+  assert.equal(await settings.evaluate(() => document.activeElement?.id), 'update-check', 'the focus stays on the button');
+  const updates = await settings.$('#update-asks');
+  await updates.evaluate((el) => el.closest('.group').scrollIntoView({ block: 'center' }));
+  await (await updates.evaluateHandle((el) => el.closest('.group'))).screenshot({ path: join(shots, 'updates-light.png') });
+  await settings.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+  await wait(100);
+  await (await updates.evaluateHandle((el) => el.closest('.group'))).screenshot({ path: join(shots, 'updates-dark.png') });
+  await settings.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+
   step('popup: the line under the footer, and no control moved by it');
   const popup = await openFaked(browser, id, 'popup.html', { width: 420, height: 900 });
   await whenShown(popup, '#update-line');
-  assert.equal(asked.length, 1, 'not asked again the same day');
+  assert.equal(asked.length, 2, 'not asked again the same day');
   assert.equal(await popup.$eval('#update-link', (el) => el.textContent), `Narro ${newer} is out`);
   assert.equal(await popup.$eval('#update-link', (el) => el.href), releaseUrl);
+  assert.equal(await popup.$eval('#update-said', (el) => el.textContent), '', 'known as it opened: shown, not said');
   const footBottom = await popup.$eval('.popup-foot', (el) => el.getBoundingClientRect().bottom);
   const lineTop = await popup.$eval('#update-line', (el) => el.getBoundingClientRect().top);
   assert.ok(lineTop >= footBottom, 'under the footer');
@@ -118,6 +169,7 @@ try {
   step('"Not now" in settings hides it on both pages, and it stays hidden');
   // A page in the background can leave Puppeteer's calls waiting: the one used comes to the front.
   await settings.bringToFront();
+  await settings.$eval('#update-later', (el) => el.scrollIntoView({ block: 'center' }));
   await settings.click('#update-later');
   await until(async () => (await stored(settings))?.dismissed === newer, '"Not now" to be kept');
   await until(() => popup.$eval('#update-line', (el) => el.hidden), 'the popup line to go');
@@ -132,31 +184,32 @@ try {
   await wait(1500);
   assert.equal(await popupAgain.$eval('#update-line', (el) => el.hidden), true);
   assert.equal(await settingsAgain.$eval('#update-notice', (el) => el.hidden), true);
-  assert.equal(asked.length, 1, 'still one request');
+  assert.equal(asked.length, 2, 'no more requests');
   await Promise.all([popupAgain.close(), settingsAgain.close()]);
 
-  step('the setting off: nothing asked, even with the day\'s check due');
+  step('the switch off: nothing asked, even with the day\'s check due');
   await setNotify(settings, false);
-  await forgetCheck(settings);
+  await store(settings, due());
   await settings.close();
   const offSettings = await openFaked(browser, id, 'options.html#shortcuts');
   const offPopup = await openFaked(browser, id, 'popup.html', { width: 420, height: 900 });
   await wait(2000);
   await offSettings.bringToFront();
-  assert.equal(asked.length, 1, 'no request with the setting off');
+  assert.equal(asked.length, 2, 'no request with the switch off');
   assert.equal(await offSettings.$eval('[data-key=notifyUpdates]', (el) => el.checked), false);
-  assert.equal(await stored(offSettings), undefined, 'nothing stored either');
+  assert.equal((await stored(offSettings)).latest, null, 'nothing found, nothing stored');
 
   step('switched on in settings: the day\'s check is made, and the popup follows');
   await offPopup.bringToFront();
   const beforeAnswer = await controlBoxes(offPopup);
   await offSettings.bringToFront();
   await offSettings.click('[data-key=notifyUpdates]');
-  await until(() => asked.length === 2, 'the check once it is on');
+  await until(() => asked.length === 3, 'the check once it is on');
   await until(async () => (await stored(offSettings))?.latest?.version === newer, 'the answer to be kept');
   await whenShown(offSettings, '#update-notice');
   await offPopup.bringToFront();
   await whenShown(offPopup, '#update-line');
+  assert.equal(await offPopup.$eval('#update-said', (el) => el.textContent), `Narro ${newer} is out.`, 'found while open: said');
   assert.deepEqual(await controlBoxes(offPopup), beforeAnswer, 'a line that comes later moves no control');
   await offPopup.close();
   await offSettings.close();
@@ -168,23 +221,24 @@ try {
 const extension = copyExtension(dist);
 const manifestPath = join(extension, 'manifest.json');
 writeFileSync(manifestPath, JSON.stringify({ ...JSON.parse(readFileSync(manifestPath, 'utf8')), update_url: 'https://clients2.google.com/service/update2/crx' }));
-const store = await launchWithExtension(dist, { extension });
+const storeInstall = await launchWithExtension(dist, { extension });
 try {
-  const { browser, id } = store;
+  const { browser, id } = storeInstall;
   step('a store install: nothing asked, no switch, a word on why');
   const before = asked.length;
   const settings = await openFaked(browser, id, 'options.html#shortcuts');
+  await store(settings, due());
   const popup = await openFaked(browser, id, 'popup.html', { width: 420, height: 900 });
   await wait(2000);
   await settings.bringToFront();
   assert.equal(await settings.evaluate(() => chrome.runtime.getManifest().update_url), 'https://clients2.google.com/service/update2/crx');
   assert.equal(asked.length, before, 'no request from a store install');
-  assert.equal(await settings.$eval('#update-switch', (el) => el.hidden), true);
+  assert.equal(await settings.$eval('#update-asks', (el) => el.hidden), true);
   assert.equal(await settings.$eval('#update-store-note', (el) => el.hidden), false);
   assert.equal(await popup.$eval('#update-line', (el) => el.hidden), true);
   await settings.screenshot({ path: join(shots, 'settings-store.png') });
 } finally {
-  await store.close();
+  await storeInstall.close();
   rmSync(extension, { recursive: true, force: true });
 }
 
