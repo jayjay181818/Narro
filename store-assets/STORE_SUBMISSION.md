@@ -47,7 +47,7 @@ Kindle Cloud Reader shows pages as images, so most read-aloud tools can't read t
 PRIVATE BY DEFAULT
 • With an in-browser voice, nothing you read leaves your computer.
 • With a cloud voice, only the text you ask Narro to read is sent, and only to the provider you chose, using your own key.
-• API keys stay in your browser and are never synced.
+• API keys stay in your browser, and leave it only when you ask: encrypted with your passphrase, in a file or in Chrome sync.
 • No accounts, no analytics, no servers of our own.
 Privacy policy: https://swrdfish.github.io/Narro/privacy.html
 

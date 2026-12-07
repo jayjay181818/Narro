@@ -1,11 +1,13 @@
 // The settings page's backups section, as a section a settings page mounts (see backupsSection
 // below): download and restore a backup of preferences (and saved servers, if chosen), Chrome sync
-// of preferences, and a passphrase-encrypted file of API keys.
+// of preferences (and of saved servers and usage counts, each if chosen), a passphrase-encrypted file
+// of API keys, and the same encrypted keys put in Chrome sync when asked.
 //
-// The least sensitive choice is always the default: saved servers are left out of backups and of
-// sync until chosen, sync is off until turned on (Chrome sync isn't read or written until then), and
-// keys go only in a file of their own, encrypted, when asked for. Keys, usage and the pages read are
-// never in a backup or in sync (preferences.js).
+// The least sensitive choice is always the default: saved servers and usage are left out of sync
+// until chosen, sync is off until turned on (Chrome sync isn't read or written until then), and keys
+// leave this computer only encrypted with a passphrase, in a file or in Chrome sync, each time asked
+// (key-export.js, key-sync.js). Keys, usage and the pages read are never in a backup, and keys and
+// the pages read never in the synced preferences (preferences.js).
 //
 // The section builds its own markup inside the empty panel it's given and touches nothing else on
 // the page. Settings change only through backup.js, pref-sync.js and key-export.js, each of which
@@ -24,6 +26,12 @@ import {
 import {
   exportKeys, keysFileName, readKeys, importKeys, KeyFileError, KEYS_FORMAT,
 } from './key-export.js';
+import {
+  syncedKeys, sendKeysToSync, takeKeysFromSync, removeKeysFromSync, isKeysSyncChange, SYNC_PASSPHRASE_MIN_LENGTH,
+} from './key-sync.js';
+import {
+  usageSyncStatus, setUsageSync, thisComputer, SHARE_STATE_KEY,
+} from './usage-share.js';
 import {
   h, idPrefix, addSectionStyles, downloadFile, say, secretField, forget, busy, plural, and, listeners,
 } from './section-kit.js';
@@ -119,14 +127,20 @@ export function mountBackups(panel, context, deps = {}) {
   const pass = secretField(doc, { id: id('keys-pass'), label: 'Passphrase for this file', autocomplete: 'new-password', describedBy: `${id('keys-hint')} ${id('export-error')}` });
   const pass2 = secretField(doc, { id: id('keys-pass2'), label: 'Type it again', autocomplete: 'new-password', describedBy: id('export-error') });
   const importPass = secretField(doc, { id: id('import-pass'), label: 'Its passphrase', describedBy: id('import-error') });
+  const syncPass = secretField(doc, { id: id('sync-keys-pass'), label: 'Passphrase for the synced keys', autocomplete: 'new-password', describedBy: `${id('sync-keys-hint')} ${id('sync-keys-error')}` });
+  const syncPass2 = secretField(doc, { id: id('sync-keys-pass2'), label: 'Type it again', autocomplete: 'new-password', describedBy: id('sync-keys-error') });
+  const takePass = secretField(doc, { id: id('take-keys-pass'), label: 'The synced keys\' passphrase', describedBy: id('take-keys-error') });
   el.pass = pass.input;
   el.pass2 = pass2.input;
   el.importPass = importPass.input;
+  el.syncPass = syncPass.input;
+  el.syncPass2 = syncPass2.input;
+  el.takePass = takePass.input;
 
   panel.replaceChildren(
     x('header', { class: 'panel-head ds-head' },
       x('h2', { id: id('title') }, 'Backups and sync'),
-      x('p', { class: 'lead note' }, 'Your preferences in a file, or kept in step by Chrome sync. API keys never go in either: only in a file of their own, encrypted with a passphrase, if you ask for one.')),
+      x('p', { class: 'lead note' }, 'Your preferences in a file, or kept in step by Chrome sync. API keys never go in either: they leave this computer only encrypted with a passphrase, in a file of their own or in Chrome sync, when you ask.')),
 
     x('div', { class: 'group ds-group', role: 'group', 'aria-labelledby': id('download-title') },
       x('h3', { id: id('download-title') }, 'Download a backup'),
@@ -164,10 +178,14 @@ export function mountBackups(panel, context, deps = {}) {
       x('h3', { id: id('sync-title') }, 'Chrome sync'),
       x('label', { class: 'switch-row' }, 'Sync preferences with Chrome ',
         keep('syncOn', x('input', { type: 'checkbox', role: 'switch', id: id('sync-on'), 'aria-describedby': id('sync-help') }))),
-      x('p', { class: 'note', id: id('sync-help') }, 'Voices, models, speed and reading options follow you to every computer signed in to Chrome with sync on. Never API keys, usage, the pages you\'ve read, the voice in use on each computer, or the spending limit.'),
+      x('p', { class: 'note', id: id('sync-help') }, 'Voices, models, speed and reading options follow you to every computer signed in to Chrome with sync on. Never the pages you\'ve read, the voice in use on each computer, or the spending limit. Usage and API keys only as chosen below.'),
       keep('syncServersRow', x('label', { class: 'switch-row', hidden: true }, 'Also sync saved servers ',
         keep('syncServers', x('input', { type: 'checkbox', role: 'switch', id: id('sync-servers'), 'aria-describedby': id('sync-servers-help') })))),
       keep('syncServersHelp', x('p', { class: 'note', id: id('sync-servers-help'), hidden: true }, 'On this computer only. Addresses, names and models; never their keys. A server whose address changes elsewhere keeps no key here.')),
+      keep('syncUsageRow', x('label', { class: 'switch-row', hidden: true }, 'Also sync usage ',
+        keep('syncUsage', x('input', { type: 'checkbox', role: 'switch', id: id('sync-usage'), 'aria-describedby': id('sync-usage-help') })))),
+      keep('syncUsageHelp', x('p', { class: 'note', id: id('sync-usage-help'), hidden: true }, 'On this computer only. This computer\'s usage counts (voices, days, time and estimated cost; never what was read) go to Chrome sync, and the other computers\' show under Usage & spend. The spending limit still counts each computer alone.')),
+      keep('syncUsageStatus', x('p', { class: 'ds-status', id: id('sync-usage-status'), 'aria-live': 'polite', hidden: true })),
       keep('choose', x('div', { class: 'ds-panel', role: 'group', 'aria-labelledby': id('choose-title'), hidden: true },
         x('p', { class: 'ds-panel-title', id: id('choose-title') }, 'Preferences are already synced from another computer'),
         keep('chooseText', x('p', { class: 'note' })),
@@ -177,13 +195,35 @@ export function mountBackups(panel, context, deps = {}) {
           keep('chooseCancel', x('button', { type: 'button', class: 'secondary' }, 'Cancel'))))),
       keep('offPanel', x('div', { class: 'ds-panel', role: 'group', 'aria-labelledby': id('off-title'), hidden: true },
         x('p', { class: 'ds-panel-title', id: id('off-title') }, 'Turn off sync on this computer?'),
-        x('p', { class: 'note' }, 'Your preferences stay as they are here.'),
-        check('forget', 'Also delete the synced copy from Chrome', 'Other computers that still sync will send theirs again.'),
+        x('p', { class: 'note' }, 'Your preferences stay as they are here. This computer\'s usage counts leave Chrome sync.'),
+        check('forget', 'Also delete the synced copy from Chrome', 'The preferences, and any API keys put there. Other computers that still sync will send their preferences again.'),
         x('div', { class: 'ds-buttons' },
           keep('offConfirm', x('button', { type: 'button', class: 'primary', 'data-action': 'sync-off' }, 'Turn off sync')),
           keep('offCancel', x('button', { type: 'button', class: 'secondary' }, 'Cancel'))))),
       status('syncStatus'),
       keep('syncAccess', x('button', { type: 'button', class: 'secondary ds-access', hidden: true }))),
+
+    keep('keysSync', x('details', { class: 'group ds-group ds-keys', hidden: true },
+      x('summary', {}, x('h3', {}, 'API keys in Chrome sync')),
+      x('p', { class: 'note' }, `Your API keys, encrypted on this computer with a passphrase you choose, kept in Chrome sync for your other computers to take. Chrome and Google only ever hold the encrypted copy, but they hold it for as long as it's there, so the passphrase must be long: at least ${SYNC_PASSPHRASE_MIN_LENGTH} characters. Nothing goes automatically: a key changed later is sent when you put the keys in sync again. Narro can't recover a forgotten passphrase.`),
+      x('div', { class: 'ds-sub-group', role: 'group', 'aria-labelledby': id('sync-keys-title') },
+        x('h4', { id: id('sync-keys-title') }, 'Put keys in Chrome sync'),
+        check('syncKeysServers', 'Include saved servers\' keys', 'Each with the address it was entered for; it goes only to a server at that address.'),
+        syncPass.field, syncPass2.field,
+        x('p', { class: 'note', id: id('sync-keys-hint') }, `At least ${SYNC_PASSPHRASE_MIN_LENGTH} characters, and not one you use anywhere else. Replaces any keys already in Chrome sync.`),
+        error('syncKeysError'),
+        x('div', { class: 'ds-buttons' }, keep('syncKeysButton', x('button', { type: 'button', class: 'primary', 'data-action': 'keys-sync-send' }, 'Put keys in Chrome sync'))),
+        status('syncKeysStatus', { class: 'note' })),
+      x('div', { class: 'ds-sub-group', role: 'group', 'aria-labelledby': id('take-keys-title') },
+        x('h4', { id: id('take-keys-title') }, 'Take keys from Chrome sync'),
+        keep('syncedKeysText', x('p', { class: 'note' }, 'There are no keys in Chrome sync.')),
+        keep('takeKeysForm', x('div', { class: 'ds-sub-group', hidden: true },
+          takePass.field,
+          error('takeKeysError'),
+          x('div', { class: 'ds-buttons' },
+            keep('takeKeysButton', x('button', { type: 'button', class: 'secondary', 'data-action': 'keys-sync-take' }, 'Take keys')),
+            keep('removeKeysButton', x('button', { type: 'button', class: 'secondary', 'data-action': 'keys-sync-remove' }, 'Remove from Chrome sync'))))),
+        status('takeKeysStatus', { class: 'note' })))),
 
     keep('keysFile', x('details', { class: 'group ds-group ds-keys' },
       x('summary', {}, x('h3', {}, 'API keys file')),
@@ -378,12 +418,18 @@ export function mountBackups(panel, context, deps = {}) {
   // --- Chrome sync -------------------------------------------------------------------------------
 
   async function renderSync() {
-    const state = await syncStatus(local);
+    const [state, usage] = await Promise.all([syncStatus(local), usageSyncStatus(local)]);
     if (destroyed) return;
     el.syncOn.checked = state.enabled;
     el.syncServersRow.hidden = !state.enabled;
     el.syncServersHelp.hidden = !state.enabled;
     el.syncServers.checked = state.servers;
+    el.syncUsageRow.hidden = !state.enabled;
+    el.syncUsageHelp.hidden = !state.enabled;
+    el.syncUsage.checked = usage.enabled;
+    el.keysSync.hidden = !state.enabled;
+    renderUsageSync(usage);
+    if (state.enabled) renderSyncedKeys().catch(() => {});
     const lines = [];
     if (state.enabled) lines.push(state.syncedAt ? `On. In step since ${timeText(state.syncedAt)}.` : 'On.');
     if (state.error) lines.push(SYNC_ERRORS[state.error] ?? SYNC_ERRORS.unavailable);
@@ -397,6 +443,20 @@ export function mountBackups(panel, context, deps = {}) {
     if (state.needsAccess) lines.push(accessWords(state.needsAccess));
     say(el.syncStatus, lines.join(' '), Boolean(state.error));
     showAccess(el.syncAccess, 'sync', state.needsAccess);
+  }
+
+  function renderUsageSync(usage) {
+    const lines = [];
+    if (usage.enabled && usage.syncedAt) lines.push(`Usage last sent ${timeText(usage.syncedAt)}.`);
+    if (usage.error) {
+      lines.push({
+        quota: 'Chrome sync refused this computer\'s usage. Narro tries again later.',
+        full: 'Chrome sync has no room left for this computer\'s usage beside your other computers\', your preferences and any keys there. Forget a computer you no longer use under Usage & spend, then Narro sends it.',
+      }[usage.error] ?? 'Chrome sync isn\'t available right now. Narro tries again later.');
+    }
+    if (usage.left.length) lines.push(`Left out, as too large to sync: ${plural(usage.left.length, 'month')} of the oldest usage.`);
+    el.syncUsageStatus.hidden = !lines.length;
+    say(el.syncUsageStatus, lines.join(' '), Boolean(usage.error));
   }
 
   async function turnOn({ servers, prefer }) {
@@ -449,6 +509,9 @@ export function mountBackups(panel, context, deps = {}) {
   });
   on(el.offConfirm, 'click', () => busy(el.offConfirm, async () => {
     try {
+      // This computer's usage leaves Chrome sync first, while sync is still on for it.
+      await setUsageSync({ local, sync, enabled: false, now: now(), ...withLocks }).catch(() => {});
+      if (el.forget.checked) await removeKeysFromSync({ sync });
       await disableSync({ local, sync, forget: el.forget.checked, ...withLocks });
       el.offPanel.hidden = true;
       await renderSync();
@@ -468,9 +531,112 @@ export function mountBackups(panel, context, deps = {}) {
     }).catch(failed("Couldn't change what syncs"));
   });
 
-  // --- The API keys file ---------------------------------------------------------------------------
+  on(el.syncUsage, 'change', () => {
+    const enabled = el.syncUsage.checked;
+    el.syncUsage.checked = !enabled; // changed once it is
+    busy(el.syncUsage, async () => {
+      try {
+        const result = await setUsageSync({ local, sync, enabled, now: now(), ...withLocks });
+        await renderSync();
+        // A first send that failed says why (renderSync); otherwise, what changed.
+        if (!result?.error) {
+          say(el.syncUsageStatus, enabled ? 'Usage syncs from this computer. Other computers\' usage shows under Usage & spend.' : 'Usage no longer syncs from this computer, and its counts left Chrome sync.');
+          el.syncUsageStatus.hidden = false;
+        }
+      } catch (problem) {
+        await renderSync().catch(() => {});
+        say(el.syncUsageStatus, `Narro couldn't change whether usage syncs (${problem?.message ?? problem}).`, true);
+        el.syncUsageStatus.hidden = false;
+      }
+    }).catch(failed("Couldn't change what syncs"));
+  });
+
+  // --- API keys in Chrome sync -----------------------------------------------------------------------
 
   const keyError = (problem, fallback) => (problem instanceof KeyFileError ? problem.message : fallback);
+
+  async function renderSyncedKeys() {
+    const waiting = await syncedKeys({ local, sync });
+    if (destroyed) return;
+    el.takeKeysForm.hidden = !waiting;
+    if (!waiting) {
+      el.syncedKeysText.textContent = 'There are no keys in Chrome sync.';
+      return;
+    }
+    const from = waiting.from ? ` from ${waiting.from}` : '';
+    const when = waiting.at ? `, put there ${timeText(waiting.at)}` : '';
+    el.syncedKeysText.textContent = waiting.newer
+      ? `Keys${from} are in Chrome sync, put there by a newer version of Narro. Update Narro here to take them.`
+      : `Keys${from} are in Chrome sync${when}. Type their passphrase to take them here.`;
+  }
+
+  on(el.syncKeysButton, 'click', () => busy(el.syncKeysButton, async () => {
+    say(el.syncKeysError, '');
+    say(el.syncKeysStatus, '');
+    if (el.syncPass.value !== el.syncPass2.value) {
+      say(el.syncKeysError, "The passphrases don't match.");
+      el.syncPass2.focus();
+      return;
+    }
+    let counts;
+    try {
+      el.syncKeysButton.textContent = 'Encrypting…';
+      const me = await thisComputer(local, withLocks);
+      counts = await sendKeysToSync({
+        local, sync, passphrase: el.syncPass.value, servers: el.syncKeysServers.checked, from: me.name, now: now(),
+        ...(keyFileIterations ? { iterations: keyFileIterations } : {}),
+      });
+    } catch (problem) {
+      say(el.syncKeysError, keyError(problem, "Narro couldn't put your keys in Chrome sync."));
+      if (problem?.code === 'weak-passphrase') el.syncPass.focus();
+      return;
+    } finally {
+      el.syncKeysButton.textContent = 'Put keys in Chrome sync';
+    }
+    forget(el.syncPass, el.syncPass2);
+    const parts = [];
+    if (counts.keys) parts.push(plural(counts.keys, 'API key'));
+    if (counts.servers) parts.push(plural(counts.servers, 'server key'));
+    say(el.syncKeysStatus, `Put ${and(parts)} in Chrome sync, encrypted. On another computer, take them under Backups & sync with the same passphrase.`);
+    await renderSyncedKeys().catch(() => {});
+  }));
+
+  on(el.takeKeysButton, 'click', () => busy(el.takeKeysButton, async () => {
+    say(el.takeKeysError, '');
+    say(el.takeKeysStatus, '');
+    let result;
+    try {
+      el.takeKeysButton.textContent = 'Decrypting…';
+      result = await takeKeysFromSync({ local, sync, passphrase: el.takePass.value });
+    } catch (problem) {
+      say(el.takeKeysError, keyError(problem, "Narro couldn't take these keys. Nothing was changed."));
+      if (problem?.code === 'wrong-passphrase') el.takePass.focus();
+      return;
+    } finally {
+      el.takeKeysButton.textContent = 'Take keys';
+    }
+    forget(el.takePass);
+    const parts = [];
+    if (result.keys) parts.push(plural(result.keys, 'API key'));
+    if (result.servers) parts.push(plural(result.servers, 'server key'));
+    const unmatched = result.unmatched
+      ? ` ${plural(result.unmatched, 'server key')} had no saved server at the same address here, so ${result.unmatched === 1 ? 'it was' : 'they were'} left out.` : '';
+    say(el.takeKeysStatus, `${parts.length ? `Took ${and(parts)} from Chrome sync.` : 'No keys were taken.'}${unmatched}`);
+  }));
+
+  on(el.removeKeysButton, 'click', () => busy(el.removeKeysButton, async () => {
+    try {
+      await removeKeysFromSync({ sync });
+      forget(el.takePass);
+      await renderSyncedKeys();
+      say(el.takeKeysStatus, 'The keys are deleted from Chrome sync. Keys already taken on a computer stay there.');
+      el.syncKeysButton.focus();
+    } catch {
+      say(el.takeKeysStatus, "Narro couldn't delete the keys from Chrome sync. Try again.", true);
+    }
+  }));
+
+  // --- The API keys file ---------------------------------------------------------------------------
 
   on(el.exportButton, 'click', () => busy(el.exportButton, async () => {
     say(el.exportError, '');
@@ -533,7 +699,8 @@ export function mountBackups(panel, context, deps = {}) {
   // --- Following changes ---------------------------------------------------------------------------
 
   events.watch(onChanged, (changes, area) => {
-    if (area === 'local' && SYNC_STATE_KEY in changes) renderSync().catch(() => {});
+    if (area === 'local' && (SYNC_STATE_KEY in changes || SHARE_STATE_KEY in changes)) renderSync().catch(() => {});
+    if (area === 'sync' && isKeysSyncChange(changes) && !el.keysSync.hidden) renderSyncedKeys().catch(() => {});
     // Settings changed elsewhere while a backup is shown: what it would spend more on is said anew.
     if (area === 'local' && 'settings' in changes && preview) {
       context.getSettings().then((now) => {

@@ -13,6 +13,20 @@ describes which behaviours still need a real account.
 
 ## Summary
 
+### Usage and API keys across computers (unreleased)
+
+Each computer still counts only its own speech. Other computers' counts arrive whole, as a copy
+of one computer's counts at one moment, from a usage file or from Chrome sync. They're kept apart
+from this computer's, and a newer copy of a computer replaces the older one, so nothing is
+counted twice. The usage page adds them up only to show **All computers**, and the spending limit
+reads this computer's counts alone. In Chrome sync, each computer writes only its own items, its
+counts compressed into at most three of Chrome's 8 KB items, at most every 15 minutes, and only
+when they changed.
+
+API keys can go to Chrome sync, but only as a keys file: encrypted on the computer with a
+passphrase of at least 12 characters (longer than a file needs, since the copy sits in Google's
+servers), written when asked and taken when asked. The key vault itself is unchanged.
+
 ### Reader view, PDFs, word following, queue and MP3s in 2.0
 
 The reader view extracts article or PDF text and displays it with adjustable type and spacing. On supported pages the player can mark the current word, tint the paragraph and show a reading ruler. The queue stores pages in reading order on this device and identifies pages that need site access.

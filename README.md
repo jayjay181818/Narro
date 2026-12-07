@@ -128,8 +128,13 @@ a small Piper voice needs about as much as Kokoro. Kokoro and Supertonic use Web
 - **Backups & sync**: download your preferences to a file and restore them on another computer, or
   keep them in step with Chrome sync, which is off until you turn it on. Saved servers go only when
   you choose. A restore never turns on paid previews, stops asking before a paid backup voice, or
-  loosens your spending limit unless you tick the box that lists those changes. API keys go only in
-  a separate file, encrypted with a passphrase you choose.
+  loosens your spending limit unless you tick the box that lists those changes. API keys go only
+  encrypted with a passphrase you choose: in a separate file, or in Chrome sync when you put them
+  there.
+- **Usage on every computer**: download a usage file and merge it on your other computers, or turn
+  on **Also sync usage**, and **Usage & spend** can show what you used on all of them. Each
+  computer's counts are kept apart and added up only for showing. The spending limit still counts
+  each computer alone.
 
 
 ## Install
@@ -221,11 +226,15 @@ to keep Narro loaded: it only works while developer mode is on.
 - **Model downloads.** The four in-browser engines fetch files at specific Hugging Face revisions. Narro checks each file's size and SHA-256 against the values shipped with the extension before use, including files read from older caches.
 - **Reading positions**: Narro stores a short fingerprint of the last sentence you heard on each page, plus its position, for up to 200 pages. These stay on your computer and don't include the text itself.
 - **Player placement.** Moving the player saves its position for that host name in local extension storage. Narro keeps up to 100 such positions.
-- **Usage counts** stay on this computer: for each day and voice, how much speech was made and
-  heard and its estimated cost. They never include the text, the page or your voice settings, and
-  they're never in a backup or in Chrome sync.
-- **Backups and Chrome sync** carry your preferences only. Never API keys, usage, reading or player
-  positions, or how your keys are protected. Saved server addresses go only when you choose, without
+- **Usage counts**: for each day and voice, how much speech was made and heard and its estimated
+  cost. They never include the text, the page or your voice settings, and they're never in a backup.
+  They stay on this computer unless you share them: in a usage file you download, or through Chrome
+  sync if you turn on **Also sync usage**, each with a name for the computer (Mac, Windows PC, or
+  one you choose). Other computers' counts are kept apart from this computer's until you forget
+  them.
+- **Backups and Chrome sync** carry your preferences only, and sync carries the usage counts and
+  API keys you choose to send. Never reading or player positions, or how your keys are protected;
+  a backup never holds API keys or usage. Saved server addresses go only when you choose, without
   user names, passwords or tokens. Sync also leaves out the voice in use, hardware choices, the
   spending limit, your backup voices and anything that agrees to spend money; each computer keeps
   its own. What a saved server costs stays on this computer too: it's never in a backup or in Chrome
@@ -233,6 +242,11 @@ to keep Narro loaded: it only works while developer mode is on.
   where it may go.
 - **API keys file.** Only when you ask for one, encrypted with your passphrase (PBKDF2 and AES-GCM).
   A saved server's key is imported only for a server at the address it was entered for.
+- **API keys in Chrome sync.** Only when you put them there, each time, with sync on. They're
+  encrypted on your computer first, exactly as a keys file is, with a passphrase of at least 12
+  characters, so Chrome and Google hold only the encrypted copy. Another computer takes them with
+  the same passphrase. A key changed later isn't sent until you put the keys in sync again.
+  **Remove from Chrome sync**, or turning sync off and deleting the synced copy, removes them.
 - **Error reports.** **Copy details** copies the report shown in the player. It includes the extension and browser versions, platform, engine and error category. Custom voice names, page content, URLs, keys and the server's response stay out of the copied report.
 - **New versions.** A copy loaded unpacked (from a release zip or a build) asks GitHub for the
   newest release's version number about once a day, when you open the popup or the settings page,

@@ -46,6 +46,12 @@ export const DATA_SECTIONS_CSS = `
 .data-section .ds-panel-title { margin: 0; font-weight: 600; }
 .ds-sub-group { display: grid; gap: 8px; min-width: 0; padding-top: 10px; border-top: 1px dashed var(--border); }
 .ds-row, .ds-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.data-section .ds-name-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.data-section .ds-name-row .field { flex: 1 1 200px; min-width: 0; }
+.data-section .ds-computers { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.data-section .ds-computer { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.data-section .ds-computer > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.data-section .ds-computers:empty { display: none; }
 
 /* Checkboxes and switches with a line of help */
 .data-section .check-row { display: flex; align-items: flex-start; gap: 8px; font-weight: 600; cursor: pointer; }

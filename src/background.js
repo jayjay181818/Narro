@@ -19,6 +19,9 @@ import { recordUsage, newRecordId, loadUsage, USAGE_LOCK } from './usage.js';
 import { pricing, budgetStatus, budgetOn, admit, budgetNotice, requiresBudgetCheck, stopsAtLimit, budgetSettings } from './spending.js';
 import { withLock } from './locks.js';
 import { reconcile, reconciler, retryAfter, SYNC_ITEM, SYNC_STATE_KEY, SYNC_RETRY_ALARM } from './pref-sync.js';
+import {
+  shareUsage, collectUsage, isUsageSyncChange, SHARE_ALARM, SHARE_MINUTES, SHARE_STATE_KEY,
+} from './usage-share.js';
 import { ttsWordSpan, voiceReportsWords, textLang as pageLang } from './word-timing.js';
 import { createReadingQueue, originPattern, queueUrl } from './reading-queue.js';
 import { idbValue } from './idb-kv.js';
@@ -1156,3 +1159,32 @@ chrome.alarms?.onAlarm.addListener((alarm) => {
   if (alarm.name === SYNC_RETRY_ALARM) syncSoon();
 });
 syncSoon();
+
+// --- Usage from other computers (usage-share.js) ---
+// Only while preference sync is on and usage was chosen on this computer: an alarm sends this
+// computer's counts every SHARE_MINUTES (written only if they changed), and another computer's new
+// copy is taken a few seconds after Chrome sync brings it. Otherwise the alarm is cleared and
+// chrome.storage.sync isn't touched for usage.
+const shareSoon = reconciler(() => shareUsage({ local: chrome.storage.local, sync: chrome.storage.sync }), { delay: 2000 });
+const collectSoon = reconciler(() => collectUsage({ local: chrome.storage.local, sync: chrome.storage.sync }), { delay: 3000 });
+function followShareState(state) {
+  if (state?.enabled === true) {
+    // Kept if already set, so the time to the next send isn't put back by every send.
+    Promise.resolve().then(() => chrome.alarms?.get(SHARE_ALARM)).then((alarm) => {
+      if (!alarm) chrome.alarms?.create(SHARE_ALARM, { periodInMinutes: SHARE_MINUTES });
+    }).catch(() => {});
+  } else {
+    Promise.resolve(chrome.alarms?.clear(SHARE_ALARM)).catch(() => {});
+  }
+}
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'sync' && isUsageSyncChange(changes)) collectSoon();
+  if (area === 'local' && SHARE_STATE_KEY in changes) followShareState(changes[SHARE_STATE_KEY].newValue);
+});
+chrome.alarms?.onAlarm.addListener((alarm) => {
+  if (alarm.name === SHARE_ALARM) shareSoon();
+});
+chrome.storage.local.get(SHARE_STATE_KEY).then((items) => {
+  followShareState(items?.[SHARE_STATE_KEY]);
+  if (items?.[SHARE_STATE_KEY]?.enabled === true) shareSoon();
+}).catch(() => {});

@@ -1,4 +1,6 @@
-// How much speech Narro has made, per day, engine and model, kept on this computer only.
+// How much speech Narro has made, per day, engine and model, kept on this computer. Only this
+// computer's own counts are ever written here; other computers' counts, from a usage file or Chrome
+// sync, are kept apart (usage-share.js) and never added in.
 //
 // What is counted is what a provider charges for: each clip synthesized, when it was synthesized.
 // A clip played again from the offscreen document's cache, or shared by two requests while it was
@@ -165,18 +167,29 @@ export function readStore(raw) {
 
 function cleanStore(raw) {
   const store = emptyStore();
-  const days = raw.days && typeof raw.days === 'object' ? raw.days : {};
-  for (const [day, buckets] of Object.entries(days)) {
-    if (!DAY.test(day) || !buckets || typeof buckets !== 'object') continue;
+  store.days = cleanDays(raw.days);
+  if (Array.isArray(raw.recent)) store.recent = raw.recent.filter((id) => typeof id === 'string' && RECORD_ID.test(id)).slice(-RECENT_IDS);
+  return store;
+}
+
+/**
+ * Daily counts as read from anywhere (this computer's storage, or another computer's counts from a
+ * file or Chrome sync), checked: real days, known engines and model ids, known fields, whole
+ * numbers of at least 0. Anything else is left out.
+ */
+export function cleanDays(raw) {
+  const days = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return days;
+  for (const [day, buckets] of Object.entries(raw)) {
+    if (!DAY.test(day) || !buckets || typeof buckets !== 'object' || Array.isArray(buckets)) continue;
     const clean = {};
     for (const [key, bucket] of Object.entries(buckets)) {
       if (!isBucketKey(key)) continue;
       clean[key] = cleanBucket(bucket);
     }
-    store.days[day] = clean;
+    days[day] = clean;
   }
-  if (Array.isArray(raw.recent)) store.recent = raw.recent.filter((id) => typeof id === 'string' && RECORD_ID.test(id)).slice(-RECENT_IDS);
-  return store;
+  return days;
 }
 
 /** 'engine|model', the key a bucket is kept under. */
