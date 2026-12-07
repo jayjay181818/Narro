@@ -9,6 +9,7 @@
 
 import { ENGINES, KITTEN2_MODEL_IDS, KITTEN_MODEL_NAMES, KITTEN_VOICES, KOKORO_VOICES, SUPERTONIC_VOICES } from './settings.js';
 import { levelsAt } from './levels.js';
+import { accentCss } from './accent-colours.js';
 import { barSegments, layoutKey, paragraphIndexAt, readingFraction, segmentFills, segmentIndexOf, segmentKeyTarget, segmentLabel } from './paragraphs.js';
 import { recoveryFor } from './diagnostics.js';
 import { serverCost } from './local-profiles.js';
@@ -945,8 +946,22 @@ export function createPlayer(h) {
     if (e.target !== host) pageFocus = e.target;
   }, true);
 
+  // Tellry's theme colour (accent-colours.js): its rules in a style of their own, after the player's,
+  // made only once a colour other than the default is chosen.
+  let accentStyle = null;
+
   const ui = {
     visible: false,
+    /** Shows the player in theme colour `accent` (a name; the default removes the rules). */
+    setAccent(accent) {
+      const css = accentCss(accent, 'player');
+      if (!css && !accentStyle) return;
+      if (!accentStyle) {
+        accentStyle = document.createElement('style');
+        root.querySelector('style').after(accentStyle);
+      }
+      if (accentStyle.textContent !== css) accentStyle.textContent = css;
+    },
     newClip() {
       clip = { levels: null, time: 0, at: null };
     },

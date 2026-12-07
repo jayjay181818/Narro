@@ -124,6 +124,7 @@ function main() {
   function applyDisplay(settings) {
     const before = display;
     display = displayOf(settings?.display);
+    ui.setAccent(display.accent); // the player in Tellry's theme colour
     const words = !!settings?.highlightWords && !kindle;
     if (!display.dim || before.dim !== display.dim) clearFade();
     if (!display.ruler) ruler?.hide();

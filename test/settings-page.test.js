@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { openPage, browserProfile, wait, until, MODELS } from './page-fixture.js';
 import { ENGINE_ORDER, ENGINE_NAMES } from '../src/engine-info.js';
 import { OPEN_SECTION_KEY } from '../src/settings-sections.js';
+import { ACCENTS, accentCss, logoSvg } from '../src/accent-colours.js';
 
 const SAVE_DELAY = 300; // saves wait 250 ms for more edits
 const card = (page, engine) => page.$(`.card[data-engine="${engine}"]`);
@@ -396,7 +398,7 @@ test('Display: the highlight colours, word highlighting, fading and ruler are sa
   await wait(SAVE_DELAY);
   const saved = await page.stored();
   assert.equal(saved.highlightWords, true);
-  assert.deepEqual({ ...saved.display, reader: undefined }, { sentence: 'green', paragraph: 'none', word: 'orange', dim: false, ruler: true, reader: undefined });
+  assert.deepEqual({ ...saved.display, reader: undefined }, { sentence: 'green', paragraph: 'none', word: 'orange', dim: false, ruler: true, reader: undefined, accent: 'green' });
 
   // Another settings tab changes them.
   await profile.keyStore.writeSettings((s) => ({ ...s, display: { ...s.display, sentence: 'pink', dim: true } }));
@@ -404,4 +406,51 @@ test('Display: the highlight colours, word highlighting, fading and ruler are sa
   assert.equal(checked('sentence'), 'pink');
   assert.equal(page.$('input[data-key="display.dim"]').checked, true);
   assert.deepEqual(page.$$('input[name="display-sentence"]').map((input) => input.value), ['yellow', 'green', 'blue', 'pink', 'underline'], "a choice's value is never overwritten");
+});
+
+test("Display: the theme colour is one of six, shown the moment it's chosen, saved, and followed from elsewhere", async () => {
+  const profile = await browserProfile({ settings: { engine: 'kokoro' } });
+  const page = await openPage('options.html', { profile, hash: '#display' });
+  await wait(SAVE_DELAY);
+  const choices = page.$$('input[name="display-accent"]');
+  assert.deepEqual(choices.map((input) => input.value), Object.keys(ACCENTS));
+  assert.deepEqual(choices.map((input) => input.closest('label').textContent.trim()), Object.values(ACCENTS).map((accent) => accent.label));
+  assert.equal(choices[0].closest('fieldset').querySelector('legend').textContent, 'Theme colour');
+  // Each swatch is its colour, from the style sheet (the names never reach a style as typed).
+  const css = readFileSync(new URL('../src/reading-display.css', import.meta.url), 'utf8');
+  for (const [name, { base }] of Object.entries(ACCENTS)) {
+    assert.ok(page.$(`input[name="display-accent"][value="${name}"] + .sw.sw-a-${name}`), name);
+    assert.ok(css.includes(`.sw-a-${name} { background: ${base}; }`), `${name}'s swatch`);
+  }
+  const checked = () => page.$('input[name="display-accent"]:checked')?.value;
+  const style = () => page.$('#tellry-accent')?.textContent ?? null;
+  const logo = () => page.$('.wordmark img.logo').getAttribute('src');
+  assert.deepEqual([checked(), style(), logo()], ['green', null, 'icons/tellry.svg'], 'green: the page as packaged');
+
+  const purple = page.$('input[name="display-accent"][value="purple"]');
+  purple.checked = true;
+  purple.dispatchEvent(new page.window.Event('input', { bubbles: true }));
+  assert.equal(style(), accentCss('purple'), 'at once, before the save');
+  assert.equal(logo(), `data:image/svg+xml,${encodeURIComponent(logoSvg('purple'))}`);
+  await wait(SAVE_DELAY);
+  assert.equal((await page.stored()).display.accent, 'purple');
+  assert.equal((await page.stored()).display.sentence, 'yellow', 'the highlight colours are their own choice');
+
+  // Another settings tab, a restored backup or Chrome sync changes it; then back to green.
+  await profile.keyStore.writeSettings((s) => ({ ...s, display: { ...s.display, accent: 'teal' } }));
+  await wait(60);
+  assert.deepEqual([checked(), style()], ['teal', accentCss('teal')]);
+  await profile.keyStore.writeSettings((s) => ({ ...s, display: { ...s.display, accent: 'green' } }));
+  await wait(60);
+  assert.deepEqual([checked(), style(), logo()], ['green', null, 'icons/tellry.svg']);
+});
+
+test('Display: a theme colour saved as anything but a choice opens green, and is saved as green', async () => {
+  const page = await openPage('options.html', { settings: { engine: 'kokoro', display: { accent: 'red; } body { color: red' } }, hash: '#display' });
+  await wait(SAVE_DELAY);
+  assert.equal(page.$('input[name="display-accent"]:checked').value, 'green');
+  assert.equal(page.$('#tellry-accent'), null);
+  page.$('input[data-key="display.ruler"]').click();
+  await wait(SAVE_DELAY);
+  assert.equal((await page.stored()).display.accent, 'green');
 });

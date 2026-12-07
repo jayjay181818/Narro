@@ -32,6 +32,7 @@ import { normaliseTarget } from './voice-targets.js';
 import { previewPrefs } from './previews.js';
 import { budgetSettings, stopsAtLimit, BUDGET_ACTIONS } from './spending.js';
 import { SENTENCE_STYLES, PARAGRAPH_STYLES, WORD_STYLES, READER_FONTS, READER_WIDTHS, READER_TINTS, READER_SIZE, READER_SPACING, READER_LETTERS } from './reading-display.js';
+import { ACCENTS } from './accent-colours.js';
 
 // --- Checks -------------------------------------------------------------------------------------
 
@@ -130,6 +131,8 @@ export const PREFERENCES = Object.freeze({
   'display.reader.letters': { check: onStep(READER_LETTERS), sync: true },
   'display.reader.width': { check: oneOf(Object.keys(READER_WIDTHS)), sync: true },
   'display.reader.tint': { check: oneOf(Object.keys(READER_TINTS)), sync: true },
+  // Tellry's theme colour: one of its own named colours (accent-colours.js), never a colour as typed.
+  'display.accent': { check: oneOf(Object.keys(ACCENTS)), sync: true },
   modelIdleMinutes: { check: number(0, MODEL_IDLE_MAX_MINUTES, 1), sync: false },
   'openai.model': { check: name(), sync: true },
   'openai.voice': { check: name(), sync: true },

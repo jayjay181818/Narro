@@ -301,3 +301,35 @@ test('Callers: a page\'s content script can\'t send player events to a tab, or s
     fake.chrome.scripting.executeScript = realExecute;
   }
 });
+
+// A canvas enough for action-icon.js: the worker's OffscreenCanvas.
+class FakeCanvas {
+  constructor(width, height) { Object.assign(this, { width, height }); }
+  getContext() {
+    const nothing = () => {};
+    return {
+      clearRect: nothing, beginPath: nothing, rect: nothing, roundRect: nothing, fill: nothing, drawImage: nothing,
+      getImageData: (x, y, width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
+    };
+  }
+}
+
+test('Theme colour: the toolbar icon is drawn when a colour is chosen, and the packaged one comes back with green', async (t) => {
+  const { icons } = fake.chrome.action;
+  assert.equal(icons.length, 0, 'started with green: the packaged icon is left alone');
+  assert.ok(fake.chrome.runtime.onStartup.listeners.length >= 1, 'Chrome starts the worker as the browser opens, to draw the icon');
+  globalThis.OffscreenCanvas = FakeCanvas;
+  t.after(() => { globalThis.OffscreenCanvas = undefined; });
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const settings = (await local.get('settings')).settings ?? {};
+  await local.set({ settings: { ...settings, display: { ...settings.display, accent: 'purple' } } });
+  await settle();
+  assert.equal(icons.length, 1);
+  assert.deepEqual(Object.entries(icons[0].imageData).map(([size, image]) => [size, image.width]), [['16', 16], ['32', 32]]);
+  await local.set({ settings: { ...settings, rate: 1.1, display: { ...settings.display, accent: 'purple' } } });
+  await settle();
+  assert.equal(icons.length, 1, 'another setting changing draws nothing');
+  await local.set({ settings: { ...settings, display: { ...settings.display, accent: 'green' } } });
+  await settle();
+  assert.deepEqual(icons[1], { path: { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' } });
+});

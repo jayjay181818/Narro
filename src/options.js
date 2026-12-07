@@ -41,6 +41,7 @@ import { icon, addRevealButtons, fillChoices, updateRangeFill, rateText } from '
 import { openVoicePicker } from './voice-picker.js';
 import { followVoicePickerRequests } from './voice-picker-request.js';
 import { followUpdateNotice, checkedNow, RELEASES } from './update-check.js';
+import { followAccent } from './accent.js';
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -1235,6 +1236,9 @@ async function openChooser() {
   }
 }
 
+// The settings page in the saved theme colour (accent.js), and a choice shown as it's made.
+const themeColour = followAccent({ getSettings });
+
 // Each field marked data-key edits the setting at that path.
 function bindFields() {
   for (const el of $$('[data-key]')) {
@@ -1260,6 +1264,7 @@ function bindFields() {
         updateStyleField();
       }
       if (key === 'supertonic.language') fillVoices('supertonic');
+      if (key === 'display.accent') themeColour.show(v); // shown the moment it's chosen, saved a moment later
       if (key === 'localServer.voices') fillVoices('localServer');
       if (key === 'localServer.voice') updateBlendField();
       if (key.startsWith('localServer.')) $('#local-test-blend-box').hidden = true; // the hint was for what was tested

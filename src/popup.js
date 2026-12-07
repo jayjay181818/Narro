@@ -25,6 +25,10 @@ import { icon, updateRangeFill, rateText, clampRate, readingTime } from './ui.js
 import { isPdfUrl } from './pdf-text.js';
 import { setUpQueue } from './queue-ui.js';
 import { followUpdateNotice } from './update-check.js';
+import { followAccent } from './accent.js';
+
+// The popup in the saved theme colour, from the moment it opens.
+followAccent({ getSettings });
 
 const $ = (selector) => document.querySelector(selector);
 let settings;

@@ -14,6 +14,8 @@
 // Nothing stored is put into the style sheet as it was stored: each setting picks one of the
 // constant rules here (see displayOf), and the colours read from the page for fading are checked.
 
+import { ACCENTS, DEFAULT_ACCENT, accentOf } from './accent-colours.js';
+
 /** The sentence's mark: a colour behind it (as [r, g, b]), or a line under it (null). */
 export const SENTENCE_STYLES = {
   yellow: [255, 224, 102],
@@ -92,7 +94,12 @@ export const DISPLAY_DEFAULTS = Object.freeze({
   // The reader view's text: a key of READER_FONTS, a size, spacing and letter spacing in their
   // ranges, a key of READER_WIDTHS and one of READER_TINTS.
   reader: Object.freeze({ font: 'hyperlegible', size: 120, spacing: 1.6, letters: 0, width: 'medium', tint: 'none' }),
+  // Tellry's own theme colour: a key of ACCENTS (accent-colours.js). Not about the page's marks,
+  // but kept with them: it's how Tellry looks, chosen in the same section.
+  accent: DEFAULT_ACCENT,
 });
+
+export { ACCENTS };
 
 // `value` to the nearest step of `range`, within it; `fallback` if it isn't a number.
 function inRange(value, { min, max, step }, fallback) {
@@ -128,6 +135,7 @@ export function displayOf(value) {
     dim: flag('dim'),
     ruler: flag('ruler'),
     reader: readerOf(stored.reader),
+    accent: accentOf(stored.accent),
   };
 }
 

@@ -54,7 +54,14 @@ export function fakeChrome({ local = fakeArea({}, { name: 'local' }), session = 
       resume() {},
       isSpeaking: async () => false,
     },
-    action: { setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {}, setBadgeTextColor: async () => {} },
+    // `icons`: what the toolbar icon was set to, in turn (action-icon.js draws it in the theme colour).
+    action: {
+      icons: [],
+      setBadgeText: async () => {},
+      setBadgeBackgroundColor: async () => {},
+      setBadgeTextColor: async () => {},
+      async setIcon(details) { this.icons.push(details); },
+    },
     commands: { onCommand: event() },
     contextMenus: { create() {}, onClicked: event() },
     permissions: { onAdded: event(), contains: async () => true },

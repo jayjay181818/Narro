@@ -22,6 +22,7 @@ import { reconcile, reconciler, retryAfter, SYNC_ITEM, SYNC_STATE_KEY, SYNC_RETR
 import {
   shareUsage, collectUsage, isUsageSyncChange, SHARE_ALARM, SHARE_MINUTES, SHARE_STATE_KEY,
 } from './usage-share.js';
+import { followActionIcon } from './action-icon.js';
 import { ttsWordSpan, voiceReportsWords, textLang as pageLang } from './word-timing.js';
 import { createReadingQueue, originPattern, queueUrl } from './reading-queue.js';
 import { idbValue } from './idb-kv.js';
@@ -1149,6 +1150,10 @@ const engineAccess = createEngineAccess({
 const settleEngineChoice = () => engineAccess.settle().catch((error) => console.error('Tellry: the engine chosen could not be applied.', error));
 chrome.permissions.onAdded.addListener(settleEngineChoice);
 settleEngineChoice();
+
+// --- Theme colour (accent-colours.js): the toolbar icon in it (action-icon.js) ---
+// Nothing is drawn with the default colour: the packaged icon shows.
+followActionIcon();
 
 // --- Preference sync (pref-sync.js) ---
 // Off unless turned on in the settings. A reconcile runs a second after the settings or the synced

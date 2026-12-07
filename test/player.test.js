@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import { createPlacementStore, siteKey } from '../src/player-placement.js';
+import { accentCss } from '../src/accent-colours.js';
 
 const bundle = (await build({ entryPoints: ['src/content.js'], bundle: true, write: false, format: 'iife', platform: 'browser', target: 'chrome116' })).outputFiles[0].text;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -589,5 +590,26 @@ test('at the limit, a main voice that is a server not marked free: the card says
   } finally {
     context.message({ type: 'control', action: 'stop' });
     context.dom.window.close();
+  }
+});
+
+test("the player takes Tellry's theme colour inside its own shadow tree; green leaves the player as it is", async () => {
+  const green = fixture();
+  const coloured = fixture({ stored: { settings: { engine: 'system', display: { accent: 'purple' } } } });
+  try {
+    await reading(green); // the player joins the page when reading starts
+    await reading(coloured);
+    assert.equal(green.root().querySelectorAll('style').length, 1, "green: only the player's own style");
+    const styles = [...coloured.root().querySelectorAll('style')];
+    assert.equal(styles.length, 2);
+    assert.equal(styles[1].textContent, accentCss('purple', 'player'));
+    assert.equal(styles[1].previousElementSibling, styles[0], "after the player's own rules, so it wins");
+    // Nothing of it reaches the page itself: no style in the page's own document sets Tellry's colour.
+    assert.ok(![...coloured.window.document.querySelectorAll('style')].some((style) => style.textContent.includes('--green')));
+  } finally {
+    for (const context of [green, coloured]) {
+      context.message({ type: 'control', action: 'stop' });
+      context.dom.window.close();
+    }
   }
 });

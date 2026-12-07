@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { openPage, browserProfile, wait, until } from './page-fixture.js';
 import { OPEN_SECTION_KEY } from '../src/settings-sections.js';
 import { PENDING_ENGINE_KEY } from '../src/settings.js';
+import { accentCss, logoSvg } from '../src/accent-colours.js';
 
 const starts = (page) => page.record.messages.filter((message) => message.type === 'start-reading');
 const controls = (page) => page.record.messages.filter((message) => message.type === 'remote-control');
@@ -456,4 +457,23 @@ test('All settings opens the settings page', async () => {
   await wait();
   assert.equal(page.record.opened, 1);
   assert.equal(page.record.closed, 1);
+});
+
+// --- Theme colour ---
+
+test('the popup opens in the saved theme colour, logo included, and green adds nothing', async () => {
+  const green = await openPage('popup.html', { settings: { engine: 'kokoro' } });
+  await wait();
+  assert.equal(green.$('#tellry-accent'), null);
+  assert.equal(green.$('.wordmark img.logo').getAttribute('src'), 'icons/tellry.svg');
+
+  const profile = await browserProfile({ settings: { engine: 'kokoro', display: { accent: 'blue' } } });
+  const page = await openPage('popup.html', { profile });
+  await wait();
+  assert.equal(page.$('#tellry-accent').textContent, accentCss('blue'));
+  assert.equal(page.$('.wordmark img.logo').getAttribute('src'), `data:image/svg+xml,${encodeURIComponent(logoSvg('blue'))}`);
+  // Changed in the settings while the popup is open.
+  await profile.keyStore.writeSettings((s) => ({ ...s, display: { ...s.display, accent: 'pink' } }));
+  await wait(60);
+  assert.equal(page.$('#tellry-accent').textContent, accentCss('pink'));
 });

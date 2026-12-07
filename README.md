@@ -95,6 +95,7 @@ a small Piper voice needs about as much as Kokoro. Kokoro and Supertonic use Web
 ### Reading
 
 - **Follow words as they are spoken.** In Display, turn on word highlighting, choose colours, dim the surrounding text or add a reading ruler. Timing accuracy depends on the voice. Word highlighting, dimming and the ruler apply to page text. Kindle's image-based reader keeps its sentence overlay.
+- **Theme colour.** In Display, choose green, teal, blue, purple, pink or graphite for Tellry's own controls, the player and the toolbar icon. The highlight colours are a separate choice.
 - **Reader view and PDFs.** Choose **Open in reader view** from the popup. Adjust the font, size, spacing and line width under **Text**. PDFs need a text layer and must be unlocked. You can choose a local file or open a PDF from a site you grant access to.
 - **Reading queue.** Use **Add to queue** in the popup to read several pages in order. Move or remove pages in the queue. It is saved on this computer.
 - **Save an MP3.** Choose **Save as audio…** in the popup. Review the quote and press **Make the MP3**. A paid or unknown-cost voice requires your agreement. If the export stops after saving some clips, download that part and use **Quote the rest** to continue. System voices supply no audio file, and Kindle can only provide the page currently on screen. For MP3 export, use an article or text-based PDF and a voice that returns audio.
@@ -139,8 +140,8 @@ a small Piper voice needs about as much as Kokoro. Kokoro and Supertonic use Web
 
 ## Install
 
-This fork is not published on the Chrome Web Store. The original project's listing installs the
-original version, without this fork's changes, so install this fork by loading it as an unpacked
+Tellry is not on the Chrome Web Store yet. The original project's listing installs the
+original version, Narro, without this fork's changes, so install Tellry by loading it as an unpacked
 extension. Either download a release, which needs nothing else, or build it yourself. The voices
 that run in your browser are downloaded by the extension itself, the first time you use them.
 
@@ -221,8 +222,9 @@ to keep Tellry loaded: it only works while developer mode is on.
 
 ## Privacy
 
-- **Text you have read aloud**: with a cloud voice, the text is sent to that provider (OpenAI, ElevenLabs or Google) under your account and their terms. With OpenRouter, it goes to OpenRouter and the model's provider. With local models like Kokoro, Supertonic, Piper, Kitten TTS or system voices, nothing leaves your computer. A local server receives the text at the address you configure, which can be another computer on your network.
-- **API keys.** In Settings, **Keep API keys** lets you remember keys on this device, keep them for the browser session, or protect them with a passphrase. Remember mode encrypts the keys with a device key held by the extension. Anyone using the same unlocked Chrome profile can use a remembered voice. Passphrase mode requires the passphrase after a browser restart. For a forgotten passphrase, reset the vault and re-enter your provider and saved-server keys.
+- **Text you have read aloud**: with a cloud voice, the text is sent to that provider (OpenAI, ElevenLabs or Google) under your account and their terms. With OpenRouter, it goes to OpenRouter and the model's provider. With the in-browser voices (Kokoro, Supertonic, Piper and Kitten TTS), nothing leaves your computer. System voices are the ones your browser and computer provide: most run on your computer, but some are online voices, marked "online" in the voice list, and those send the text to the company that provides them, such as Google or Microsoft. A local server receives the text at the address you configure, which can be another computer on your network.
+- **API keys.** In Settings, **Keep API keys** lets you remember keys on this device, keep them for the browser session, or protect them with a passphrase. Remember mode encrypts the keys with a device key held by the extension. Anyone using the same unlocked Chrome profile can use a remembered voice. Passphrase mode requires the passphrase after a browser restart. For a forgotten passphrase, reset the vault and re-enter your provider and saved-server keys. Each request to a cloud voice or a server of your own carries that provider's key, sent only to that provider.
+- **Kindle and PDFs.** On Kindle Cloud Reader, Tellry takes a screenshot of the book page you have open, recognises its text on your computer and discards the image. When you open a PDF from the web, Tellry requests it from the site that hosts it, with your cookies for that site, as your browser would.
 - **Model downloads.** The four in-browser engines fetch files at specific Hugging Face revisions. Tellry checks each file's size and SHA-256 against the values shipped with the extension before use, including files read from older caches.
 - **Reading positions**: Tellry stores a short fingerprint of the last sentence you heard on each page, plus its position, for up to 200 pages. These stay on your computer and don't include the text itself.
 - **Player placement.** Moving the player saves its position for that host name in local extension storage. Tellry keeps up to 100 such positions.
@@ -344,6 +346,11 @@ npm run watch          # rebuild the extension on changes
 npm test               # test suite (Node's test runner + jsdom)
 npm run site:preview   # preview the landing page (site/) at http://localhost:8000
 ```
+
+The `scripts/smoke-*.mjs` files check the built extension in a real browser, for example
+`node scripts/smoke-theme.mjs` after `npm run build`. They need
+[Chrome for Testing](https://googlechromelabs.github.io/chrome-for-testing/): set
+`CHROME_FOR_TESTING` to its executable.
 
 After a rebuild, reload Tellry at `chrome://extensions`, then reload the tab you're testing on. See
 [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.

@@ -221,7 +221,7 @@
       <section class="panel reading-display" id="section-display" role="tabpanel" aria-labelledby="tab-display" hidden>
         <header class="panel-head">
           <h2>Display</h2>
-          <p class="lead">How the page looks while Tellry reads it.</p>
+          <p class="lead">How the page looks while Tellry reads it, and Tellry's own colour.</p>
         </header>
         <div class="display-preview" aria-hidden="true">
           <p class="display-preview-label">Preview</p>
@@ -261,6 +261,19 @@
           <h3>Around the sentence</h3>
           <label class="switch-row"><span>Fade the rest of the page<span class="sub">Keeps your eye on the sentence being read.</span></span><input type="checkbox" role="switch" data-key="display.dim"></label>
           <label class="switch-row"><span>Show a reading ruler<span class="sub">A band across the line being read.</span></span><input type="checkbox" role="switch" data-key="display.ruler"></label>
+        </div>
+        <div class="group">
+          <h3>Tellry's colour</h3>
+        <fieldset class="swatches">
+          <legend>Theme colour</legend>
+          <label class="swatch"><input type="radio" name="display-accent" value="green" data-key="display.accent"><span class="sw sw-a-green"></span> Green</label>
+          <label class="swatch"><input type="radio" name="display-accent" value="teal" data-key="display.accent"><span class="sw sw-a-teal"></span> Teal</label>
+          <label class="swatch"><input type="radio" name="display-accent" value="blue" data-key="display.accent"><span class="sw sw-a-blue"></span> Blue</label>
+          <label class="swatch"><input type="radio" name="display-accent" value="purple" data-key="display.accent"><span class="sw sw-a-purple"></span> Purple</label>
+          <label class="swatch"><input type="radio" name="display-accent" value="pink" data-key="display.accent"><span class="sw sw-a-pink"></span> Pink</label>
+          <label class="swatch"><input type="radio" name="display-accent" value="graphite" data-key="display.accent"><span class="sw sw-a-graphite"></span> Graphite</label>
+        </fieldset>
+          <p class="note">For Tellry's buttons and switches, its player on the page and its toolbar icon. The highlight colours above stay as you chose them.</p>
         </div>
       </section>
 
