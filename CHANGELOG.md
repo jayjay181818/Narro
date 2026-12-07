@@ -4,6 +4,12 @@ What changed in each version of this fork of [Narro](https://github.com/swrdfish
 to 1.3.1 are the original project's; see its releases for those. [FORK_CHANGES.md](FORK_CHANGES.md)
 explains the fork's changes in more depth.
 
+## Unreleased
+
+- **Usage & spend** can show what you used on all your computers. Download a usage file and merge it on another computer, which works in any Chromium browser, including ones without Chrome sync. Or turn on **Also sync usage** under **Backups & sync** to share counts through Chrome sync. Choose **All computers** or **This computer** to see either. Each computer's counts are kept apart and added up only for showing; the spending limit still counts each computer alone. Name this computer, and forget another, under **Other computers**.
+- **API keys in Chrome sync**: put your keys in Chrome sync, encrypted on this computer with a passphrase of at least 12 characters, and take them on another computer with the same passphrase. Google holds only the encrypted copy. Nothing goes automatically: a key changed later is sent when you put the keys there again. Turning sync off and deleting the synced copy removes them too.
+- Chrome sync only reaches copies of Narro that share an extension ID: copies installed from the Chrome Web Store do, while copies loaded unpacked from different folders don't. Browsers without Google sync, such as Helium, keep synced data on the computer; use the usage and keys files there.
+
 ## 2.1.0 (7 December 2026, experimental)
 
 - Local servers: a name in square brackets or double quotes keeps its commas in the Voices list, so a blend for LocalAI and other servers built on the Kokoro library, such as `[af_heart,bf_emma]`, is one voice. `+` blends for Kokoro-FastAPI work as before.

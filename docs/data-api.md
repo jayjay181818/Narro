@@ -14,7 +14,10 @@ What is kept, and where:
 
 | Data | Where | Leaves this computer? |
 |---|---|---|
-| Daily usage counts, with their estimated cost | `chrome.storage.local`, item `usage` | Never |
+| Daily usage counts, with their estimated cost | `chrome.storage.local`, item `usage` | Only when chosen: in a usage file, or in Chrome sync (`narroUsage.<id>` items) with usage sync on (`src/usage-share.js`) |
+| This computer's id and name | `chrome.storage.local`, item `usageComputer` | With this computer's usage counts |
+| Other computers' usage counts | `chrome.storage.local`, item `usageElsewhere` | Only in a usage file made here |
+| Usage sync state (on or off, what was last sent) | `chrome.storage.local`, item `usageShare` | Never |
 | Spending limit | `settings.budget` in `chrome.storage.local` | In backups (loosened by a restore only with a yes); never synced |
 | Preferences (voices, speed, reading options) | `settings` in `chrome.storage.local` | In backups; in Chrome sync only when turned on |
 | Backup voices | `settings.fallbacks` | In backups (one on a saved server only with the servers); never synced |
@@ -23,7 +26,7 @@ What is kept, and where:
 | How a saved server writes a blend of voices | `blend` on a saved server (`'plus'` or `'comma'`, kept only when set) | With the saved server |
 | Whether a saved server costs money | `cost` on a saved server (`'free'` or `'paid'`) | Never |
 | Sync state (on or off, last agreed values) | `chrome.storage.local`, item `prefSync` | Never |
-| API keys | the key vault (`src/secrets.js`), never in `settings` | Never in backups, sync or usage; only in a keys file encrypted with a passphrase, when asked for |
+| API keys | the key vault (`src/secrets.js`), never in `settings` | Never in backups, the synced preferences or usage; only encrypted with a passphrase, each time asked: in a keys file, or in Chrome sync (`narroKeys`, `src/key-sync.js`) |
 | Reading positions (the pages read) | `chrome.storage.local`, item `positions` | Never, by any of these features |
 | Where the player sits on each site | `chrome.storage.local`, items `playerPlacements` (by site) and `playerPosition` (before 1.7) | Never: the sites are browsing history |
 | How long passphrase-protected keys stay unlocked | `chrome.storage.local`, item `secretPolicy` | Never: it's part of how this computer keeps its keys |
@@ -45,6 +48,7 @@ the service worker and any number of settings tabs take turns. The lock names ar
 | `narro-usage` | the `usage` item |
 | `narro-secrets` | the settings and the API keys (`src/secrets.js`): every settings write |
 | `narro-sync` | the synced copy and the `prefSync` state (taken before `narro-secrets`, never inside it) |
+| `narro-usage-share` | `usageComputer`, `usageElsewhere`, `usageShare` and this computer's `narroUsage.*` items (`src/usage-share.js`) |
 | `narro-update-check` | the `updateCheck` item (`src/update-check.js`): the day's check is stamped under it before GitHub is asked, and only the check holding the stamp writes its answer |
 
 Settings are written only through `settings.js`: `updateSettings(change)` and
@@ -443,7 +447,9 @@ paid and unknown-cost voices by themselves, paid backups without a question): th
 computer.
 Saved local servers only when chosen on that computer (`servers: true`), without keys and with
 addresses as `serverAddress` gives them (no user name, password, query or fragment); which server is
-in use stays per computer. Never keys, usage or reading positions.
+in use stays per computer. Never keys, usage or reading positions in this item: usage counts and
+encrypted keys, when chosen, travel in items of their own (see Usage from other computers, and API
+keys in Chrome sync).
 
 The synced copy is one item in `chrome.storage.sync`:
 
@@ -502,6 +508,38 @@ the next one. A copy from a newer Narro isn't retried; it waits for an update he
 
 The service worker reconciles a second after `settings` or the synced item changes, and once when it
 starts.
+
+## Usage from other computers (`src/usage-share.js`)
+
+Each computer counts only its own speech, in `usage`. Other computers' counts arrive as a copy of
+that computer's counts at one moment, `{ id, name, at, days }`, and are kept in `usageElsewhere`,
+never added to `usage`: a newer copy of a computer (a higher `at`) replaces the older, this
+computer's own copy is always left out, and at most 16 other computers are kept. The usage page adds
+them up only to show "All computers" (`combineUsage`); the spending limit reads `usage` alone.
+
+On the wire (files and sync), a day's buckets are packed: each `'engine|model'` is an array of
+counts in `WIRE_FIELDS` order (fields are only ever added at the end), trailing zeros left off.
+Everything read back goes through `usage.js` `cleanDays`, as this computer's counts do.
+
+- **Usage file** (`usageFile`, `mergeUsageFile`): `{ format: 'narro-usage', version: 1,
+  exportedAt, computers: [{ id, name, at, days }] }`, this computer's counts as of the download and
+  every other computer's last copy, so files can be passed along.
+- **Chrome sync** (`setUsageSync`, `shareUsage`, `collectUsage`): only with preference sync on and
+  usage chosen on this computer; otherwise `chrome.storage.sync` isn't touched for usage. Each
+  computer writes only its own items: `narroUsage.<id>` `{ v: 1, name, at, parts, sum }` and up to
+  three parts `narroUsage.<id>.<n>`, its packed counts gzip-compressed and base64-encoded, split to
+  fit Chrome's 8 KB items. If they don't fit three items, the oldest months are left out (`left`).
+  The service worker sends at most every 15 minutes, and only counts that changed; another
+  computer's copy is read when Chrome sync reports it, and taken only once all its parts match its
+  header. Turning usage sync off removes this computer's items.
+
+## API keys in Chrome sync (`src/key-sync.js`)
+
+Never automatic, and only with preference sync on. **Put keys in Chrome sync** makes a keys file
+(`exportKeys`, below) with a passphrase of at least 12 characters and writes it as one item,
+`narroKeys`: `{ v: 1, from: <computer name>, at, file }`, replacing any there. **Take keys** reads
+it and imports it as a keys file is imported. **Remove** deletes it; so does turning sync off with
+the synced copy deleted. A key changed later goes only when the keys are put in sync again.
 
 ## API keys in a file (`src/key-export.js`)
 

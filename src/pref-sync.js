@@ -1,7 +1,9 @@
 // Chrome sync for preferences: off unless turned on, and then only the preferences preferences.js
 // marks for sync (voices, models, speed, reading options). Saved local servers only if also chosen,
 // on each computer, and then without keys and with addresses as serverAddress gives them. Never API
-// keys, usage, reading positions, the voice in use, hardware choices or the spending limit.
+// keys, usage, reading positions, the voice in use, hardware choices or the spending limit in the
+// synced preferences: usage counts (usage-share.js) and encrypted API keys (key-sync.js), when chosen,
+// travel in items of their own, and only while this sync is on.
 //
 // While off, chrome.storage.sync is never read or written. When on, the synced copy is one item,
 // SYNC_ITEM, in chrome.storage.sync:

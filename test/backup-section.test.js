@@ -437,3 +437,64 @@ test('restore: settings changed elsewhere while a backup is shown are judged ane
   assert.match(row.textContent, /no monthly spending limit/);
   assert.equal(byId('restore-looser').checked, false, 'a yes is to what was listed');
 });
+
+test('sync: usage and encrypted keys go to Chrome sync only when chosen, and leave it when sync is turned off', async () => {
+  const { KEYS_SYNC_ITEM } = await import('../src/key-sync.js');
+  const { SYNC_PREFIX, SHARE_STATE_KEY } = await import('../src/usage-share.js');
+  const { byId, click, type } = await fixture();
+  assert.equal(byId('sync-usage').closest('label').hidden, true, 'nothing to choose while sync is off');
+  assert.equal(byId('sync-keys-pass').closest('details').hidden, true);
+  byId('sync-on').checked = true;
+  fire(byId('sync-on'));
+  await wait(80);
+  assert.equal(byId('sync-usage').closest('label').hidden, false);
+  assert.equal(byId('sync-usage').checked, false, 'usage stays on this computer until chosen');
+  const usageItems = () => [...env.sync.data.keys()].filter((key) => key.startsWith(SYNC_PREFIX));
+  assert.deepEqual(usageItems(), []);
+  assert.equal(byId('sync-keys-pass').closest('details').hidden, false);
+  assert.equal(env.sync.data.get(KEYS_SYNC_ITEM), undefined, 'keys stay out of sync until put there');
+
+  byId('sync-usage').checked = true;
+  fire(byId('sync-usage'));
+  await wait(150);
+  assert.equal(byId('sync-usage').checked, true);
+  assert.equal(env.local.data.get(SHARE_STATE_KEY).enabled, true);
+  assert.ok(usageItems().length >= 2, 'a header and its counts');
+
+  // Keys: a short passphrase is refused; a long one sends them encrypted.
+  type(byId('sync-keys-pass'), 'too short');
+  type(byId('sync-keys-pass2'), 'too short');
+  await click('[data-action="keys-sync-send"]');
+  assert.match(byId('syncKeysError').textContent, /at least 12 characters/);
+  assert.equal(env.sync.data.get(KEYS_SYNC_ITEM), undefined);
+  type(byId('sync-keys-pass'), 'a long sync passphrase');
+  type(byId('sync-keys-pass2'), 'a long sync passphrase');
+  await click('[data-action="keys-sync-send"]');
+  assert.match(byId('syncKeysStatus').textContent, /^Put 1 API key in Chrome sync, encrypted\./);
+  assert.equal(byId('sync-keys-pass').value, '', 'the passphrase field is emptied');
+  const item = env.sync.data.get(KEYS_SYNC_ITEM);
+  assert.ok(item);
+  assert.doesNotMatch(JSON.stringify(item), /CANARY/);
+  await wait(60);
+  assert.equal(byId('take-keys-pass').closest('.ds-sub-group').hidden, false);
+
+  // Taken back after the key went from this computer.
+  await env.vault().delete('openai');
+  type(byId('take-keys-pass'), 'wrong passphrase!!');
+  await click('[data-action="keys-sync-take"]');
+  assert.match(byId('takeKeysError').textContent, /doesn't open/);
+  type(byId('take-keys-pass'), 'a long sync passphrase');
+  await click('[data-action="keys-sync-take"]');
+  assert.equal(byId('takeKeysStatus').textContent, 'Took 1 API key from Chrome sync.');
+  assert.equal(await env.vault().get('openai'), KEY);
+
+  // Off, forgetting: preferences, usage and keys all leave Chrome sync.
+  byId('sync-on').checked = false;
+  fire(byId('sync-on'));
+  byId('forget').checked = true;
+  await click('[data-action="sync-off"]');
+  assert.equal(env.sync.data.get(SYNC_ITEM), undefined);
+  assert.equal(env.sync.data.get(KEYS_SYNC_ITEM), undefined);
+  assert.deepEqual(usageItems(), []);
+  assert.equal(env.local.data.get(SHARE_STATE_KEY).enabled, false);
+});
