@@ -146,6 +146,9 @@ that run in your browser are downloaded by the extension itself, the first time 
 2. Unzip it into a folder you'll keep, for example `Documents/Narro`. That folder is the extension:
    the browser keeps reading from it.
 
+A release marked **Pre-release** is experimental: it has the newest changes before they're
+released for everyone, and may have problems the latest release doesn't.
+
 Releases from 1.5.0 on are built by GitHub from this repository's code. To check a download, run
 `gh attestation verify narro-<version>.zip --repo jayjay181818/Narro` with the
 [GitHub CLI](https://cli.github.com), or compare its SHA-256 checksum with the release's
@@ -320,6 +323,9 @@ After a rebuild, reload Narro at `chrome://extensions`, then reload the tab you'
 ### Releasing
 
 1. Add a section for the new version to [CHANGELOG.md](CHANGELOG.md), headed `## <version> (<date>)`.
+   For a version people should try before it becomes the usual download, head it
+   `## <version> (<date>, experimental)`: the release is published as a pre-release, its notes
+   say it's experimental, and GitHub keeps the previous release as the latest.
 2. Run `npm version <version>`. It updates `package.json` and `manifest.json`, commits, and tags
    `v<version>`.
 3. Push the commit and the tag: `git push --follow-tags`.

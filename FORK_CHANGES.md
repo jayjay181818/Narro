@@ -269,8 +269,10 @@ This completes the design reviewed for issue #1.
 - **Test** runs on pull requests and on pushes to `master`, once per change, with a read-only token.
 - **Release** builds and tests in a job that can only read, with no token kept in its checkout, and
   a separate job with no install step publishes. Each release gets the zip, `SHA256SUMS.txt` and a build provenance attestation, and
-  its notes are the version's section of `CHANGELOG.md`; it stops if that section is missing. Run
-  by hand, it's a dry run that publishes nothing.
+  its notes are the version's section of `CHANGELOG.md`; it stops if that section is missing. A
+  version whose heading there says experimental is published as a pre-release, so GitHub keeps the
+  previous release as the latest, and its notes start by saying so. Run by hand, it's a dry run
+  that publishes nothing.
 - **Landing page** runs only in the original repository, whose site it publishes.
 - **Dependencies install without running their install scripts** (`npm ci --ignore-scripts`). The
   tests and build don't need them, the output is identical, and one of them, onnxruntime-node's,

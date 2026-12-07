@@ -3,6 +3,8 @@ name: Release
 # Pushing a version tag (npm version patch|minor|major, then git push --follow-tags) builds, tests
 # and packages the extension, verifies the eSpeak source rebuild, and publishes both archives
 # with SHA-256 checksums and provenance attestations. The notes come from the version's section of CHANGELOG.md.
+# A version whose heading there says experimental, as in "## 2.1.0 (7 December 2026, experimental)",
+# is published as a pre-release, which GitHub doesn't list as the latest release.
 #
 # Running it by hand (Actions → Release → Run workflow) is a dry run: it builds and checks
 # everything and keeps the files as a workflow artifact, but publishes nothing.
@@ -25,6 +27,7 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
+      experimental: ${{ steps.notes.outputs.experimental }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -61,12 +64,16 @@ jobs:
           node scripts/build-espeak.mjs --work "$work" --compare node_modules/@echogarden/espeak-ng-emscripten
           bash scripts/package-espeak-source.sh "$work" "narro-espeak-source-$VERSION.tar.gz"
       - name: Write the checksums and release notes
+        id: notes
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           sha256sum "narro-$VERSION.zip" "narro-espeak-source-$VERSION.tar.gz" > SHA256SUMS.txt
           node scripts/release-notes.mjs "$VERSION" > release-notes.md
+          experimental="$(node scripts/release-notes.mjs "$VERSION" --experimental)"
+          echo "experimental=$experimental" >> "$GITHUB_OUTPUT"
           cat SHA256SUMS.txt
+          echo "Experimental (published as a pre-release): $experimental"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
@@ -101,13 +108,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.build.outputs.version }}
+          EXPERIMENTAL: ${{ needs.build.outputs.experimental }}
         run: |
           sha256sum --check SHA256SUMS.txt
           assets=("narro-$VERSION.zip" "narro-espeak-source-$VERSION.tar.gz" SHA256SUMS.txt)
+          kind=()
+          if [ "$EXPERIMENTAL" = true ]; then kind=(--prerelease); fi
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             # Made by hand already: add this build's files, keeping its notes.
             gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
+            if [ "$EXPERIMENTAL" = true ]; then gh release edit "$GITHUB_REF_NAME" --prerelease; fi
           else
-            gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" "${kind[@]}" \
               --title "Narro $VERSION" --notes-file release-notes.md --verify-tag
           fi

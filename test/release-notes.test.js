@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { releaseNotes } from '../scripts/release-notes.mjs';
+import { isExperimental, releaseNotes } from '../scripts/release-notes.mjs';
 
 const changelog = `# Changelog
 
@@ -35,6 +35,23 @@ test('the last section runs to the end of the file', () => {
 test('a version without a changelog section stops the release', () => {
   assert.throws(() => releaseNotes(changelog, '9.9.9', { repository: 'someone/Narro' }), /CHANGELOG\.md has no section for 9\.9\.9/);
   assert.throws(() => releaseNotes(changelog, '1.5', { repository: 'someone/Narro' }), /no section for 1\.5\b/, 'a prefix of a version is not a match');
+});
+
+test('a version its heading calls experimental is a pre-release, and its notes say so first', () => {
+  const trial = `## 2.1.0 (7 December 2026, experimental)\n\n- New.\n\n${changelog.slice(changelog.indexOf('## 1.5.0'))}`;
+  assert.equal(isExperimental(trial, '2.1.0'), true);
+  assert.equal(isExperimental(trial, '1.5.0'), false, 'only the heading of that version counts');
+  const notes = releaseNotes(trial, '2.1.0', { repository: 'someone/Narro' });
+  assert.ok(notes.startsWith('**This is an experimental release.** GitHub lists it as a pre-release'));
+  assert.ok(notes.includes('[report it](https://github.com/someone/Narro/issues/new/choose).\n\n- New.'));
+  assert.ok(!releaseNotes(trial, '1.5.0', { repository: 'someone/Narro' }).includes('experimental'));
+});
+
+test('only the heading makes a version experimental, not its text', () => {
+  const mentioned = '## 2.1.0 (7 December 2026)\n\n- An experimental voice.\n';
+  assert.equal(isExperimental(mentioned, '2.1.0'), false);
+  assert.equal(isExperimental('## 2.1.0 (Experimental)\n\n- New.\n', '2.1.0'), true);
+  assert.throws(() => isExperimental(mentioned, '9.9.9'), /no section for 9\.9\.9/);
 });
 
 test("the project's own changelog has a section for its current version", () => {
