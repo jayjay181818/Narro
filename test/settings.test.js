@@ -131,7 +131,7 @@ test("the content script can read settings but never save them, and never sees a
   const settings = await getSettings();
   assert.equal('apiKey' in settings.gemini, false);
   assert.equal('apiKey' in settings.localServer, false);
-  // Outside Narro's own pages (no chrome-extension: location), saving is refused.
+  // Outside Tellry's own pages (no chrome-extension: location), saving is refused.
   await assert.rejects(saveSettings(settings), /only be used from its own pages/);
   await assert.rejects(updateSettings((s) => { s.rate = 2; }), /only be used from its own pages/);
 });

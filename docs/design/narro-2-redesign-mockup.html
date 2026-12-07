@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Narro redesign mockup</title>
+<title>Tellry redesign mockup</title>
 <!-- A design mockup for approval, not part of the extension. Self-contained: no fonts, images,
      scripts or requests from anywhere else. All data in it is made up for illustration. -->
 <style>
@@ -79,7 +79,7 @@ main.doc { max-width: 1240px; margin: 0 auto; padding: 24px 16px 80px; display: 
 .frames > div { min-width: 0; max-width: 100%; }
 .frame-label { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: .04em; }
 
-/* --- Shared controls, as in Narro today --- */
+/* --- Shared controls, as in Tellry today --- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-strong); background: transparent; cursor: pointer; font-weight: 600; white-space: nowrap; }
 .btn:hover { background: var(--field); }
 .btn.primary { background: var(--primary-bg); color: var(--primary-fg); border-color: var(--primary-bg); }
@@ -411,7 +411,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
 
 <header class="doc-head">
   <div class="doc-head-in">
-    <div class="brand"><svg width="26" height="26" aria-hidden="true"><use href="#logo"/></svg> Narro <small>Redesign mockup · for approval · 3 December 2026</small></div>
+    <div class="brand"><svg width="26" height="26" aria-hidden="true"><use href="#logo"/></svg> Tellry <small>Redesign mockup · for approval · 3 December 2026</small></div>
     <nav class="toc" aria-label="Mockup sections">
       <a href="#popup">1 Popup</a><a href="#engines">2 Engines</a><a href="#picker">3 Voice picker</a><a href="#player">4 Player</a><a href="#errors">5 Errors</a><a href="#settings">6 Settings</a><a href="#decide">7 Decisions</a>
     </nav>
@@ -425,8 +425,8 @@ table.keys td.act { text-align: right; white-space: nowrap; }
 
 <main class="doc" id="content">
   <div class="intro">
-    <h1>Narro 2.0: a proposal for the next look</h1>
-    <p>This page is a working mockup for the owner to approve before any of it is built. Everything here can be clicked, typed into and moved, but nothing is saved, nothing is sent anywhere, and every name, price-tag total and figure of use is made up for illustration (per-minute prices are the ones Narro lists today). Section 7 lists the decisions needed.</p>
+    <h1>Tellry 2.0: a proposal for the next look</h1>
+    <p>This page is a working mockup for the owner to approve before any of it is built. Everything here can be clicked, typed into and moved, but nothing is saved, nothing is sent anywhere, and every name, price-tag total and figure of use is made up for illustration (per-minute prices are the ones Tellry lists today). Section 7 lists the decisions needed.</p>
     <div class="why"><strong>The idea in one line</strong><p>The popup becomes a remote control for reading; everything you set once (engines, keys, fallbacks, spending, backups, how reading looks) moves to a full settings page.</p></div>
     <div class="why"><strong>Changed in this revision</strong><ul>
       <li>The position bar is split into the page's paragraphs and jumps to the start of one. Previous and next still step one sentence.</li>
@@ -446,7 +446,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
         <p class="frame-label" id="pa-l">A · Text selected on the page</p>
         <div class="popup" role="region" aria-labelledby="pa-l">
           <div class="popup-top">
-            <div class="wordmark"><svg width="26" height="26" aria-hidden="true"><use href="#logo"/></svg> Narro</div>
+            <div class="wordmark"><svg width="26" height="26" aria-hidden="true"><use href="#logo"/></svg> Tellry</div>
             <button type="button" class="icon-btn" aria-label="All settings" title="All settings" data-toast="Opens Settings in a tab"><svg class="i"><use href="#gear"/></svg></button>
           </div>
           <div class="read-actions">
@@ -489,7 +489,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
         <p class="frame-label" id="pb-l">B · While reading</p>
         <div class="popup" role="region" aria-labelledby="pb-l">
           <div class="popup-top">
-            <div class="wordmark"><svg width="26" height="26" aria-hidden="true"><use href="#logo"/></svg> Narro</div>
+            <div class="wordmark"><svg width="26" height="26" aria-hidden="true"><use href="#logo"/></svg> Tellry</div>
             <button type="button" class="icon-btn" aria-label="All settings" title="All settings" data-toast="Opens Settings in a tab"><svg class="i"><use href="#gear"/></svg></button>
           </div>
           <div class="now" data-now>
@@ -532,7 +532,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
         <p class="frame-label" id="pc-l">C · Local server, keys locked</p>
         <div class="popup" role="region" aria-labelledby="pc-l">
           <div class="popup-top">
-            <div class="wordmark"><svg width="26" height="26" aria-hidden="true"><use href="#logo"/></svg> Narro</div>
+            <div class="wordmark"><svg width="26" height="26" aria-hidden="true"><use href="#logo"/></svg> Tellry</div>
             <button type="button" class="icon-btn" aria-label="All settings" title="All settings" data-toast="Opens Settings in a tab"><svg class="i"><use href="#gear"/></svg></button>
           </div>
           <div class="banner lock" data-lock-banner>
@@ -583,7 +583,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
   <section class="board" id="engines" aria-labelledby="engines-h">
     <div class="board-head">
       <h2 id="engines-h"><span class="num">2</span> Engine cards (Settings › Voices)</h2>
-      <p>The engine dropdown becomes cards that answer the three questions people ask before choosing: what does it cost, does it work offline, and what has to download. Prices are those Narro shows today; Google's double on 1 January 2027.</p>
+      <p>The engine dropdown becomes cards that answer the three questions people ask before choosing: what does it cost, does it work offline, and what has to download. Prices are those Tellry shows today; Google's double on 1 January 2027.</p>
     </div>
     <div class="chips" role="group" aria-label="Show engines" data-engine-filter>
       <button type="button" class="chip" aria-pressed="true" data-filter="all">All</button>
@@ -607,7 +607,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
         <li>Arrow keys move through the voices (they're radio buttons); <kbd>Tab</kbd> reaches each Preview.</li>
         <li>Pressing <em>Preview</em> plays one fixed sentence in that voice, whatever kind of voice it is.</li>
         <li>Stopping on a free voice for a moment plays its preview by itself. Paid voices and your servers don't, unless you turn that on in <button type="button" class="link" data-goto-previews>Settings › Voices</button>; it's off by default.</li>
-        <li>Each voice is marked free, paid or cost unknown. Your servers are cost unknown: one you set up may run free on your own computer or be a paid service, and Narro can't tell which.</li>
+        <li>Each voice is marked free, paid or cost unknown. Your servers are cost unknown: one you set up may run free on your own computer or be a paid service, and Tellry can't tell which.</li>
         <li>What a paid preview costs depends on the engine, so no one price is shown for all of them: OpenAI and Google charge their price per minute for those few seconds, ElevenLabs takes them from your plan, and OpenRouter prices by model. A preview is kept once it has played, so hearing it again costs nothing more.</li>
         <li>Voices that need a download say how big it is before the first preview.</li>
         <li>Engines that can't list their voices (some local servers) show the names you typed in Settings.</li>
@@ -642,7 +642,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
         <p><span class="s">Most people laughed, though a few brought him bread.</span> <span class="s">By August the wheel creaked; by September it turned.</span> <span class="s">On the first cold morning, the mill ground flour for the first time in a hundred years.</span></p>
       </article>
       <div class="player" data-player>
-        <div class="player-full" data-player-full role="region" aria-label="Narro player">
+        <div class="player-full" data-player-full role="region" aria-label="Tellry player">
           <div class="player-row">
             <button type="button" class="icon-btn grip" data-grip aria-label="Move player" aria-describedby="grip-help" title="Drag, or use the arrow keys"><svg class="i f"><use href="#grip"/></svg></button>
             <span id="grip-help" class="sr-only">Use the arrow keys to move the player. Hold Shift for bigger steps.</span>
@@ -678,7 +678,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
   <section class="board" id="errors" aria-labelledby="errors-h">
     <div class="board-head">
       <h2 id="errors-h"><span class="num">5</span> Error panel</h2>
-      <p>When a voice fails, the player says what happened in plain words, what Narro already did about it, and what you can do, with the provider's own message one click away for a bug report.</p>
+      <p>When a voice fails, the player says what happened in plain words, what Tellry already did about it, and what you can do, with the provider's own message one click away for a bug report.</p>
     </div>
     <div class="chips" role="group" aria-label="Example errors" data-err-tabs>
       <button type="button" class="chip" aria-pressed="true" data-err="quota">Out of credit</button>
@@ -732,7 +732,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
           <label class="field" style="min-width:0"><span class="sr-only">Period</span>
             <select data-period style="width:auto"><option value="month">December 2026 (so far)</option><option value="last">November 2026</option><option value="year">Last 12 months</option></select></label>
         </div>
-        <p class="lead">An estimate from the audio Narro has made and each provider's published price per minute. Your provider's bill is the final word. These figures never leave this computer.</p>
+        <p class="lead">An estimate from the audio Tellry has made and each provider's published price per minute. Your provider's bill is the final word. These figures never leave this computer.</p>
         <div class="kpis" data-kpis></div>
         <div class="group">
           <h4>By voice</h4>
@@ -755,8 +755,8 @@ table.keys td.act { text-align: right; white-space: nowrap; }
       <!-- Fallbacks -->
       <div class="panel" role="tabpanel" id="s-fallback" aria-labelledby="t-fallback" hidden>
         <h3>Fallbacks</h3>
-        <p class="lead">If the voice in use fails (no credit, offline, a server that doesn't answer, locked keys), Narro carries on with the next voice here, in order, and tells you. Up to three.</p>
-        <ol class="chain" data-chain aria-label="Voices, in the order Narro tries them"></ol>
+        <p class="lead">If the voice in use fails (no credit, offline, a server that doesn't answer, locked keys), Tellry carries on with the next voice here, in order, and tells you. Up to three.</p>
+        <ol class="chain" data-chain aria-label="Voices, in the order Tellry tries them"></ol>
         <p class="sr-only" role="status" data-chain-status></p>
         <div class="group">
           <label class="field"><span>Go back to the first voice</span>
@@ -769,7 +769,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
       <!-- Reading display -->
       <div class="panel" role="tabpanel" id="s-display" aria-labelledby="t-display" hidden>
         <h3>Reading display</h3>
-        <p class="lead">How the page looks while Narro reads it.</p>
+        <p class="lead">How the page looks while Tellry reads it.</p>
         <div class="two">
           <div class="group">
             <fieldset class="swatches" data-hl>
@@ -829,7 +829,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
       <!-- Backups -->
       <div class="panel" role="tabpanel" id="s-backup" aria-labelledby="t-backup" hidden>
         <h3>Backups</h3>
-        <p class="lead">A backup is a file you keep. Use it to move Narro to another computer or to undo a change. Last downloaded: 14 November 2026.</p>
+        <p class="lead">A backup is a file you keep. Use it to move Tellry to another computer or to undo a change. Last downloaded: 14 November 2026.</p>
         <div class="group">
           <h4>Download a backup</h4>
           <label class="check-row"><input type="checkbox" checked> <span>Settings and voices<span class="sub">Engines, models, voices, speed, reading display, fallbacks, spending limit.</span></span></label>
@@ -841,7 +841,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
         </div>
         <div class="group">
           <h4>Restore</h4>
-          <div class="drop"><svg class="i" style="width:22px;height:22px"><use href="#box"/></svg><span>Drop a Narro backup here, or <button type="button" class="link">choose a file</button></span><span class="hint">Nothing changes until you've seen what the file contains and pressed Restore.</span></div>
+          <div class="drop"><svg class="i" style="width:22px;height:22px"><use href="#box"/></svg><span>Drop a Tellry backup here, or <button type="button" class="link">choose a file</button></span><span class="hint">Nothing changes until you've seen what the file contains and pressed Restore.</span></div>
         </div>
       </div>
 
@@ -853,7 +853,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
           <h4>Previews in the voice picker</h4>
           <label class="switch-row"><span>Play a preview when I stop on a voice<span class="sub">Free voices only, unless you include more below. Pressing Preview always plays.</span></span><input type="checkbox" role="switch" checked data-auto="free"></label>
           <label class="switch-row"><span>Include paid voices<span class="sub">Off by default. Each new preview is paid speech, billed by the voice's provider: by the minute for OpenAI and Google, from your plan for ElevenLabs, by model for OpenRouter.</span></span><input type="checkbox" role="switch" data-auto="paid"></label>
-          <label class="switch-row"><span>Include your servers (cost unknown)<span class="sub">Off by default. A server you set up may be free on your own computer or a paid service; Narro can't tell which.</span></span><input type="checkbox" role="switch" data-auto="unknown"></label>
+          <label class="switch-row"><span>Include your servers (cost unknown)<span class="sub">Off by default. A server you set up may be free on your own computer or a paid service; Tellry can't tell which.</span></span><input type="checkbox" role="switch" data-auto="unknown"></label>
           <p class="hint" role="status" data-auto-status></p>
         </div>
       </div>
@@ -1016,7 +1016,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
     banner.innerHTML = `${icon('unlock')}<span class="b-body"><span><strong>Keys unlocked.</strong> They lock again after 5 minutes without use.</span></span>`;
   });
 
-  // --- Engines (prices and sizes from Narro's models.json, 1 December 2026) ---
+  // --- Engines (prices and sizes from Tellry's models.json, 1 December 2026) ---
   const ENGINES = [
     { id: 'openai', name: 'OpenAI', kind: 'Cloud · needs an API key', icon: 'cloud', price: '$0.024 a minute ($1.44 an hour)', later: 'gpt-realtime-2.1-mini; gpt-realtime-2.1 is $0.0768', offline: false, download: 'Nothing', tags: ['cloud'] },
     { id: 'gemini', name: 'Google Gemini', kind: 'Cloud · needs an API key', icon: 'cloud', price: 'From $0.009 a minute', later: 'Doubles to $0.018 on 1 Jan 2027 (Flash-Lite)', offline: false, download: 'Nothing', tags: ['cloud'] },
@@ -1058,7 +1058,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
     });
   }
 
-  // --- Voices for the picker (Narro's own voice lists; tags as shown in the app) ---
+  // --- Voices for the picker (Tellry's own voice lists; tags as shown in the app) ---
   // Each voice is free, paid, or of unknown cost: a server you set up may be free or a paid service.
   const V = (engine, name, desc, tag, cost, group) => ({ engine, name, desc, tag, cost, group: group || engine, id: `${engine}:${name}` });
   const VOICES = [
@@ -1069,7 +1069,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
     ...['Leda', 'Puck', 'Kore', 'Charon', 'Aoede', 'Zephyr', 'Fenrir', 'Orus'].map((n) => V('Google Gemini', n, 'Gemini 3.8 Flash TTS · many languages', '$0.0135/min', 'paid')),
     // No price a minute: ElevenLabs bills under your plan.
     ...[['George', 'UK English · male'], ['Sarah', 'US English · female']].map(([n, d]) => V('ElevenLabs', n, d, 'Paid · from your plan', 'paid')),
-    // A saved server's voices, as typed in Settings: Narro can't know what the server costs to run.
+    // A saved server's voices, as typed in Settings: Tellry can't know what the server costs to run.
     ...['af_heart', 'af_bella', 'af_bella+af_sky', 'am_adam'].map((n) => V('Your server', n, 'Kokoro on the desktop · a name typed in Settings', 'Cost unknown', 'unknown')),
   ];
   const FILTERS = [
@@ -1348,13 +1348,13 @@ table.keys td.act { text-align: right; white-space: nowrap; }
     quota: {
       cls: '', icon: 'warn', who: 'OpenAI · marin',
       title: 'OpenAI stopped: the account is out of credit',
-      body: 'Narro couldn\'t read sentence 3. OpenAI says the account has used all its credit, so nothing more can be read with it until credit is added.',
+      body: 'Tellry couldn\'t read sentence 3. OpenAI says the account has used all its credit, so nothing more can be read with it until credit is added.',
       actions: ['<button type="button" class="btn primary">Continue with Kokoro (free)</button>', '<button type="button" class="btn">Try again</button>', '<button type="button" class="btn ghost">Choose another voice</button>'],
-      detail: 'Engine: OpenAI, gpt-realtime-2.1-mini, voice marin\nHTTP 429 insufficient_quota\n"You exceeded your current quota, please check your plan and billing details."\nSentence 3 of 41 · Narro 2.0 · Chrome 143',
+      detail: 'Engine: OpenAI, gpt-realtime-2.1-mini, voice marin\nHTTP 429 insufficient_quota\n"You exceeded your current quota, please check your plan and billing details."\nSentence 3 of 41 · Tellry 2.0 · Chrome 143',
     },
     offline: {
       cls: 'soft', icon: 'offline', who: 'Kokoro · Heart (fallback)',
-      title: 'You\'re offline, so Narro switched to Kokoro',
+      title: 'You\'re offline, so Tellry switched to Kokoro',
       body: 'Google Gemini needs the internet. Reading carries on with your first fallback voice, and goes back to Gemini at the next page once you\'re online.',
       actions: ['<button type="button" class="btn primary">OK</button>', '<button type="button" class="btn">Stay with Kokoro</button>', '<button type="button" class="btn ghost">Fallback settings</button>'],
       detail: 'Engine: Google Gemini, gemini-3.8-flash-lite-tts, voice Leda\nnet::ERR_INTERNET_DISCONNECTED\nFallback used: Kokoro · Heart (1st of 3)',
@@ -1369,7 +1369,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
     server: {
       cls: '', icon: 'server', who: 'Orpheus on the home server',
       title: 'Your server isn\'t answering',
-      body: 'Narro waited 60 seconds for "Orpheus on the home server". It may be off or asleep, or its address may have changed.',
+      body: 'Tellry waited 60 seconds for "Orpheus on the home server". It may be off or asleep, or its address may have changed.',
       actions: ['<button type="button" class="btn primary">Try again</button>', '<button type="button" class="btn">Use Kokoro for now</button>', '<button type="button" class="btn ghost">Test server…</button>'],
       detail: 'Engine: Local server at a local network address, model orpheus\nNo response within 60 s (connect timed out)',
     },
@@ -1482,7 +1482,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
     meter.className = `meter${pct >= 100 ? ' over' : pct >= 80 ? ' warn' : ''}`;
     $('i', meter).style.width = `${Math.min(100, pct)}%`;
     meter.setAttribute('aria-label', `${pct}% of the monthly limit used`);
-    $('[data-meter-text]').textContent = `${money(spend)} of ${money(limit)} (${pct}%).${pct >= 80 ? ' Narro will warn you on the player.' : ''}`;
+    $('[data-meter-text]').textContent = `${money(spend)} of ${money(limit)} (${pct}%).${pct >= 80 ? ' Tellry will warn you on the player.' : ''}`;
   }
   $('[data-period]').addEventListener('change', showUsage);
   $('[data-limit]').addEventListener('input', () => showLimit());
@@ -1570,7 +1570,7 @@ table.keys td.act { text-align: right; white-space: nowrap; }
   $('[data-copy]').addEventListener('click', async () => {
     const lines = $$('[data-d]').map((box) => `${box.checked ? '[x]' : '[ ]'} ${box.dataset.d}`);
     const notes = $('[data-notes]').value.trim();
-    const text = `Narro 2.0 redesign mockup: decisions\n${lines.join('\n')}${notes ? `\n\nNotes:\n${notes}` : ''}`;
+    const text = `Tellry 2.0 redesign mockup: decisions\n${lines.join('\n')}${notes ? `\n\nNotes:\n${notes}` : ''}`;
     const status = $('[data-copy-status]');
     try { await navigator.clipboard.writeText(text); status.textContent = 'Copied. Paste it into a reply.'; } catch { status.textContent = 'The browser blocked copying; select and copy the list instead.'; }
   });

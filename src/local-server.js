@@ -59,7 +59,7 @@ export function isBlend(voice) {
 /**
  * The voices in a blend with their weights, merged by name, in order: [{ voice, weight }], or null
  * for anything that isn't a blend in one of the two forms (a single voice, or + and commas mixed) or
- * has a weight that isn't a number above nothing ("a(0)+b", "a(x)+b"): Narro doesn't rewrite those.
+ * has a weight that isn't a number above nothing ("a(0)+b", "a(x)+b"): Tellry doesn't rewrite those.
  */
 export function blendParts(voice) {
   const text = String(voice ?? '').trim();
@@ -125,7 +125,7 @@ export function serverVoice(voice, style) {
 
 /**
  * The other blend style to try when a server turns down `sent`: 'comma' for a blend joined with +,
- * 'plus' for one joined with commas, or null when there's no other way Narro would write it (a
+ * 'plus' for one joined with commas, or null when there's no other way Tellry would write it (a
  * single voice, or a blend it doesn't rewrite).
  */
 export function otherBlendStyle(sent) {

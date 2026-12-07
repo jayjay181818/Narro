@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Narro",
-  "short_name": "Narro",
+  "name": "Tellry",
+  "short_name": "Tellry",
   "version": "2.1.0",
-  "description": "Narro reads any webpage aloud using AI voices.",
-  "homepage_url": "https://github.com/jayjay181818/Narro",
+  "description": "Tellry reads any webpage aloud using AI voices.",
+  "homepage_url": "https://github.com/jayjay181818/Tellry",
   "minimum_chrome_version": "116",
   "permissions": [
     "storage",
@@ -34,7 +34,7 @@
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png"
     },
-    "default_title": "Read this page with Narro",
+    "default_title": "Read this page with Tellry",
     "default_popup": "popup.html"
   },
   "options_ui": {

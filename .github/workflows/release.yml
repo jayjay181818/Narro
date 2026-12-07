@@ -62,13 +62,13 @@ jobs:
         run: |
           work="$RUNNER_TEMP/narro-espeak"
           node scripts/build-espeak.mjs --work "$work" --compare node_modules/@echogarden/espeak-ng-emscripten
-          bash scripts/package-espeak-source.sh "$work" "narro-espeak-source-$VERSION.tar.gz"
+          bash scripts/package-espeak-source.sh "$work" "tellry-espeak-source-$VERSION.tar.gz"
       - name: Write the checksums and release notes
         id: notes
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          sha256sum "narro-$VERSION.zip" "narro-espeak-source-$VERSION.tar.gz" > SHA256SUMS.txt
+          sha256sum "tellry-$VERSION.zip" "tellry-espeak-source-$VERSION.tar.gz" > SHA256SUMS.txt
           node scripts/release-notes.mjs "$VERSION" > release-notes.md
           experimental="$(node scripts/release-notes.mjs "$VERSION" --experimental)"
           echo "experimental=$experimental" >> "$GITHUB_OUTPUT"
@@ -78,8 +78,8 @@ jobs:
         with:
           name: release
           path: |
-            narro-*.zip
-            narro-espeak-source-*.tar.gz
+            tellry-*.zip
+            tellry-espeak-source-*.tar.gz
             SHA256SUMS.txt
             release-notes.md
           if-no-files-found: error
@@ -100,8 +100,8 @@ jobs:
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
-            release/narro-*.zip
-            release/narro-espeak-source-*.tar.gz
+            release/tellry-*.zip
+            release/tellry-espeak-source-*.tar.gz
       - name: Publish the release
         working-directory: release
         env:
@@ -111,7 +111,7 @@ jobs:
           EXPERIMENTAL: ${{ needs.build.outputs.experimental }}
         run: |
           sha256sum --check SHA256SUMS.txt
-          assets=("narro-$VERSION.zip" "narro-espeak-source-$VERSION.tar.gz" SHA256SUMS.txt)
+          assets=("tellry-$VERSION.zip" "tellry-espeak-source-$VERSION.tar.gz" SHA256SUMS.txt)
           kind=()
           if [ "$EXPERIMENTAL" = true ]; then kind=(--prerelease); fi
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
@@ -120,5 +120,5 @@ jobs:
             if [ "$EXPERIMENTAL" = true ]; then gh release edit "$GITHUB_REF_NAME" --prerelease; fi
           else
             gh release create "$GITHUB_REF_NAME" "${assets[@]}" "${kind[@]}" \
-              --title "Narro $VERSION" --notes-file release-notes.md --verify-tag
+              --title "Tellry $VERSION" --notes-file release-notes.md --verify-tag
           fi

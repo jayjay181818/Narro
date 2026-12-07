@@ -33,7 +33,7 @@ function setup() {
   return { local, session, clock, store, adapter, pending };
 }
 
-test('Narro\'s pages get a vault: the adapter is connected', async () => {
+test('Tellry\'s pages get a vault: the adapter is connected', async () => {
   const vault = await keyVaultAdapter();
   assert.ok(vault);
   for (const method of ['getStatus', 'setMode', 'unlock', 'lock', 'reset', 'setIdleLockMinutes', 'subscribe']) assert.equal(typeof vault[method], 'function', method);
@@ -89,7 +89,7 @@ test('keys that can\'t be opened: passphrase ones show as locked, so a reset is 
   assert.deepEqual(await adapter.getStatus(), { mode: 'remember', locked: false, hasKeys: false, idleLockMinutes: 0, savedIds: [], lockAt: null });
 
   local.data.set(STORE_KEY, { v: 99, mode: 'remember' });
-  await assert.rejects(adapter.getStatus(), { code: 'unreadable' }, 'saved by a newer Narro: nothing is drawn from it');
+  await assert.rejects(adapter.getStatus(), { code: 'unreadable' }, 'saved by a newer Tellry: nothing is drawn from it');
 });
 
 test('a change anywhere reaches the page once; an unsubscribed page hears nothing', async () => {

@@ -396,7 +396,7 @@ test('a quote outlives the worker stopping before Start, once, and a start cut s
 });
 
 test("the voice's key is looked up only for an accepted export, and locked keys keep the quote", async () => {
-  // Narro 1.6: settings come without keys, and only the engine's own key is added at Start.
+  // Tellry 1.6: settings come without keys, and only the engine's own key is added at Start.
   const keys = { openai: 'sk-openai-secret', elevenlabs: 'xi-other-secret' };
   let locked = true;
   const hydrate = async (s) => {

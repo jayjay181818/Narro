@@ -41,12 +41,12 @@ export const QUOTE_TTL_MS = 10 * 60 * 1000;
 const exportError = (code, message, extra = {}) => Object.assign(new Error(message), { code, ...extra });
 
 /**
- * getSettings(): the current settings, without API keys where they're kept apart (Narro 1.6).
+ * getSettings(): the current settings, without API keys where they're kept apart (Tellry 1.6).
  * session: chrome.storage.session. sentencesFrom(msg): the reading list a quote is for.
  * priceTable(): models.json "cost". toOffscreen(msg, options): sends to the offscreen document.
  * prepareStart(): opens the audio document. sendStart(msg): dispatches immediately once ready.
  * hydrate(settings): the settings with the API key of their engine, looked up when an accepted
- *   export starts and at no other time (Narro 1.6: secrets.js withEngineKey; it throws an error
+ *   export starts and at no other time (Tellry 1.6: secrets.js withEngineKey; it throws an error
  *   with code 'locked' while the keys are locked). Without it the settings are used as they are.
  * alarms: chrome.alarms, to clear an expired quote. now(), newId(): the clock (for expiry and for
  *   the prices in force) and a quote id; for the tests.

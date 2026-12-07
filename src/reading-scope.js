@@ -13,7 +13,7 @@ import { EDITABLE, extractBlocks, findContentRoot } from './text.js';
 const isShown = (el) => !el.closest('[hidden], [aria-hidden="true"]') && (!el.checkVisibility || el.checkVisibility({ visibilityProperty: true }));
 
 // On a chat site whose messages weren't found (a conversation still loading, a page that isn't one,
-// a design Narro doesn't know yet): its main region's text (its article, if it holds one), if it has
+// a design Tellry doesn't know yet): its main region's text (its article, if it holds one), if it has
 // one; never the rest of the app (conversation lists and menus that aren't marked as navigation).
 function chatFallback(doc) {
   const main = [...doc.querySelectorAll('main, [role="main"]')].find((el) => !el.closest(EDITABLE) && isShown(el));

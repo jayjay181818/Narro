@@ -1,4 +1,4 @@
-// How Narro's pages talk to the MP3 export backend (export-ui.js uses nothing else): the
+// How Tellry's pages talk to the MP3 export backend (export-ui.js uses nothing else): the
 // export-quote / export-start / … messages of export-flow.js, answered by the offscreen document's
 // export-runner.js. This turns their answers into the shapes the page works with, in its words, so
 // the page doesn't change if the backend's messages do.
@@ -8,7 +8,7 @@
 //     minutes: { low, likely, high } | null, cost, nextPrice: { from } | null, remainderOf }
 //   cost: { kind: 'free' | 'exact' | 'estimate' | 'unknown', usd: { low, likely, high } | null,
 //           basis: 'free' | 'per-1k-characters' | 'per-minute' | 'unknown', rate }
-//   A price Narro doesn't have is `unknown` with usd null: never shown as nothing to pay.
+//   A price Tellry doesn't have is `unknown` with usd null: never shown as nothing to pay.
 // An export (a file being made, or made):
 //   { id, state: 'running' | 'done' | 'stopped' | 'gone', completed, total, seconds, bytes,
 //     code, message, failedClip, file: { url, bytes, partial, clips } | null, remainder }

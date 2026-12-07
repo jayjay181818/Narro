@@ -69,7 +69,7 @@ test('how each page in the queue stands, in words', () => {
   assert.equal(itemStatus(ITEMS[2], VIEW), 'No text to read');
   assert.equal(itemStatus(ITEMS[3], VIEW), 'Needs access to xn--r8jz45g.jp');
   assert.equal(itemStatus(ITEMS[4], VIEW), 'Read');
-  assert.equal(itemStatus({ ...ITEMS[2], error: 'other-site' }, VIEW), "Went on to a site Narro can't read");
+  assert.equal(itemStatus({ ...ITEMS[2], error: 'other-site' }, VIEW), "Went on to a site Tellry can't read");
   assert.equal(itemName({ url: 'https://xn--r8jz45g.jp/%E8%A8%98%E4%BA%8B', title: '' }), 'xn--r8jz45g.jp/記事');
   assert.equal(itemName({ url: 'https://news.example/a%2Fb', title: '' }), 'news.example/a%2Fb', 'an escaped slash stays escaped');
   assert.equal(queueSummary(VIEW), 'Reading · 1 waiting · 1 needs access');
@@ -94,7 +94,7 @@ test("the settings page lists the queue: each page's title, how it stands, and i
   assert.equal(p.$('.queue-list').innerHTML.includes('<script'), false);
   assert.deepEqual([p.$('#queue-play').textContent, p.$('#queue-stop').disabled, p.$('.queue-empty').hidden], ['Pause', false, true]);
   assert.equal(p.$('#queue-access').hidden, false);
-  assert.equal(p.$('#queue-access-text').textContent, 'Pages waiting on xn--r8jz45g.jp need your permission for Narro to read them.');
+  assert.equal(p.$('#queue-access-text').textContent, 'Pages waiting on xn--r8jz45g.jp need your permission for Tellry to read them.');
   // Paused on the page: the button carries on.
   for (const fn of p.storageListeners) fn({ readerState: { newValue: { tabId: 7, status: 'paused' } } }, 'session');
   assert.equal(p.$('#queue-play').textContent, 'Resume');
@@ -143,7 +143,7 @@ test('adding a page by its address says how it went', async () => {
     return p.$('.queue-message').textContent;
   };
   assert.equal(await add('https://news.example/rivers'), 'That page is already waiting in the queue.');
-  assert.equal(await add('ftp://files.example/x'), 'Narro can queue web pages only: addresses starting https:// or http://.');
+  assert.equal(await add('ftp://files.example/x'), 'Tellry can queue web pages only: addresses starting https:// or http://.');
   assert.equal(await add('https://news.example/third'), 'Added.');
   assert.equal(p.$('#queue-url').value, '', 'cleared for the next');
   assert.deepEqual(p.sent.filter((m) => m.action === 'add').at(-1), { action: 'add', url: 'https://news.example/third' });
@@ -164,7 +164,7 @@ test("the popup's row adds the page in the tab, and plays or skips the queue", a
   await p.settle();
   await p.settle();
   assert.deepEqual(p.sent.find((m) => m.action === 'add'), { action: 'add', tabId: 42 });
-  assert.deepEqual(p.said.at(-1), ["A PDF chosen from this computer can't be queued: Narro opens a file only when you choose it.", true]);
+  assert.deepEqual(p.said.at(-1), ["A PDF chosen from this computer can't be queued: Tellry opens a file only when you choose it.", true]);
   p.$('#queue-toggle').click();
   await p.settle();
   assert.deepEqual(p.sent.at(-1), { action: 'play' });

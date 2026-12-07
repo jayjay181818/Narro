@@ -1,6 +1,6 @@
 name: Landing page
 
-# Publishes site/ to https://swrdfish.github.io/Narro/
+# Publishes site/ to https://jayjay181818.github.io/Tellry/
 # One-time setup: repository Settings → Pages → Source: "GitHub Actions".
 # Only the original project publishes the site: on a fork the job is skipped.
 
@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.repository == 'swrdfish/Narro'
+    if: github.repository == 'jayjay181818/Tellry'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

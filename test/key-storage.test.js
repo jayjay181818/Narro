@@ -537,5 +537,5 @@ test('a vault that can\'t be read keeps the section hidden and says why', async 
   vault.getStatus = () => Promise.reject(Object.assign(new Error('x'), { code: 'unavailable' }));
   const { root, $ } = await setup(vault);
   assert.equal(root.hidden, true);
-  assert.equal($('key-status').textContent, "Narro couldn't reach where it keeps your keys. Try again.");
+  assert.equal($('key-status').textContent, "Tellry couldn't reach where it keeps your keys. Try again.");
 });

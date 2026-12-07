@@ -8,7 +8,7 @@ import { createMessageExportClient } from './export-client.js';
 
 /** Set by the popup's button: the tab to quote ({ tabId, title }), in chrome.storage.session. */
 export const EXPORT_REQUEST_KEY = 'exportRequest';
-const FILES_KEY = 'exportFiles'; // chrome.storage.session: the files made from Narro's pages
+const FILES_KEY = 'exportFiles'; // chrome.storage.session: the files made from Tellry's pages
 const MAX_FILES = 8;
 
 const ENGINES = {
@@ -36,8 +36,8 @@ export function costWords(quote) {
   if (cost.kind === 'free') return { amount: 'Free', detail: '', agree: null };
   if (cost.kind === 'unknown' || !cost.usd) {
     return {
-      amount: 'Unknown', detail: "Narro doesn't know what this voice charges, so it can't say what this file costs.",
-      agree: "I understand this file may cost money, and that Narro can't say how much.",
+      amount: 'Unknown', detail: "Tellry doesn't know what this voice charges, so it can't say what this file costs.",
+      agree: "I understand this file may cost money, and that Tellry can't say how much.",
     };
   }
   const { low, likely, high } = cost.usd;
@@ -96,16 +96,16 @@ export function size(bytes) {
 const PROBLEMS = {
   'no-text': "There's no text here to save.",
   'too-long': 'There is more text here than one file can take.',
-  'system-voice': "System voices play through your computer's speech service, which gives Narro no audio to save. Choose another voice to save audio.",
+  'system-voice': "System voices play through your computer's speech service, which gives Tellry no audio to save. Choose another voice to save audio.",
 };
 export const problemText = (quote) => PROBLEMS[quote.problem] ?? quote.problemText ?? "This can't be saved as audio.";
 
 // Why a quote couldn't be made.
 const QUOTE_FAILURES = {
-  'needs-access': "Narro can't read this page. Open Narro's popup on the page and press Save as audio… again.",
-  unreadable: "Narro couldn't read this page's text. Reload the page, then press Save as audio… in Narro's popup again.",
-  'no-remainder': 'The unfinished part is no longer available: Narro keeps it only as long as the file it belongs to.',
-  pdf: "This is a PDF in Chrome's viewer, which doesn't give Narro its text. Open it in reader view, then press Save as audio… in Narro's popup there.",
+  'needs-access': "Tellry can't read this page. Open Tellry's popup on the page and press Save as audio… again.",
+  unreadable: "Tellry couldn't read this page's text. Reload the page, then press Save as audio… in Tellry's popup again.",
+  'no-remainder': 'The unfinished part is no longer available: Tellry keeps it only as long as the file it belongs to.',
+  pdf: "This is a PDF in Chrome's viewer, which doesn't give Tellry its text. Open it in reader view, then press Save as audio… in Tellry's popup there.",
 };
 
 /** Why a file stopped part way, in a sentence. */
@@ -121,18 +121,18 @@ export function stopWords(exported) {
     case 'decode': case 'encode': return "Stopped: the speech couldn't be made into an MP3 file.";
     // Before each clip the month's spending limit is checked again (export-authority.js).
     case 'budget-reached': return "Stopped: this month's spending limit is reached, so nothing more was sent to the paid voice.";
-    case 'budget-unavailable': return "Stopped: Narro couldn't check this month's spending limit, so nothing was sent to the paid voice.";
+    case 'budget-unavailable': return "Stopped: Tellry couldn't check this month's spending limit, so nothing was sent to the paid voice.";
   }
   return exported.message ? `Stopped: ${exported.message.trim().replace(/([^.!?])$/, '$1.')}` : 'Stopped: something went wrong.';
 }
 
-/** A page's title, without what Narro's reader view adds to its tab's title. */
-export const cleanTitle = (title) => String(title ?? '').replace(/^Narro reader view$/, '').replace(/ · Narro reader view$/, '').trim();
+/** A page's title, without what Tellry's reader view adds to its tab's title. */
+export const cleanTitle = (title) => String(title ?? '').replace(/^Tellry reader view$/, '').replace(/ · Tellry reader view$/, '').trim();
 
 /** A file name for `title`: without characters file systems refuse, and never empty. */
 export function fileName(title) {
   const name = String(title ?? '').replace(/[\u0000-\u001f\u007f<>:"/\\|?*]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+|\.+$/g, '').slice(0, 120).trim();
-  return `${name || 'Narro audio'}.mp3`;
+  return `${name || 'Tellry audio'}.mp3`;
 }
 
 /** The file name to save as: the title's, with its part when the file came in parts. */
@@ -149,9 +149,9 @@ function dateOf(day) {
 }
 
 /**
- * The popup's "Save as audio…" button, drawn disabled at its final size: enabled for a page Narro
+ * The popup's "Save as audio…" button, drawn disabled at its final size: enabled for a page Tellry
  * may read (`canSave`). A click hands the tab to the settings page's Save as audio tab, which quotes
- * it: Narro's access to the tab, given by opening the popup on it, lasts until the tab moves on.
+ * it: Tellry's access to the tab, given by opening the popup on it, lasts until the tab moves on.
  */
 export function setUpExportEntry(button, { tab, canSave, openSettings, session = chrome.storage.session }) {
   if (!button) return;
@@ -279,7 +279,7 @@ export async function setUpExport({
     }
     phase = 'idle';
     failure = {
-      text: QUOTE_FAILURES[reply.code] ?? (reply.code === 'kindle' && reply.message ? reply.message : `Narro couldn't work out the cost: ${reply.message || 'the export backend did not answer.'}`),
+      text: QUOTE_FAILURES[reply.code] ?? (reply.code === 'kindle' && reply.message ? reply.message : `Tellry couldn't work out the cost: ${reply.message || 'the export backend did not answer.'}`),
       retry: requotable() && !['pdf', 'no-remainder', 'kindle'].includes(reply.code),
     };
     if (reply.code === 'pdf' && Number.isInteger(src.tabId)) failure.action = { label: 'Open in reader view', run: () => openPdf(src.tabId) };
@@ -291,9 +291,9 @@ export async function setUpExport({
   async function openPdf(tabId) {
     const opened = await Promise.resolve(openReader(tabId)).catch((error) => ({ error: error.message }));
     failure = opened?.ok
-      ? { text: "The PDF is open in reader view, in the tab beside it. Press Save as audio… in Narro's popup there." }
+      ? { text: "The PDF is open in reader view, in the tab beside it. Press Save as audio… in Tellry's popup there." }
       : {
-        text: `Narro couldn't open the PDF in reader view${opened?.error ? `: ${opened.error}` : '. If its tab was closed, open the PDF again.'}`,
+        text: `Tellry couldn't open the PDF in reader view${opened?.error ? `: ${opened.error}` : '. If its tab was closed, open the PDF again.'}`,
         action: { label: 'Open in reader view', run: () => openPdf(tabId) },
       };
     render();
@@ -313,7 +313,7 @@ export async function setUpExport({
     if (!ready || cancelRequested) {
       if (quote !== accepted) return;
       phase = 'quoted';
-      notice = cancelRequested ? null : { text: "Narro needs your permission to reach this voice's server or service. Press Make the MP3 to be asked again." };
+      notice = cancelRequested ? null : { text: "Tellry needs your permission to reach this voice's server or service. Press Make the MP3 to be asked again." };
       cancelRequested = false;
       render();
       say(notice?.text ?? 'Cancelled.');
@@ -374,7 +374,7 @@ export async function setUpExport({
           action: openSpending ? { label: 'Open Usage & spend', run: openSpending } : null,
         };
       case 'budget-unavailable':
-        return { text: `Narro couldn't check this month's spending limit, so nothing was sent to the paid voice. Press Try again in a moment.${until}`, retry: true };
+        return { text: `Tellry couldn't check this month's spending limit, so nothing was sent to the paid voice. Press Try again in a moment.${until}`, retry: true };
       case 'voice-changed':
         dead = reply.code;
         return { text: 'The voice changed after this quote, so it no longer applies.', action: requotable() ? requoteAction() : null };
@@ -383,7 +383,7 @@ export async function setUpExport({
         return { text: 'This quote has expired. Get a new one to see the price now.', action: requotable() ? requoteAction() : null };
       case 'no-quote':
         dead = reply.code;
-        return { text: 'This quote was replaced by a newer one, asked for in another Narro tab, or it was already used.', action: requotable() ? requoteAction() : null };
+        return { text: 'This quote was replaced by a newer one, asked for in another Tellry tab, or it was already used.', action: requotable() ? requoteAction() : null };
     }
     return { text: `The file couldn't be started: ${reply.message || 'the export backend did not answer.'}` };
   }
@@ -480,7 +480,7 @@ export async function setUpExport({
         return `${stopWords(exported)}${kept}`;
       }
       case 'gone':
-        return 'Narro no longer has this file.';
+        return 'Tellry no longer has this file.';
     }
     return 'Checking…';
   }
@@ -638,7 +638,7 @@ export async function setUpExport({
   client.watchQuote((id) => {
     if (phase !== 'quoted' || !quote?.id || !id || id === quote.id || dead) return;
     dead = 'replaced';
-    notice = { text: 'A newer quote, asked for in another Narro tab, has replaced this one.', action: requotable() ? requoteAction() : null };
+    notice = { text: 'A newer quote, asked for in another Tellry tab, has replaced this one.', action: requotable() ? requoteAction() : null };
     render();
     say(notice.text);
   });
@@ -654,7 +654,7 @@ export async function setUpExport({
   onStorage?.addListener((changes, area) => {
     if (area !== 'session') return;
     if (changes[EXPORT_REQUEST_KEY]?.newValue) takeRequest(changes[EXPORT_REQUEST_KEY].newValue);
-    // Files made from another of Narro's pages.
+    // Files made from another of Tellry's pages.
     if (changes[FILES_KEY]) {
       files = changes[FILES_KEY].newValue ?? [];
       Promise.all(files.filter((file) => !exports.has(file.id)).map(refresh)).then(renderFiles, renderFiles);

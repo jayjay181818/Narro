@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createReadingQueue, queueUrl, originPattern, MAX_ITEMS } from '../src/reading-queue.js';
 import { memoryValue } from '../src/idb-kv.js';
 
-// A simulated browser: tabs that load when told to, pages that start reading when asked (if Narro
+// A simulated browser: tabs that load when told to, pages that start reading when asked (if Tellry
 // may read their site), and a session that ends when the browser restarts. The queue's saved state
 // lives in `store`, which outlives any one queue: a new queue over the same store is the service
 // worker starting again.
@@ -33,7 +33,7 @@ function browser({ access = ['https://news.example/*', 'https://例え.jp/*'] } 
       if (!granted.has(originPattern(tab.url)) && !tab.activeTabGrant) return { code: 'needs-access' };
       if (pdfs.has(tab.url) && !tab.reader) return { code: 'pdf' }; // in Chrome's PDF viewer
       tab.reading++;
-      tab.script = true; // Narro's page script now runs in its document
+      tab.script = true; // Tellry's page script now runs in its document
       return { ok: true };
     },
     async stopReading(id) { log.push(['stop', id]); },
@@ -52,7 +52,7 @@ function browser({ access = ['https://news.example/*', 'https://例え.jp/*'] } 
     store: memoryValue(),
     grant(pattern) { granted.add(pattern); },
     load(id) { tabs.get(id).status = 'complete'; },
-    // The tab goes to another document (Narro's script is not in it), or changes its address in place.
+    // The tab goes to another document (Tellry's script is not in it), or changes its address in place.
     navigate(id, { sameDocument = false } = {}) { if (!sameDocument) tabs.get(id).script = false; },
     tab(url) { return [...tabs.values()].find((tab) => tab.url === url); },
     userTab(url, extra = {}) {
@@ -353,7 +353,7 @@ test('reports from another page in the same tab, or of reading a selection, are 
   assert.deepEqual(await statuses(queue), ['done', 'queued']);
 });
 
-test('pages on sites Narro may not read wait for access while the rest are read', async () => {
+test('pages on sites Tellry may not read wait for access while the rest are read', async () => {
   const b = browser();
   const queue = newQueue(b);
   await queue.add({ url: 'https://blog.example.org/post' });
@@ -401,7 +401,7 @@ test('a page that turns out unreadable, empty or elsewhere is marked and the que
 test('a page added from its tab is read there while that tab still shows it', async () => {
   const b = browser();
   const queue = newQueue(b);
-  // A tab Narro may read only because the popup was opened on it (no site access).
+  // A tab Tellry may read only because the popup was opened on it (no site access).
   const here = b.userTab('https://blog.example.org/post', { activeTabGrant: true });
   const moved = b.userTab('https://news.example/a');
   await queue.add({ url: here.url, title: 'Here', tabId: here.id });

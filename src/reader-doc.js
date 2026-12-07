@@ -1,6 +1,6 @@
 // The reader view's document (reader.html): a page's text as plain blocks (headings, paragraphs,
 // list items, quotes), taken from the page by the content script, kept in chrome.storage.session
-// (Narro's pages and its service worker only; emptied when Chrome closes) and shown by the reader
+// (Tellry's pages and its service worker only; emptied when Chrome closes) and shown by the reader
 // page. Only text is kept: no links, images, markup or styles from the page, and the reader page
 // puts it in with textContent, so nothing in it can run or load anything.
 

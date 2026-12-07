@@ -58,7 +58,7 @@ const step = (pc, sync, extra = {}) => {
 };
 const status = (pc) => syncStatus(pc.local);
 
-// Settings as Narro 1.5 left them, keys and all, and as a person might have set them.
+// Settings as Tellry 1.5 left them, keys and all, and as a person might have set them.
 const withKeys = () => ({
   engine: 'openai',
   rate: 1.3,
@@ -326,7 +326,7 @@ test('Chrome refusing a write is reported, not retried in a loop', async () => {
   assert.equal((await status(pc)).error, null);
 });
 
-test('a copy from a newer Narro is left alone', async () => {
+test('a copy from a newer Tellry is left alone', async () => {
   const newer = { v: SYNC_VERSION + 1, rev: 3, prefs: { rate: 2 }, shape: 'new' };
   const sync = sharedSync({ [SYNC_ITEM]: newer });
   const pc = await computer();
@@ -338,7 +338,7 @@ test('a copy from a newer Narro is left alone', async () => {
   assert.equal(sync.writes(), 0);
 });
 
-test('what a newer Narro added, and values this version cannot read, are kept', async () => {
+test('what a newer Tellry added, and values this version cannot read, are kept', async () => {
   const sync = sharedSync({
     [SYNC_ITEM]: { v: 1, rev: 4, at: T0, extra: { future: true }, prefs: { rate: 1.2, 'future.setting': 'yes', 'openai.voice': 'v'.repeat(300) } },
   });
@@ -589,7 +589,7 @@ test('a reconcile that fails is tried again, later each time, and the change mad
   assert.equal(retryAfter(pc.local.data.get(SYNC_STATE_KEY)), null);
   assert.equal((await status(pc)).error, null);
 
-  // A copy from a newer Narro waits for an update here, not for a retry.
+  // A copy from a newer Tellry waits for an update here, not for a retry.
   const newer = sharedSync({ [SYNC_ITEM]: { v: SYNC_VERSION + 1, rev: 1, prefs: {} } });
   await step(pc, newer);
   assert.equal(retryAfter(pc.local.data.get(SYNC_STATE_KEY)), null);
@@ -699,7 +699,7 @@ test('what a saved server costs is never synced, and a synced server can never b
   });
   await on(a, sync, { servers: true });
   assert.doesNotMatch(JSON.stringify(sync.peek(SYNC_ITEM)), /"cost"|costAt/);
-  // Another Narro (or a hand-edited item) saying it's free, for its own address, says nothing.
+  // Another Tellry (or a hand-edited item) saying it's free, for its own address, says nothing.
   const item = sync.peek(SYNC_ITEM);
   item.servers.profiles[0] = { ...item.servers.profiles[0], cost: 'free', costAt: 'http://10.0.0.5:8000/v1' };
   await sync.set({ [SYNC_ITEM]: item });
@@ -732,7 +732,7 @@ test('how a server writes voice blends syncs with it; a server sending voices as
     { id: 'one', name: 'LocalAI', baseUrl: 'http://10.0.0.1/v1', model: 'kokoro', voice: 'af_heart+bf_emma', voices: '' },
     { id: 'two', name: 'FastAPI', baseUrl: 'http://10.0.0.2/v1', model: 'kokoro', voice: 'af_sky', voices: '' },
   ];
-  // As Narro 2.0.1 saved them: no blend anywhere.
+  // As Tellry 2.0.1 saved them: no blend anywhere.
   const servers = (p) => ({ localServer: { baseUrl: p[0].baseUrl, model: 'kokoro', voice: p[0].voice, voices: '' }, localServerProfiles: p, activeLocalProfile: p[0].id });
   const a = await computer(servers(structuredClone(profiles)));
   const b = await computer(servers(structuredClone(profiles)));

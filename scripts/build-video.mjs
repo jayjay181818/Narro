@@ -17,11 +17,11 @@ const chrome = process.env.CHROME || '/Applications/Google Chrome.app/Contents/M
 
 // A soft ambient bed, synthesized so the video carries no music licence: a slow chord pad
 // (Cmaj7 · Am7 · Fmaj7 · G6) with a quiet bell arpeggio and a stereo echo. It never stops:
-// - The chord grid is anchored so G resolves to C exactly as Narro starts speaking (`voiceFrom`).
+// - The chord grid is anchored so G resolves to C exactly as Tellry starts speaking (`voiceFrom`).
 // - Under the voice the pad drops ~8 dB and darkens (low-pass), and the bells fade out; ffmpeg's
 //   sidechain compressor then dips it further on each sentence.
 // - It opens back up on the first chord change after the voice ends (`voiceTo`).
-// - A soft click marks the cursor pressing the Narro icon (`clickAt`).
+// - A soft click marks the cursor pressing the Tellry icon (`clickAt`).
 function writeMusic(path, duration, voiceFrom, voiceTo, clickAt) {
   const rate = 48000;
   const n = Math.ceil(duration * rate);

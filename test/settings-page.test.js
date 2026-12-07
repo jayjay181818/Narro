@@ -153,7 +153,7 @@ test('choosing a cloud voice asks Chrome for access; refused, the engine in use 
   assert.deepEqual(page.access.requests, [['https://api.openai.com/*']]);
   assert.deepEqual(checked(page), ['kokoro']);
   assert.equal((await page.stored()).engine, 'kokoro');
-  assert.equal(page.$('#engine-status').textContent, 'Narro needs access to OpenAI to use this voice.');
+  assert.equal(page.$('#engine-status').textContent, 'Tellry needs access to OpenAI to use this voice.');
   assert.ok(page.$('#engine-status').classList.contains('error'));
   assert.equal(page.$('.engine.active').dataset.engine, 'kokoro');
 
@@ -362,7 +362,7 @@ test('Kitten: the Mini in Japanese with 4-bit weights, chosen on the card and sa
   choose(page.$('#kitten-weights'), 'int4');
   const specs = page.$('#kitten-specs').textContent;
   assert.match(specs, /\d+ MB for Japanese, 4-bit weights/);
-  assert.match(specs, /Comes with Narro; about 120 MB more memory while reading Japanese/);
+  assert.match(specs, /Comes with Tellry; about 120 MB more memory while reading Japanese/);
   assert.match(card(page, 'kitten').querySelector('.f-download').textContent, /^\d+ MB once/);
 
   await wait(SAVE_DELAY);

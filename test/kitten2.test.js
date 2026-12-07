@@ -56,7 +56,7 @@ test('the files a reading needs: model by weights, the language\'s voices, vocab
   assert.throws(() => kitten2Files('kitten-2-nano', 'en', 'fp16'), /no fp16/);
 });
 
-test('only languages Narro can phonemize are offered', () => {
+test('only languages Tellry can phonemize are offered', () => {
   assert.deepEqual(kitten2Languages('kitten-2-nano'), Object.keys(KITTEN2_MODELS['kitten-2-nano'].languages), 'every Nano language');
   assert.deepEqual(kitten2Languages('kitten-2-mini'), Object.keys(KITTEN2_MODELS['kitten-2-mini'].languages), 'every Mini language, Japanese too');
   assert.throws(() => kitten2Frontend('kitten-2-mini', { vocab: {}, language: 'ja', espeakNg: () => '' }), /needs its phonemizer/, 'Japanese isn\'t read by eSpeak');

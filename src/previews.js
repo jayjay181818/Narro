@@ -6,7 +6,7 @@
 // - 'paid': OpenAI, Gemini (studio and library voices: Google keeps no samples except for voices
 //   you design) and OpenRouter, and ElevenLabs without a sample. Each is one short speech request.
 // - 'unknown': a local server. It may be free on this computer, or a paid service behind an
-//   OpenAI-compatible address; Narro can't tell, so it is never called free unless the reader
+//   OpenAI-compatible address; Tellry can't tell, so it is never called free unless the reader
 //   marked the saved server free (or paid: local-profiles.js serverCost).
 //
 // A preview someone asks for (the Preview button) always plays; the picker shows what it costs. A
@@ -66,7 +66,7 @@ export const PREVIEW_SECONDS = 4;
 export const DEFAULT_PREVIEWS = {
   autoFree: true, // play previews when switching voice: free voices, and the kinds below once on
   autoPaid: false, // also paid voices (each costs a request the first time)
-  autoUnknown: false, // also local servers, whose cost Narro can't know
+  autoUnknown: false, // also local servers, whose cost Tellry can't know
 };
 
 const IN_BROWSER = new Set(['kokoro', 'supertonic', 'piper', 'kitten', 'system']);
@@ -94,7 +94,7 @@ export function previewTier(settings, { sampleUrl } = {}) {
 
 /**
  * About what a preview of `settings`' voice costs in US dollars, from models.json's prices in force
- * on `today` (`costs`: its "cost" table), or null when Narro has no rate for it:
+ * on `today` (`costs`: its "cost" table), or null when Tellry has no rate for it:
  * - 0 for a free preview (previewTier; `sampleUrl` as there): nothing is made, or it's on this
  *   computer. An ElevenLabs sample recording is played as it is.
  * - A provider that bills the text (per1kCharacters: ElevenLabs): PREVIEW_TEXT's exact characters

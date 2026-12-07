@@ -65,7 +65,7 @@ const map = () => Object.create(null);
 
 /**
  * A bucket's counts on the wire, in this order (usage.js emptyBucket). Only ever added to at the
- * end, so an older Narro reads what it knows and ignores the rest.
+ * end, so an older Tellry reads what it knows and ignores the rest.
  */
 export const WIRE_FIELDS = Object.freeze([
   'clips', 'failed', 'attempts', 'chars', 'ms', 'lostMs', 'estimatedMs', 'heardMs', 'micros', 'unpricedMs', 'estimatedPriceMs',
@@ -283,7 +283,7 @@ export const usageFileName = (now = Date.now()) => `narro-usage-${dayKey(now)}.j
  * or 'newer-version'.
  */
 export function readUsageFile(text) {
-  const notUsage = () => new UsageFileError('not-usage', "This file isn't a Narro usage file.");
+  const notUsage = () => new UsageFileError('not-usage', "This file isn't a Tellry usage file.");
   if (typeof text !== 'string' || text.length > MAX_FILE_CHARS) throw notUsage();
   let raw;
   try {
@@ -292,7 +292,7 @@ export function readUsageFile(text) {
     throw notUsage();
   }
   if (!raw || typeof raw !== 'object' || raw.format !== USAGE_FILE_FORMAT || !Number.isInteger(raw.version) || raw.version < 1) throw notUsage();
-  if (raw.version > USAGE_FILE_VERSION) throw new UsageFileError('newer-version', 'This usage file was made by a newer version of Narro. Update Narro, then merge it.');
+  if (raw.version > USAGE_FILE_VERSION) throw new UsageFileError('newer-version', 'This usage file was made by a newer version of Tellry. Update Tellry, then merge it.');
   if (!Array.isArray(raw.computers)) throw notUsage();
   const computers = [];
   for (const computer of raw.computers.slice(0, MAX_COMPUTERS + 1)) {
@@ -517,7 +517,7 @@ export function decodeCounts(bytes) {
         const value = input.uint();
         bucket[field] = TIME_FIELDS.has(field) ? value * 1000 : value;
       });
-      // Fields a newer Narro added are skipped: their values are still read, so the rest lines up.
+      // Fields a newer Tellry added are skipped: their values are still read, so the rest lines up.
       for (let i = WIRE_FIELDS.length; i < 31; i++) if (mask & (1 << i)) input.uint();
       (raw[day] ??= map())[key] = bucket;
     }
@@ -615,7 +615,7 @@ async function receive(local, sync, now, nav) {
     const id = key.slice(SYNC_PREFIX.length);
     // Part items have a dot after the id, which no id has, so only headers get here.
     if (!isComputerId(id) || id === me.id) continue;
-    if (!header || typeof header !== 'object' || header.v !== SYNC_VERSION) continue; // a newer Narro's: left alone
+    if (!header || typeof header !== 'object' || header.v !== SYNC_VERSION) continue; // a newer Tellry's: left alone
     if (!Number.isInteger(header.parts) || header.parts < 1 || header.parts > MAX_PARTS || !cleanAt(header.at)) continue;
     let text = '';
     for (let i = 0; i < header.parts && text !== null; i++) {

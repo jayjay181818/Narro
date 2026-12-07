@@ -68,7 +68,7 @@ test("a blend's voices and weights, merged by name; none for a single voice or +
   assert.equal(blendParts('af_heart'), null);
   assert.equal(blendParts('a(0)+b'), null, 'a weight of nothing');
   assert.deepEqual(blendParts('a(.5)+b(1.5)'), [{ voice: 'a', weight: 0.5 }, { voice: 'b', weight: 1.5 }], 'a weight may start with its point');
-  for (const voice of ['a(-1)+b', 'a(x)+b', 'a()+b', 'a(1e3)+b', 'a(2.)+b']) assert.equal(blendParts(voice), null, `${voice}: not a weight Narro reads`);
+  for (const voice of ['a(-1)+b', 'a(x)+b', 'a()+b', 'a(1e3)+b', 'a(2.)+b']) assert.equal(blendParts(voice), null, `${voice}: not a weight Tellry reads`);
 });
 
 test('a blend goes to the server written its way, keeping the proportions as near as whole numbers allow', () => {
@@ -104,7 +104,7 @@ test('the other way to try when a server turns a blend down', () => {
   assert.equal(otherBlendStyle('af_heart,bf_emma'), 'plus');
   assert.equal(otherBlendStyle('af_heart'), null);
   assert.equal(otherBlendStyle('af_bella(2)+af_sky'), 'comma');
-  assert.equal(otherBlendStyle('a(0)+b'), null, 'no other way Narro would write it');
+  assert.equal(otherBlendStyle('a(0)+b'), null, 'no other way Tellry would write it');
   assert.equal(otherBlendStyle('a+b,c'), null);
   assert.equal(otherBlendStyle(undefined), null);
 });

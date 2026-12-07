@@ -180,7 +180,7 @@ try {
   assert.equal(at2.paid, before2.paid, 'no request to the paid backup');
   assert.ok(at2.free > before2.free, 'the free backup read');
   assert.ok(posts(freeBackup).some((r) => r.input?.includes(ARTICLE.at(-1))), 'to the end');
-  assert.equal(seen.filter((t) => t === "This month's spending limit is reached, so Narro switched to Garage").length, 1,
+  assert.equal(seen.filter((t) => t === "This month's spending limit is reached, so Tellry switched to Garage").length, 1,
     'the player says why, once: the backup reads to the end rather than handing back at each paragraph');
   await stopped();
 

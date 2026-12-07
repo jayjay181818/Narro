@@ -2,7 +2,7 @@
 // (export-ui.js) and its client (export-client.js) talk, by the messages they send in Chrome, to the
 // background's handler (export-flow.js), which hands accepted quotes to the offscreen document's
 // runner (export-runner.js) and asks it for the rest of a file that stopped. The voice, the decoder,
-// the MP3 encoder and the file are stand-ins; everything between them and the page is Narro's own.
+// the MP3 encoder and the file are stand-ins; everything between them and the page is Tellry's own.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -97,7 +97,7 @@ function world() {
     sentencesFrom: async (msg) => PAGES[msg.tabId].map((text, blockIndex) => ({ text, blockIndex })),
     toOffscreen: offscreen, newId: () => `export-${++ids}`,
   });
-  // chrome.runtime as Narro's pages see it: export-… messages go to the background, as background.js
+  // chrome.runtime as Tellry's pages see it: export-… messages go to the background, as background.js
   // routes them (a thrown error answers { error, code }).
   const sent = [];
   const runtime = {

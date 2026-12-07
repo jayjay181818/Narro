@@ -68,7 +68,7 @@ test('a passphrase shorter than a synced copy needs is refused before anything i
   await assert.rejects(sendKeysToSync({ ...deps(), passphrase: PASS, ...FAST }), code('no-keys'));
 });
 
-test('keys too large for one sync item, or put there by a newer Narro, are refused', async () => {
+test('keys too large for one sync item, or put there by a newer Tellry, are refused', async () => {
   await env.reset(settings(), { keys: { openai: 'k'.repeat(8000) } });
   await syncOn();
   await assert.rejects(sendKeysToSync({ ...deps(), passphrase: PASS, ...FAST }), code('too-large'));

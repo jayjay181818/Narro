@@ -36,11 +36,11 @@ test("a PDF's name and site come from its address", () => {
 });
 
 test('each reason a PDF did not open is said in plain words', () => {
-  assert.match(pdfProblem({ code: 'password' }), /locked with a password, and Narro can't open locked PDFs yet/);
+  assert.match(pdfProblem({ code: 'password' }), /locked with a password, and Tellry can't open locked PDFs yet/);
   assert.match(pdfProblem({ code: 'no-text' }), /scanned pictures of text/);
   assert.match(pdfProblem({ code: 'local-file' }), /Or choose it with Choose a PDF file: it stays on this computer/);
   assert.match(pdfProblem({ code: 'denied', site: 'https://example.com/*' }), /wasn't given access to example\.com/);
-  assert.equal(pdfProblem({ code: 'too-large', error: 'The PDF is over 100 MB.' }), "The PDF is over 100 MB. Narro can't open PDFs that large.");
+  assert.equal(pdfProblem({ code: 'too-large', error: 'The PDF is over 100 MB.' }), "The PDF is over 100 MB. Tellry can't open PDFs that large.");
   assert.equal(pdfProblem({ code: 'cancelled' }), 'Stopped.');
   assert.equal(pdfProblem({ error: 'Something odd.' }), "This PDF couldn't be opened: Something odd.");
 });
@@ -89,7 +89,7 @@ function readerPage({ search = '?pdf', granted = false, grant = true, fileAccess
 
 const BOOK = { sentences: [{ text: 'Hello from the PDF.', blockIndex: 0, page: 1 }] };
 
-test("a web PDF Narro can't download asks for access to its site on a click, then opens and reads", async () => {
+test("a web PDF Tellry can't download asks for access to its site on a click, then opens and reads", async () => {
   const page = readerPage({
     search: `?pdf=${encodeURIComponent('https://example.com/r.pdf')}&read=toggle`,
     answer: (msg, origins) => (origins.has('https://example.com/*') ? BOOK : { error: "The PDF couldn't be downloaded (Failed to fetch).", code: 'fetch' }),
@@ -97,7 +97,7 @@ test("a web PDF Narro can't download asks for access to its site on a click, the
   assert.equal(await page.ready, 'needs-access', page.record.said.join(' / '));
   assert.equal(page.$('#pdf-access').hidden, false);
   assert.equal(page.$('#pdf-allow').textContent, 'Allow access to example.com');
-  assert.equal(page.$('#pdf-access-text').textContent, 'Narro needs your permission to download PDFs from example.com.');
+  assert.equal(page.$('#pdf-access-text').textContent, 'Tellry needs your permission to download PDFs from example.com.');
   assert.equal(page.record.loading.at(-1), false, 'reading is not held back meanwhile');
   assert.deepEqual(page.record.started, []);
 
@@ -135,7 +135,7 @@ test('refusing access says what else to do', async () => {
   assert.match(page.record.said.at(-1), /wasn't given access to example\.com.*choose the file instead/);
 });
 
-test('a file:// address opens like a web one when Chrome lets Narro read it (its tab\'s button was pressed)', async () => {
+test('a file:// address opens like a web one when Chrome lets Tellry read it (its tab\'s button was pressed)', async () => {
   const page = readerPage({ search: `?pdf=${encodeURIComponent('file:///C:/Papers/notes.pdf')}&read=toggle`, answer: () => BOOK });
   assert.equal(await page.ready, 'shown');
   assert.deepEqual(page.record.sent.map((m) => m.url), ['file:///C:/Papers/notes.pdf']);
@@ -143,20 +143,20 @@ test('a file:// address opens like a web one when Chrome lets Narro read it (its
   assert.deepEqual(page.record.started, ['toggle']);
 });
 
-test("a file:// address Narro can't read points to the picker, or to Chrome's file URL switch when it's off", async () => {
+test("a file:// address Tellry can't read points to the picker, or to Chrome's file URL switch when it's off", async () => {
   const refused = () => ({ error: "The PDF couldn't be downloaded (Failed to fetch).", code: 'fetch' });
   const search = `?pdf=${encodeURIComponent('file:///C:/Papers/notes.pdf')}`;
   let page = readerPage({ search, answer: refused });
   assert.equal(await page.ready, 'local-file');
-  assert.match(page.record.said.at(-1), /only after you press Narro's button on that PDF's own tab\. Or choose it with Choose a PDF file/);
+  assert.match(page.record.said.at(-1), /only after you press Tellry's button on that PDF's own tab\. Or choose it with Choose a PDF file/);
   assert.equal(page.$('#pdf-access').hidden, true);
   assert.deepEqual(page.record.asked, [], 'no site access is asked for');
 
   page = readerPage({ search, fileAccess: false, answer: refused });
   assert.equal(await page.ready, 'file-access');
   assert.equal(page.$('#pdf-access').hidden, false);
-  assert.match(page.$('#pdf-access-text').textContent, /turn on “Allow access to file URLs” on Narro's details page/);
-  assert.equal(page.$('#pdf-allow').textContent, "Open Narro's details page");
+  assert.match(page.$('#pdf-access-text').textContent, /turn on “Allow access to file URLs” on Tellry's details page/);
+  assert.equal(page.$('#pdf-allow').textContent, "Open Tellry's details page");
   page.$('#pdf-allow').click();
   await wait(5);
   assert.deepEqual(page.record.tabs, [{ url: 'chrome://extensions/?id=narro' }]);
@@ -180,7 +180,7 @@ test('a chosen file is read from a blob: address that is let go afterwards; the 
 test('after a reload, the page asks for the same file again', async () => {
   const page = readerPage({ search: `?pdf-file=${encodeURIComponent('Field notes.pdf')}`, answer: () => BOOK });
   await page.ready;
-  assert.equal(page.record.said.at(-1), "Choose “Field notes.pdf” again to read it: Narro doesn't keep files.");
+  assert.equal(page.record.said.at(-1), "Choose “Field notes.pdf” again to read it: Tellry doesn't keep files.");
 });
 
 test('Cancel stops the read in the offscreen document, and its late answer is dropped', async () => {

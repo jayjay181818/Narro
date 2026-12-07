@@ -1,4 +1,4 @@
-// How Narro keeps API keys: the three modes, the idle lock, and the words the settings page and
+// How Tellry keeps API keys: the three modes, the idle lock, and the words the settings page and
 // player use for them. Pure, so the key vault (background) and the settings page (key-storage.js)
 // share one set of defaults, and both can be tested without a browser.
 
@@ -28,7 +28,7 @@ export const KEY_MODES = {
   },
 };
 
-/** A new install, and anything after a reset, keeps keys as Narro always has. */
+/** A new install, and anything after a reset, keeps keys as Tellry always has. */
 export const DEFAULT_KEY_MODE = 'remember';
 
 /**
@@ -55,7 +55,7 @@ export const IDLE_LOCK_CHOICES = {
 export const MIN_PASSPHRASE_LENGTH = 8;
 
 /** What the player says when a voice needs a key and the keys are locked. */
-export const KEYS_LOCKED_MESSAGE = 'Your API keys are locked. Open Narro from the toolbar and enter your passphrase to unlock them.';
+export const KEYS_LOCKED_MESSAGE = 'Your API keys are locked. Open Tellry from the toolbar and enter your passphrase to unlock them.';
 
 export const isKeyMode = (mode) => typeof mode === 'string' && Object.hasOwn(KEY_MODES, mode);
 
@@ -113,7 +113,7 @@ const ERROR_MESSAGES = {
   'wrong-passphrase': "That passphrase isn't right.",
   locked: 'Unlock your keys first.',
   'weak-passphrase': `Use a passphrase of at least ${MIN_PASSPHRASE_LENGTH} characters.`,
-  unavailable: "Narro couldn't reach where it keeps your keys. Try again.",
+  unavailable: "Tellry couldn't reach where it keeps your keys. Try again.",
 };
 
 /** `doing` completes "Couldn't …", e.g. 'unlock your keys'. */

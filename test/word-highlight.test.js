@@ -256,8 +256,8 @@ test('the rest of the text is faded while a sentence is read, and the ruler foll
   }
 });
 
-test("in Narro's reader page, the player's events for the service worker aren't taken as this page's", async () => {
-  // Narro's own pages hear what the others send: the player's events go to the service worker
+test("in Tellry's reader page, the player's events for the service worker aren't taken as this page's", async () => {
+  // Tellry's own pages hear what the others send: the player's events go to the service worker
   // (target: 'background') for whichever tab is reading, which may number its clips the same.
   const page = fixture(OPENAI);
   try {
@@ -311,7 +311,7 @@ test("a PDF in Chrome's viewer says so when its text is asked for, to show or to
   }
 });
 
-test("Narro's own page still getting its text is read once the text is in; a site can't hold reading up the same way", async () => {
+test("Tellry's own page still getting its text is read once the text is in; a site can't hold reading up the same way", async () => {
   // reader.html marks itself loading while its text comes; a queue's "start" can come before that.
   const own = fixture(OPENAI, { url: 'chrome-extension://narro/reader.html?doc=0123', loading: true });
   try {

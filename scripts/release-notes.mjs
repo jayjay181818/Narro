@@ -44,13 +44,13 @@ export function releaseNotes(changelog, version, { repository, tag = `v${version
 
 ## Install
 
-1. Download \`narro-${version}.zip\` below and unzip it into a folder you'll keep.
+1. Download \`tellry-${version}.zip\` below and unzip it into a folder you'll keep.
 2. Open \`chrome://extensions\` (or \`edge://extensions\`, \`brave://extensions\`) and turn on **Developer mode**.
 3. Choose **Load unpacked** and select that folder.
 
-To update, unzip over the same folder and click the reload icon on Narro's card. Your preferences and saved keys carry over. Reloading clears session-only keys and locks passphrase-protected keys. Full instructions are in the [README](${base}#install).
+To update, unzip over the same folder and click the reload icon on Tellry's card. Your preferences and saved keys carry over. Reloading clears session-only keys and locks passphrase-protected keys. Full instructions are in the [README](${base}#install).
 
-To check the download was built by GitHub from this repository's code: \`gh attestation verify narro-${version}.zip --repo ${repository}\`. \`SHA256SUMS.txt\` has its checksum.
+To check the download was built by GitHub from this repository's code: \`gh attestation verify tellry-${version}.zip --repo ${repository}\`. \`SHA256SUMS.txt\` has its checksum.
 `;
 }
 
@@ -60,7 +60,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     console.error('Usage: node scripts/release-notes.mjs <version> [--experimental]');
     process.exit(1);
   }
-  const repository = process.env.GITHUB_REPOSITORY || 'jayjay181818/Narro';
+  const repository = process.env.GITHUB_REPOSITORY || 'jayjay181818/Tellry';
   try {
     const changelog = readFileSync('CHANGELOG.md', 'utf8');
     process.stdout.write(flag ? `${isExperimental(changelog, version)}\n` : releaseNotes(changelog, version, { repository }));

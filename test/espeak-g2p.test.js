@@ -13,7 +13,7 @@ import { KITTEN2_G2P_LANGUAGES, KITTEN2_MODELS, kitten2Frontend } from '../src/k
 
 const FIXTURE = JSON.parse(readFileSync(new URL('./fixtures/kitten2-g2p-reference.json', import.meta.url), 'utf8'));
 
-// The eSpeak NG build Narro ships (dist/espeak/): node_modules' copy, trimmed as build.mjs trims it.
+// The eSpeak NG build Tellry ships (dist/espeak/): node_modules' copy, trimmed as build.mjs trims it.
 const require = createRequire(import.meta.url);
 let enginePromise;
 const engine = () => {
@@ -96,7 +96,7 @@ test('the shipped eSpeak NG has every voice the Kitten languages and Piper voice
     assert.equal(resolveVoice(voices, ESPEAK_VOICES[lang]), ESPEAK_VOICES[lang], lang);
     assert.ok(espeak('1', ESPEAK_VOICES[lang]), `${lang} speaks`);
   }
-  // Narro's non-English Piper voices (their configs' espeak.voice).
+  // Tellry's non-English Piper voices (their configs' espeak.voice).
   for (const name of ['de', 'fr', 'es', 'it', 'pt-br', 'hi']) assert.ok(espeak('1', name), name);
   // Languages whose dictionaries build.mjs leaves out are refused, not read with another voice.
   for (const name of ['pl', 'cmn', 'fo', 'ar']) assert.throws(() => espeak('1', name), /no voice/, name);

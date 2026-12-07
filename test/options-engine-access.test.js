@@ -53,7 +53,7 @@ test('refused: the card in use stays chosen, the page says why, and nothing is l
   prompts[0].deny();
   await until(() => page.$('#engine-status').textContent !== 'Chrome is asking for access to ElevenLabs.', 'the answer');
   assert.deepEqual(checked(page), ['kokoro']);
-  assert.equal(page.$('#engine-status').textContent, 'Narro needs access to ElevenLabs to use this voice.');
+  assert.equal(page.$('#engine-status').textContent, 'Tellry needs access to ElevenLabs to use this voice.');
   assert.ok(page.$('#engine-status').classList.contains('error'));
   assert.equal(card(page, 'elevenlabs').hasAttribute('aria-busy'), false);
   assert.equal((await slot(profile)).done, 'denied');

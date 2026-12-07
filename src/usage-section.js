@@ -32,7 +32,7 @@ const MAX_USAGE_FILE_BYTES = 4 * 1024 * 1024;
 const timeText = (time) => new Date(time).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /**
- * Builds the section in `panel` and keeps it up to date as Narro counts.
+ * Builds the section in `panel` and keeps it up to date as Tellry counts.
  *
  * @param {HTMLElement} panel  An empty element the settings page made for the section.
  * @param {{ getSettings: () => Promise<object>, updateSettings: (change: (settings: object) => void) => Promise<void>,
@@ -78,7 +78,7 @@ export function mountUsage(panel, context, deps = {}) {
           x('option', { value: 'all' }, 'All computers'), x('option', { value: 'here' }, 'This computer'))))),
         field('Period', keep('period', x('select', { id: id('period') }))),
         field('Voice', keep('voice', x('select', { id: id('voice') })))),
-      keep('empty', x('p', { class: 'ds-empty', hidden: true }, 'Nothing counted for this period yet. Usage appears here once Narro has read aloud.')),
+      keep('empty', x('p', { class: 'ds-empty', hidden: true }, 'Nothing counted for this period yet. Usage appears here once Tellry has read aloud.')),
       keep('results', x('div', { class: 'ds-results' },
         x('dl', { class: 'ds-kpis' },
           ...[['spend', 'Estimated spend'], ['generated', 'Generated'], ['heard', 'Heard'], ['clips', 'Clips']].map(([name, label]) => x('div', {},
@@ -111,7 +111,7 @@ export function mountUsage(panel, context, deps = {}) {
         keep('reset', x('button', { type: 'button', class: 'secondary', 'data-action': 'reset', 'aria-expanded': 'false', 'aria-controls': id('reset-panel') }, 'Reset usage…'))),
       keep('resetPanel', x('div', { class: 'ds-panel', id: id('reset-panel'), role: 'group', 'aria-labelledby': id('reset-title'), hidden: true },
         x('p', { class: 'ds-panel-title', id: id('reset-title') }, 'Delete all usage counts?'),
-        x('p', { class: 'note' }, 'Every count and estimated cost Narro has kept on this computer is deleted, for every month. Your spending limit, and other computers\' counts, stay. This can\'t be undone.'),
+        x('p', { class: 'note' }, 'Every count and estimated cost Tellry has kept on this computer is deleted, for every month. Your spending limit, and other computers\' counts, stay. This can\'t be undone.'),
         x('div', { class: 'ds-buttons' },
           keep('resetConfirm', x('button', { type: 'button', class: 'danger', 'data-action': 'reset-confirm' }, 'Delete usage counts')),
           keep('resetCancel', x('button', { type: 'button', class: 'secondary' }, 'Cancel'))))),
@@ -119,7 +119,7 @@ export function mountUsage(panel, context, deps = {}) {
 
     x('div', { class: 'group ds-group', role: 'group', 'aria-labelledby': id('limit-title') },
       x('h3', { id: id('limit-title') }, 'Monthly spending limit'),
-      x('p', { class: 'note', id: id('limit-help') }, 'Off unless you set one. It counts this calendar month\'s estimated spend on cloud voices with a known price. Set to stop or switch, it also holds back your servers unless you\'ve marked them Free under Voices, as Narro can\'t price them.'),
+      x('p', { class: 'note', id: id('limit-help') }, 'Off unless you set one. It counts this calendar month\'s estimated spend on cloud voices with a known price. Set to stop or switch, it also holds back your servers unless you\'ve marked them Free under Voices, as Tellry can\'t price them.'),
       x('div', { class: 'ds-row' },
         field('Limit a month', x('span', { class: 'ds-money' }, keep('amount', x('input', {
           id: id('limit-amount'), type: 'number', inputmode: 'decimal', min: '0', max: String(MAX_LIMIT), step: '0.5', placeholder: 'No limit',
@@ -445,7 +445,7 @@ export function mountUsage(panel, context, deps = {}) {
       reached: {
         stop: `${shown} used this month: limit reached. Paid voices, and servers not marked free, stop until next month.`,
         fallback: `${shown} used this month: limit reached. Paid voices, and servers not marked free, stop until next month; a free fallback voice reads instead.`,
-      }[status.whenReached] ?? `${shown} used this month: limit reached. Narro keeps reading.`,
+      }[status.whenReached] ?? `${shown} used this month: limit reached. Tellry keeps reading.`,
     };
     el.limitText.textContent = `${words[status.level]}${status.complete ? '' : ' Voices with no known price aren\'t counted.'}`;
     if (status.level === 'under') el.limitText.removeAttribute('data-level');
@@ -585,7 +585,7 @@ export function mountUsage(panel, context, deps = {}) {
     if (!file) return;
     say(el.mergeStatus, '');
     try {
-      if (file.size > MAX_USAGE_FILE_BYTES) throw new UsageFileError('not-usage', 'This file isn\'t a Narro usage file.');
+      if (file.size > MAX_USAGE_FILE_BYTES) throw new UsageFileError('not-usage', 'This file isn\'t a Tellry usage file.');
       const result = await mergeUsageFile(await file.text(), { local, now: now(), ...shareOptions });
       await refresh();
       const parts = [];
@@ -617,7 +617,7 @@ export function mountUsage(panel, context, deps = {}) {
       announce({
         stop: 'Paid voices, and servers not marked free, will stop at the limit.',
         fallback: 'At the limit, a free fallback voice will read instead of paid voices and servers not marked free.',
-      }[el.action.value] ?? 'Narro will only warn at the limit.');
+      }[el.action.value] ?? 'Tellry will only warn at the limit.');
       await refresh();
     } catch (error) {
       failed('Couldn\'t save the spending limit')(error);
@@ -632,7 +632,7 @@ export function mountUsage(panel, context, deps = {}) {
     }
   });
 
-  // New counts arrive as Narro reads; settings change from other pages, a restore or sync.
+  // New counts arrive as Tellry reads; settings change from other pages, a restore or sync.
   events.watch(onChanged, (changes, area) => {
     if (area !== 'local' || ![USAGE_KEY, 'settings', ELSEWHERE_KEY, COMPUTER_KEY].some((key) => key in changes)) return;
     clearTimeout(timer);

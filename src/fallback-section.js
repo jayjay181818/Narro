@@ -28,9 +28,9 @@ function draw(panel, page) {
   panel.innerHTML = `
     <header class="panel-head">
       <h2>Fallbacks</h2>
-      <p class="lead">If the voice in use fails (no credit, offline, a server that doesn't answer, locked keys), Narro carries on with the next voice here, in order, and tells you. Up to three.</p>
+      <p class="lead">If the voice in use fails (no credit, offline, a server that doesn't answer, locked keys), Tellry carries on with the next voice here, in order, and tells you. Up to three.</p>
     </header>
-    <ol class="chain" aria-label="Voices, in the order Narro tries them"></ol>
+    <ol class="chain" aria-label="Voices, in the order Tellry tries them"></ol>
     <p class="sr-only" role="status"></p>
     <div class="group">
       <label class="field"><span>Go back to the first voice</span><select data-pref="goBack"></select></label>

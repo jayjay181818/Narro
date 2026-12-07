@@ -441,9 +441,9 @@ test('an error that echoes the API key shows it blanked out', () => {
   assert.equal(hideKey('short a', { engine: 'openai', openai: { apiKey: 'a' } }), 'short a', 'too short to be a key');
   assert.equal(hideKey('no key', { engine: 'kokoro' }), 'no key');
 });
-// --- Error codes: Narro's own facts about a failure, for the player (see diagnostics.js) ----------
+// --- Error codes: Tellry's own facts about a failure, for the player (see diagnostics.js) ----------
 
-test("errors carry Narro's code, the HTTP status and a time-out flag; never a code copied from the server", async (t) => {
+test("errors carry Tellry's code, the HTTP status and a time-out flag; never a code copied from the server", async (t) => {
   fakeFetch(() => { throw new Error('should not be called'); });
   await assert.rejects(synthesize(openrouter({ apiKey: '' }), 'Hello.'), (error) => error.code === 'missing-key');
 
@@ -476,7 +476,7 @@ test("errors carry Narro's code, the HTTP status and a time-out flag; never a co
   await assert.rejects(synthesize(localServer({ voice: 'af_nobody' }), 'Hello.'), (error) => error.status === 400 && error.code === undefined);
 });
 
-test('OpenAI Realtime: the error event becomes one of Narro’s codes', async () => {
+test('OpenAI Realtime: the error event becomes one of Tellry’s codes', async () => {
   for (const [error, code] of [
     [{ type: 'invalid_request_error', message: 'Unknown voice.' }, 'bad-request'],
     [{ type: 'insufficient_quota', code: 'insufficient_quota', message: 'Out of credit.' }, 'quota'],
@@ -641,7 +641,7 @@ test('Local server: the voice on the wire is the blend written as the server wri
   assert.equal(await sent({ blend: 'nonsense', voice: 'a+b' }), 'a+b', "a way that isn't known: as written");
 });
 
-test("Local server: a blend Narro wouldn't write another way isn't blamed", async () => {
+test("Local server: a blend Tellry wouldn't write another way isn't blamed", async () => {
   fakeFetch(() => new Response(JSON.stringify({ detail: 'Bad voice' }), { status: 400 }));
   for (const voice of ['af_bella(0)+af_sky', 'af_bella+af_sky,am_adam']) {
     await assert.rejects(synthesize(localServer({ baseUrl: 'http://odd.test:8880/v1', voice }), 'Hello.'), (error) => error.status === 400 && error.code === undefined, voice);

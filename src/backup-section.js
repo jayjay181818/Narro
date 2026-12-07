@@ -56,10 +56,10 @@ const accessLabel = ({ engine, origins }) => (engine === 'localServer'
   ? `Allow access to ${and(origins.map(hostOf))}`
   : `Allow access to ${engineName(engine)}`);
 const accessWords = (needs) => (needs.engine === 'localServer'
-  ? `Narro needs your permission to reach ${and(needs.origins.map(hostOf))} before it uses that server.`
-  : `Narro keeps the voice it was using until you allow access to ${engineName(needs.engine)}.`);
+  ? `Tellry needs your permission to reach ${and(needs.origins.map(hostOf))} before it uses that server.`
+  : `Tellry keeps the voice it was using until you allow access to ${engineName(needs.engine)}.`);
 
-// What a backup would let Narro spend without asking on this computer (backup.js looserInBackup),
+// What a backup would let Tellry spend without asking on this computer (backup.js looserInBackup),
 // said as the person would turn it on: each waits for the box under the preview.
 const LOOSER_WORDS = {
   'previews.autoPaid': () => 'paid voices playing previews by themselves',
@@ -71,10 +71,10 @@ const LOOSER_WORDS = {
 };
 
 const SYNC_ERRORS = {
-  'newer-version': 'Another computer synced these with a newer Narro. Update Narro here to keep syncing.',
-  quota: 'Chrome sync refused the last change (too large, or too many changes at once). Narro tries again shortly.',
-  unavailable: "Chrome sync isn't available right now. Narro tries again shortly.",
-  settings: "Narro couldn't save the synced preferences on this computer. It tries again shortly.",
+  'newer-version': 'Another computer synced these with a newer Tellry. Update Tellry here to keep syncing.',
+  quota: 'Chrome sync refused the last change (too large, or too many changes at once). Tellry tries again shortly.',
+  unavailable: "Chrome sync isn't available right now. Tellry tries again shortly.",
+  settings: "Tellry couldn't save the synced preferences on this computer. It tries again shortly.",
 };
 
 /**
@@ -153,7 +153,7 @@ export function mountBackups(panel, context, deps = {}) {
       x('h3', { id: id('restore-title') }, 'Restore'),
       keep('drop', x('div', { class: 'ds-drop' },
         keep('file', x('input', { type: 'file', id: id('restore-file'), accept: '.json,application/json', class: 'ds-file' })),
-        x('label', { for: id('restore-file'), class: 'ds-drop-label' }, 'Drop a Narro backup here, or ', x('span', { class: 'ds-link' }, 'choose a file')),
+        x('label', { for: id('restore-file'), class: 'ds-drop-label' }, 'Drop a Tellry backup here, or ', x('span', { class: 'ds-link' }, 'choose a file')),
         x('span', { class: 'ds-sub' }, 'Nothing changes until you\'ve seen what it holds and pressed Restore.'))),
       error('restoreError'),
       keep('preview', x('div', { class: 'ds-panel', role: 'group', 'aria-labelledby': id('preview-title'), hidden: true },
@@ -205,7 +205,7 @@ export function mountBackups(panel, context, deps = {}) {
 
     keep('keysSync', x('details', { class: 'group ds-group ds-keys', hidden: true },
       x('summary', {}, x('h3', {}, 'API keys in Chrome sync')),
-      x('p', { class: 'note' }, `Your API keys, encrypted on this computer with a passphrase you choose, kept in Chrome sync for your other computers to take. Chrome and Google only ever hold the encrypted copy, but they hold it for as long as it's there, so the passphrase must be long: at least ${SYNC_PASSPHRASE_MIN_LENGTH} characters. Nothing goes automatically: a key changed later is sent when you put the keys in sync again. Narro can't recover a forgotten passphrase.`),
+      x('p', { class: 'note' }, `Your API keys, encrypted on this computer with a passphrase you choose, kept in Chrome sync for your other computers to take. Chrome and Google only ever hold the encrypted copy, but they hold it for as long as it's there, so the passphrase must be long: at least ${SYNC_PASSPHRASE_MIN_LENGTH} characters. Nothing goes automatically: a key changed later is sent when you put the keys in sync again. Tellry can't recover a forgotten passphrase.`),
       x('div', { class: 'ds-sub-group', role: 'group', 'aria-labelledby': id('sync-keys-title') },
         x('h4', { id: id('sync-keys-title') }, 'Put keys in Chrome sync'),
         check('syncKeysServers', 'Include saved servers\' keys', 'Each with the address it was entered for; it goes only to a server at that address.'),
@@ -227,12 +227,12 @@ export function mountBackups(panel, context, deps = {}) {
 
     keep('keysFile', x('details', { class: 'group ds-group ds-keys' },
       x('summary', {}, x('h3', {}, 'API keys file')),
-      x('p', { class: 'note' }, 'Your API keys in a file of their own, encrypted with a passphrase you choose, for moving them to another computer. Anyone with the file and the passphrase can use your keys. Narro can\'t recover a forgotten passphrase.'),
+      x('p', { class: 'note' }, 'Your API keys in a file of their own, encrypted with a passphrase you choose, for moving them to another computer. Anyone with the file and the passphrase can use your keys. Tellry can\'t recover a forgotten passphrase.'),
       x('div', { class: 'ds-sub-group', role: 'group', 'aria-labelledby': id('export-title') },
         x('h4', { id: id('export-title') }, 'Export'),
         check('keysServers', 'Include saved servers\' keys', 'Each with the address it was entered for; it goes only to a server at that address.'),
         pass.field, pass2.field,
-        x('p', { class: 'note', id: id('keys-hint') }, `At least ${PASSPHRASE_MIN_LENGTH} characters. Narro can't recover it.`),
+        x('p', { class: 'note', id: id('keys-hint') }, `At least ${PASSPHRASE_MIN_LENGTH} characters. Tellry can't recover it.`),
         error('exportError'),
         x('div', { class: 'ds-buttons' }, keep('exportButton', x('button', { type: 'button', class: 'primary', 'data-action': 'keys-export' }, 'Download encrypted keys'))),
         status('exportStatus', { class: 'note' })),
@@ -265,7 +265,7 @@ export function mountBackups(panel, context, deps = {}) {
       if (backup.servers) parts.push(plural(backup.servers.profiles.length, 'saved server'));
       say(el.backupStatus, `Downloaded a backup of ${and(parts)}.${notes.length ? ` ${notes.join(' ')}` : ''}`);
     } catch (problem) {
-      say(el.backupStatus, `Narro couldn't make a backup (${problem?.message ?? problem}).`, true);
+      say(el.backupStatus, `Tellry couldn't make a backup (${problem?.message ?? problem}).`, true);
     }
   }));
 
@@ -284,7 +284,7 @@ export function mountBackups(panel, context, deps = {}) {
     clearPreview();
     if (!file) return;
     try {
-      if (file.size > MAX_BACKUP_BYTES) throw new BackupError('too-large', 'This file is too large to be a Narro backup.');
+      if (file.size > MAX_BACKUP_BYTES) throw new BackupError('too-large', 'This file is too large to be a Tellry backup.');
       const text = await file.text();
       let format;
       try {
@@ -300,7 +300,7 @@ export function mountBackups(panel, context, deps = {}) {
     el.previewTitle.textContent = made ? `Backup from ${made}` : 'Backup';
     const holds = [plural(preview.counts.preferences, 'preference')];
     if (preview.counts.servers) holds.push(plural(preview.counts.servers, 'saved server'));
-    el.previewText.textContent = `It holds ${and(holds)}${preview.narro ? `, from Narro ${preview.narro}` : ''}.`
+    el.previewText.textContent = `It holds ${and(holds)}${preview.narro ? `, from Tellry ${preview.narro}` : ''}.`
       + (preview.skipped ? ` ${plural(preview.skipped, 'value')} that this version can't use will be left out.` : '');
     el.restorePreferences.checked = preview.counts.preferences > 0;
     el.restorePreferences.disabled = preview.counts.preferences === 0;
@@ -320,7 +320,7 @@ export function mountBackups(panel, context, deps = {}) {
 
   function updateRestoreButton() {
     el.restoreConfirm.disabled = !(el.restorePreferences.checked || el.restoreServers.checked);
-    // What this file would let Narro spend without asking here, with the parts chosen. Worked out
+    // What this file would let Tellry spend without asking here, with the parts chosen. Worked out
     // again at the restore itself, on the settings then (backup.js).
     const before = looser.join();
     looser = preview && settingsNow
@@ -360,7 +360,7 @@ export function mountBackups(panel, context, deps = {}) {
         allowLooser: !el.restoreLooserRow.hidden && el.restoreLooser.checked ? looser : [],
       });
     } catch (problem) {
-      say(el.restoreError, problem instanceof BackupError ? problem.message : "Narro couldn't restore this backup. Nothing was changed.");
+      say(el.restoreError, problem instanceof BackupError ? problem.message : "Tellry couldn't restore this backup. Nothing was changed.");
       return;
     }
     const parts = [];
@@ -369,7 +369,7 @@ export function mountBackups(panel, context, deps = {}) {
     const done = !result.written ? 'Nothing needed changing.' : `Restored ${and(parts)}.`;
     const keysNote = result.forgotten.length ? ` ${plural(result.forgotten.length, 'server key')} went with a server whose address changed.` : '';
     const heldNote = result.held?.length
-      ? ` ${result.held.length === 1 ? 'One setting that would let Narro spend more without asking was kept as it is' : `${result.held.length} settings that would let Narro spend more without asking were kept as they are`} here.` : '';
+      ? ` ${result.held.length === 1 ? 'One setting that would let Tellry spend more without asking was kept as it is' : `${result.held.length} settings that would let Tellry spend more without asking were kept as they are`} here.` : '';
     const leftNote = result.left
       ? ` ${result.left === 1 ? 'A backup voice on a saved server was' : `${result.left} backup voices on saved servers were`} left out, as saved servers weren't restored.` : '';
     say(el.restoreStatus, `${done}${heldNote}${leftNote}${keysNote}${result.needsAccess ? ` ${accessWords(result.needsAccess)}` : ''}`);
@@ -402,12 +402,12 @@ export function mountBackups(panel, context, deps = {}) {
     }
     if (answer.status === 'available' || answer.status === 'granted') {
       showAccess(button, which, null);
-      say(line, !needs.choose ? 'Access given.' : `Access given. Narro now reads with ${engineName(needs.engine)}.`);
+      say(line, !needs.choose ? 'Access given.' : `Access given. Tellry now reads with ${engineName(needs.engine)}.`);
     } else if (answer.status === 'superseded') {
       showAccess(button, which, null);
-      say(line, 'Another voice was chosen meanwhile, so Narro keeps that one.');
+      say(line, 'Another voice was chosen meanwhile, so Tellry keeps that one.');
     } else if (answer.status === 'denied') {
-      say(line, 'Access not given. Narro keeps the voice it was using.', true);
+      say(line, 'Access not given. Tellry keeps the voice it was using.', true);
     } else {
       say(line, `Chrome couldn't ask for access (${answer.error?.message ?? 'unknown error'}).`, true);
     }
@@ -433,7 +433,7 @@ export function mountBackups(panel, context, deps = {}) {
     const lines = [];
     if (state.enabled) lines.push(state.syncedAt ? `On. In step since ${timeText(state.syncedAt)}.` : 'On.');
     if (state.error) lines.push(SYNC_ERRORS[state.error] ?? SYNC_ERRORS.unavailable);
-    if (state.held === 'unreadable') lines.push("Synced servers aren't taken here: Narro can't read your saved API keys, so it can't keep a key from going to an address it wasn't entered for. Reset your keys under API keys to take them.");
+    if (state.held === 'unreadable') lines.push("Synced servers aren't taken here: Tellry can't read your saved API keys, so it can't keep a key from going to an address it wasn't entered for. Reset your keys under API keys to take them.");
     if (state.left?.length) {
       const servers = state.left.includes('servers');
       const prefs = state.left.filter((path) => path !== 'servers').length;
@@ -450,9 +450,9 @@ export function mountBackups(panel, context, deps = {}) {
     if (usage.enabled && usage.syncedAt) lines.push(`Usage last sent ${timeText(usage.syncedAt)}.`);
     if (usage.error) {
       lines.push({
-        quota: 'Chrome sync refused this computer\'s usage. Narro tries again later.',
-        full: 'Chrome sync has no room left for this computer\'s usage beside your other computers\', your preferences and any keys there. Forget a computer you no longer use under Usage & spend, then Narro sends it.',
-      }[usage.error] ?? 'Chrome sync isn\'t available right now. Narro tries again later.');
+        quota: 'Chrome sync refused this computer\'s usage. Tellry tries again later.',
+        full: 'Chrome sync has no room left for this computer\'s usage beside your other computers\', your preferences and any keys there. Forget a computer you no longer use under Usage & spend, then Tellry sends it.',
+      }[usage.error] ?? 'Chrome sync isn\'t available right now. Tellry tries again later.');
     }
     if (usage.left.length) lines.push(`Left out, as too large to sync: ${plural(usage.left.length, 'month')} of the oldest usage.`);
     el.syncUsageStatus.hidden = !lines.length;
@@ -477,7 +477,7 @@ export function mountBackups(panel, context, deps = {}) {
       }
       el.choose.hidden = true;
       await renderSync();
-      say(el.syncStatus, problem instanceof SyncError ? problem.message : "Narro couldn't turn on sync.", true);
+      say(el.syncStatus, problem instanceof SyncError ? problem.message : "Tellry couldn't turn on sync.", true);
       return;
     }
     await renderSync();
@@ -518,7 +518,7 @@ export function mountBackups(panel, context, deps = {}) {
       say(el.syncStatus, el.forget.checked ? 'Sync is off, and the synced copy is deleted.' : 'Sync is off on this computer.');
       el.syncOn.focus();
     } catch {
-      say(el.syncStatus, "Narro couldn't turn off sync. Try again.", true);
+      say(el.syncStatus, "Tellry couldn't turn off sync. Try again.", true);
     }
   }));
   on(el.syncServers, 'change', () => {
@@ -545,7 +545,7 @@ export function mountBackups(panel, context, deps = {}) {
         }
       } catch (problem) {
         await renderSync().catch(() => {});
-        say(el.syncUsageStatus, `Narro couldn't change whether usage syncs (${problem?.message ?? problem}).`, true);
+        say(el.syncUsageStatus, `Tellry couldn't change whether usage syncs (${problem?.message ?? problem}).`, true);
         el.syncUsageStatus.hidden = false;
       }
     }).catch(failed("Couldn't change what syncs"));
@@ -566,7 +566,7 @@ export function mountBackups(panel, context, deps = {}) {
     const from = waiting.from ? ` from ${waiting.from}` : '';
     const when = waiting.at ? `, put there ${timeText(waiting.at)}` : '';
     el.syncedKeysText.textContent = waiting.newer
-      ? `Keys${from} are in Chrome sync, put there by a newer version of Narro. Update Narro here to take them.`
+      ? `Keys${from} are in Chrome sync, put there by a newer version of Tellry. Update Tellry here to take them.`
       : `Keys${from} are in Chrome sync${when}. Type their passphrase to take them here.`;
   }
 
@@ -587,7 +587,7 @@ export function mountBackups(panel, context, deps = {}) {
         ...(keyFileIterations ? { iterations: keyFileIterations } : {}),
       });
     } catch (problem) {
-      say(el.syncKeysError, keyError(problem, "Narro couldn't put your keys in Chrome sync."));
+      say(el.syncKeysError, keyError(problem, "Tellry couldn't put your keys in Chrome sync."));
       if (problem?.code === 'weak-passphrase') el.syncPass.focus();
       return;
     } finally {
@@ -609,7 +609,7 @@ export function mountBackups(panel, context, deps = {}) {
       el.takeKeysButton.textContent = 'Decrypting…';
       result = await takeKeysFromSync({ local, sync, passphrase: el.takePass.value });
     } catch (problem) {
-      say(el.takeKeysError, keyError(problem, "Narro couldn't take these keys. Nothing was changed."));
+      say(el.takeKeysError, keyError(problem, "Tellry couldn't take these keys. Nothing was changed."));
       if (problem?.code === 'wrong-passphrase') el.takePass.focus();
       return;
     } finally {
@@ -632,7 +632,7 @@ export function mountBackups(panel, context, deps = {}) {
       say(el.takeKeysStatus, 'The keys are deleted from Chrome sync. Keys already taken on a computer stay there.');
       el.syncKeysButton.focus();
     } catch {
-      say(el.takeKeysStatus, "Narro couldn't delete the keys from Chrome sync. Try again.", true);
+      say(el.takeKeysStatus, "Tellry couldn't delete the keys from Chrome sync. Try again.", true);
     }
   }));
 
@@ -651,7 +651,7 @@ export function mountBackups(panel, context, deps = {}) {
       el.exportButton.textContent = 'Encrypting…';
       result = await exportKeys(el.pass.value, { servers: el.keysServers.checked, now: now(), ...(keyFileIterations ? { iterations: keyFileIterations } : {}) });
     } catch (problem) {
-      say(el.exportError, keyError(problem, "Narro couldn't encrypt your keys."));
+      say(el.exportError, keyError(problem, "Tellry couldn't encrypt your keys."));
       if (problem?.code === 'weak-passphrase') el.pass.focus();
       return;
     } finally {
@@ -677,10 +677,10 @@ export function mountBackups(panel, context, deps = {}) {
     let result;
     try {
       el.importButton.textContent = 'Decrypting…';
-      if (file.size > MAX_KEYS_FILE_BYTES) throw new KeyFileError('not-keys', "This file isn't a file of Narro's API keys.");
+      if (file.size > MAX_KEYS_FILE_BYTES) throw new KeyFileError('not-keys', "This file isn't a file of Tellry's API keys.");
       result = await importKeys(await readKeys(await file.text(), el.importPass.value));
     } catch (problem) {
-      say(el.importError, keyError(problem, "Narro couldn't import these keys. Nothing was changed."));
+      say(el.importError, keyError(problem, "Tellry couldn't import these keys. Nothing was changed."));
       if (problem?.code === 'wrong-passphrase') el.importPass.focus();
       return;
     } finally {

@@ -35,7 +35,7 @@ export function createKeyVaultAdapter(keys, { setTimer = setTimeout, clearTimer 
   async function getStatus() {
     const state = await keys.state();
     if (state.mode === null) {
-      throw Object.assign(new Error("Your saved API keys can't be read by this version of Narro."), { code: 'unreadable' });
+      throw Object.assign(new Error("Your saved API keys can't be read by this version of Tellry."), { code: 'unreadable' });
     }
     const status = normaliseStatus({
       mode: state.mode,
@@ -103,7 +103,7 @@ export function createKeyVaultAdapter(keys, { setTimer = setTimeout, clearTimer 
   };
 }
 
-/** The key vault for Narro's pages. */
+/** The key vault for Tellry's pages. */
 export async function keyVaultAdapter() {
   return createKeyVaultAdapter(secrets);
 }

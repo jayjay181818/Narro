@@ -396,7 +396,7 @@ try {
   await previewRestore(c, movedPath, { servers: true });
   const lockedRestore = await restoreNow(c);
   assert.equal(lockedRestore.error, '');
-  assert.match(lockedRestore.status, /Restored .*1 saved server\. One setting that would let Narro spend more without asking was kept as it is here\. 1 server key went with a server whose address changed\./);
+  assert.match(lockedRestore.status, /Restored .*1 saved server\. One setting that would let Tellry spend more without asking was kept as it is here\. 1 server key went with a server whose address changed\./);
   assert.equal((await stored(a)).localServerProfiles[0].baseUrl, MOVED);
   assert.equal((await stored(a)).budget.monthlyLimit, 2.5, "the backup's higher limit was not agreed to, so the lower one stays");
   await a.waitForFunction((url) => document.querySelector('[data-key="localServer.baseUrl"]').value === url, {}, MOVED);
@@ -438,7 +438,7 @@ try {
   assert.deepEqual([row.shown, row.ticked], [true, false], 'listed again, and the yes given before is taken back');
   const unticked = await restoreNow(c);
   assert.equal(unticked.error, '');
-  assert.match(unticked.status, /One setting that would let Narro spend more without asking was kept as it is here\./);
+  assert.match(unticked.status, /One setting that would let Tellry spend more without asking was kept as it is here\./);
   assert.equal((await stored(a)).budget.monthlyLimit, 1, 'unticked: the limit stays');
   await previewRestore(c, backupPath);
   await click(c, '#section-backups-restore-looser');
@@ -481,7 +481,7 @@ try {
   const asked = await c.evaluate(() => ({ calls: window.permissionCalls, status: document.querySelector('#section-backups-restoreStatus').textContent }));
   assert.deepEqual(asked.calls, [{ active: true, origins: [LOOPBACK] }], 'asked once, from the click, for the loopback host only');
   assert.doesNotMatch(asked.status, /couldn't ask/i);
-  assert.match(asked.status, /^Access given\. Narro now reads with /);
+  assert.match(asked.status, /^Access given\. Tellry now reads with /);
   await a.waitForFunction(() => document.querySelector('.card[data-engine="localServer"]').getAttribute('aria-checked') === 'true');
   step('Restore: a voice needing access is chosen from the click, as an engine card chooses it; the other tab follows');
 

@@ -15,7 +15,7 @@
 // server list counts as one setting):
 //   - changed here only: sent; changed elsewhere only: taken; changed in both: the synced one wins,
 //     so every computer settles on the same value.
-// A synced value is checked like a backup's before it's used. Settings a newer Narro adds to the
+// A synced value is checked like a backup's before it's used. Settings a newer Tellry adds to the
 // synced copy, and values this version can't read, are kept when writing it; a copy written in a
 // newer format is left alone.
 //
@@ -100,7 +100,7 @@ const failuresAfter = (previous, error) => (error ? Math.min((previous.error ? p
 
 /**
  * Minutes until a failed reconcile is tried again, by the sync state as stored (SYNC_STATE_KEY), or
- * null when there's nothing to try again: sync off, in step, or a copy from a newer Narro (which
+ * null when there's nothing to try again: sync off, in step, or a copy from a newer Tellry (which
  * waits for an update here).
  */
 export function retryAfter(rawState) {
@@ -116,7 +116,7 @@ async function saveState(local, state, previous) {
 
 /**
  * Whether sync is on (and for saved servers), when it last agreed, and any problem: `error` is
- * 'newer-version' (another computer's Narro is newer), 'quota' (Chrome refused the write: too
+ * 'newer-version' (another computer's Tellry is newer), 'quota' (Chrome refused the write: too
  * many, or too large), 'unavailable', or 'settings' (the synced values couldn't be saved here). `left` lists what was left out of the synced copy because
  * it would be too large ('servers', or preference paths). `held: 'unreadable'` says saved servers
  * wait because the API keys can't be read. `needsAccess: { engine, origins }` says the server in
@@ -242,7 +242,7 @@ const mergeValue = (mine, theirs, agreed) => {
 
 /**
  * The three-way merge: for each preference, this computer's value, the synced one, and the last
- * agreed. A value missing from the synced copy (an older Narro's copy) leaves this computer's.
+ * agreed. A value missing from the synced copy (an older Tellry's copy) leaves this computer's.
  */
 export function mergePreferences(here, synced, base) {
   const merged = {};
@@ -272,13 +272,13 @@ const asked = async (hasAccess, origins) => !!(hasAccess && (await hasAccess(ori
  * computer only). If preferences (or servers) are already synced from another computer and differ
  * from this computer's, `prefer` must say which to keep: 'this-computer' (send these) or 'synced'
  * (take those); without it this throws SyncError code 'choose', with `synced: { count, servers, at }`
- * to show. Throws SyncError 'newer-version' if the synced copy is from a newer Narro.
+ * to show. Throws SyncError 'newer-version' if the synced copy is from a newer Tellry.
  */
 export function enableSync({ local, sync, prefer, servers = false, hasAccess = null, now = Date.now(), locks = defaultLocks() }) {
   return withLock(SYNC_LOCK, async () => {
     const previous = await readState(local);
     const remote = readRemote((await sync.get(SYNC_ITEM))[SYNC_ITEM]);
-    if (remote.kind === 'newer') throw new SyncError('newer-version', 'Preferences were synced by a newer version of Narro. Update Narro on this computer first.');
+    if (remote.kind === 'newer') throw new SyncError('newer-version', 'Preferences were synced by a newer version of Tellry. Update Tellry on this computer first.');
     const here = readHere(await getSettings(), servers);
     const theirServers = servers ? remote.servers : undefined;
     const differs = remote.kind === 'ours' && (Object.entries(remote.prefs).some(([path, value]) => !same(here.prefs[path], value))
@@ -389,7 +389,7 @@ export function reconcile({ local, sync, hasAccess = null, now = Date.now(), loc
     } catch (problem) {
       // Nothing was taken (one write, or none) and nothing is sent: what was agreed stays, so the
       // next try works the same merge out again.
-      console.error('Narro: synced preferences could not be saved here.', problem);
+      console.error('Tellry: synced preferences could not be saved here.', problem);
       state.error = 'settings';
       state.failures = failuresAfter(previous, state.error);
       await saveState(local, state, previous);

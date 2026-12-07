@@ -502,7 +502,7 @@ function fillSpecs(list, rows) {
   }));
 }
 
-const PEAK = 'at its peak while reading, for all of Narro';
+const PEAK = 'at its peak while reading, for all of Tellry';
 const capitalised = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
 function renderLocalSpecs() {
@@ -526,7 +526,7 @@ function renderLocalSpecs() {
     const language = languageChoices('kitten', settings).find((choice) => choice.value === savedLanguage(settings, 'kitten'));
     const chosen = weights.find((choice) => choice.value === savedWeights(settings, 'kitten'));
     const rows = [['Download', `${chosen.detail.replace(/ download$/, '')} for ${language.label}, ${chosen.value === 'int4' ? '4-bit' : '8-bit'} weights`]];
-    if (language.value === 'ja') rows.push(['Dictionary', 'Comes with Narro; about 120 MB more memory while reading Japanese']);
+    if (language.value === 'ja') rows.push(['Dictionary', 'Comes with Tellry; about 120 MB more memory while reading Japanese']);
     fillSpecs($('#kitten-specs'), rows);
   } else if (kitten?.downloadMB) {
     fillSpecs($('#kitten-specs'), [
@@ -650,7 +650,7 @@ function showKeyState() {
 }
 
 // Where a saved server's key would be sent, by the page's settings (null: not a server's key; '' for
-// a server whose address isn't one Narro can reach).
+// a server whose address isn't one Tellry can reach).
 const serverKeyAt = (id, from = settings) => (isServerKey(id) ? serverEndpoints(from).get(id) ?? '' : null);
 const isServerKey = (id) => !ENGINE_SECRET_IDS.includes(id);
 
@@ -804,7 +804,7 @@ async function renderSavedKeys() {
 }
 
 async function deleteKey(id, name) {
-  if (!confirm(`Delete your ${name} API key? Narro can't use it until you enter it again.`)) return;
+  if (!confirm(`Delete your ${name} API key? Tellry can't use it until you enter it again.`)) return;
   // A key typed for it and not yet sent would be saved again after the delete: drop it, and let a
   // save already on its way land first.
   clearTimeout(keyEdits.get(id)?.timer);
@@ -1015,7 +1015,7 @@ async function testLocalServer({ blend: trying } = {}) {
   // Ask for access first, while the click still counts as the user's: the checks below take time.
   const { granted } = await requestEngineAccess(settings, 'localServer', { beforeAsk: persistNow });
   if (!granted) {
-    setTestStatus(`Narro needs access to ${serviceName(settings, 'localServer')} to test it.`, true);
+    setTestStatus(`Tellry needs access to ${serviceName(settings, 'localServer')} to test it.`, true);
     return;
   }
   await persistNow();
@@ -1188,7 +1188,7 @@ function followOtherChanges() {
     if (area !== 'local' || !('settings' in changes)) return;
     const shown = settings;
     const next = copy.take(changes.settings.newValue, asEdited());
-    // Settings saved by a version of Narro without saved servers get theirs, as on opening.
+    // Settings saved by a version of Tellry without saved servers get theirs, as on opening.
     if (syncProfiles(next)) scheduleSave();
     dropMovedKeyEdits(shown, next);
     const costDropped = freeDropped(shown, next);
@@ -1297,10 +1297,10 @@ function setUpUpdateNotice() {
     show(found) {
       $('#update-notice').hidden = !found;
       // Found by a check while the page is open, it's said too; what was known as it opened is just there.
-      $('#update-said').textContent = found && !first ? `Narro ${found.latest} is out.` : '';
+      $('#update-said').textContent = found && !first ? `Tellry ${found.latest} is out.` : '';
       first = false;
       if (!found) return;
-      $('#update-text').textContent = `Narro ${found.latest} is out. You have ${found.current}.`;
+      $('#update-text').textContent = `Tellry ${found.latest} is out. You have ${found.current}.`;
       $('#update-whats-new').href = found.url;
     },
   });
@@ -1309,8 +1309,8 @@ function setUpUpdateNotice() {
   let manifest = null;
   try {
     manifest = chrome.runtime.getManifest();
-  } catch {} // not one of Narro's pages
-  $('#update-version').textContent = manifest?.version ? `You have Narro ${manifest.version}.` : '';
+  } catch {} // not one of Tellry's pages
+  $('#update-version').textContent = manifest?.version ? `You have Tellry ${manifest.version}.` : '';
   $('#update-asks').hidden = !notice.asks;
   $('#update-store-note').hidden = !notice.fromStore;
   $('#update-later').addEventListener('click', () => {
@@ -1335,7 +1335,7 @@ function setUpUpdateNotice() {
       const found = checkedNow(await notice.checkNow(), manifest);
       if (found.found === 'newer') {
         const link = Object.assign(document.createElement('a'), { href: found.url, target: '_blank', rel: 'noopener', textContent: "What's new" });
-        status.replaceChildren(`Narro ${found.latest} is out. `, link);
+        status.replaceChildren(`Tellry ${found.latest} is out. `, link);
       } else {
         status.textContent = found.found === 'current' ? 'You have the newest version.' : "Couldn't reach GitHub. Try again later.";
       }
@@ -1372,7 +1372,7 @@ async function init() {
       loadKeys();
       renderSavedKeys();
     });
-  } catch {} // not one of Narro's pages: there are no keys to follow
+  } catch {} // not one of Tellry's pages: there are no keys to follow
 
   sources.models = await loadModels();
   const shownFor = new Date();

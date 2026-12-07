@@ -33,11 +33,11 @@ import { isPdfUrl } from './pdf-text.js';
 let creatingOffscreen = null;
 const kindleRequests = new Map();
 
-// Keys in chrome.storage.session are for Narro's pages and this worker only (Chrome's default); make
-// sure nothing has opened them to content scripts. Then move any keys an older Narro left in the
+// Keys in chrome.storage.session are for Tellry's pages and this worker only (Chrome's default); make
+// sure nothing has opened them to content scripts. Then move any keys an older Tellry left in the
 // settings, now rather than at the first save.
 chrome.storage.session.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' })?.catch(() => {});
-secrets.migrate().catch((error) => console.error('Narro: moving API keys out of the settings failed.', error));
+secrets.migrate().catch((error) => console.error('Tellry: moving API keys out of the settings failed.', error));
 
 // The idle lock (Passphrase mode): the alarm wakes this worker when the keys are due to lock. Reads
 // find them locked from the deadline on anyway; this removes the unlocked key, which every page sees.
@@ -265,7 +265,7 @@ function clearReaderState(tabId) {
   return changeReaderState((current) => (current?.tabId === tabId ? null : current));
 }
 
-// From Narro's popup or settings page, or the offscreen player's media keys: a control for
+// From Tellry's popup or settings page, or the offscreen player's media keys: a control for
 // whichever tab is reading. Only known actions are passed on; a jump to a paragraph only to one the
 // reading tab reported having (the tab checks it again against what it's reading now).
 async function remoteControl(msg) {
@@ -589,12 +589,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       .then(() => sendResponse({ ok: true }), (e) => sendResponse({ error: e.message }));
     return true;
   }
-  // From Narro's popup or settings page (which can also be open in a tab), or the offscreen player.
+  // From Tellry's popup or settings page (which can also be open in a tab), or the offscreen player.
   if (msg.type === 'remote-control' && sender.url?.startsWith(chrome.runtime.getURL(''))) {
     remoteControl(msg).then(sendResponse, (e) => sendResponse({ error: e.message }));
     return true;
   }
-  // Gemini's voice library, for Narro's own pages: from the copy kept for a day, or loaded with
+  // Gemini's voice library, for Tellry's own pages: from the copy kept for a day, or loaded with
   // the saved key. Never asks for access: without it the page is told so (code 'no-access'); while
   // keys are locked, code 'locked'. A kept copy is answered either way. `personal`: the voices the
   // key's account made, too, as { personal: { voices } | { error, code } }: only with that key.
@@ -602,7 +602,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     loadGeminiLibrary({ refresh: msg.refresh === true, personal: msg.personal === true }).then(sendResponse, (e) => sendResponse({ error: e.message, code: e.code }));
     return true;
   }
-  // A voice preview, from Narro's pages. msg: { target?: { engine, options }, trigger: 'auto' |
+  // A voice preview, from Tellry's pages. msg: { target?: { engine, options }, trigger: 'auto' |
   // 'explicit', sampleUrl? }. Whether an automatic one may cost money comes from the saved settings.
   if (msg.type === 'preview' && isNarroPage(sender)) {
     playPreview(msg).then(sendResponse, (e) => sendResponse({ error: e.message, code: e.code }));
@@ -612,7 +612,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     stopPreview().then(() => sendResponse({ ok: true }), (e) => sendResponse({ error: e.message }));
     return true;
   }
-  // The reading queue's controls, from Narro's own pages only.
+  // The reading queue's controls, from Tellry's own pages only.
   if (msg.type === 'queue' && sender.url?.startsWith(chrome.runtime.getURL(''))) {
     queueMessage(msg).then(sendResponse, (e) => sendResponse({ error: e.message }));
     return true;
@@ -622,12 +622,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     handleExport(msg).then(sendResponse, (e) => sendResponse({ error: e.message, code: e.code }));
     return true;
   }
-  // The popup's "Open in reader view", for the tab it was opened on; Narro's own pages only.
+  // The popup's "Open in reader view", for the tab it was opened on; Tellry's own pages only.
   if (msg.type === 'open-reader' && sender.url?.startsWith(chrome.runtime.getURL(''))) {
     openReader(msg.tabId).then(sendResponse, (e) => sendResponse({ error: e.message }));
     return true;
   }
-  // A PDF's text, for Narro's own pages: { url, pages, by, requestId } (see pdf-extract.js).
+  // A PDF's text, for Tellry's own pages: { url, pages, by, requestId } (see pdf-extract.js).
   if ((msg.type === 'pdf-read' || msg.type === 'pdf-cancel') && sender.url?.startsWith(chrome.runtime.getURL(''))) {
     const { type, target, ...rest } = msg;
     const cmd = type;
@@ -676,13 +676,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   if (sender.tab) {
-    // With the message, only Narro's own code for the error (see diagnostics.js), such as 'locked'.
+    // With the message, only Tellry's own code for the error (see diagnostics.js), such as 'locked'.
     handleFromTab(msg, sender.tab.id, sender.tab.title).then(sendResponse, (e) => sendResponse({ error: e.message, code: errorCode(e) }));
     return true;
   }
 });
 
-// Narro's popup or settings page (which can be open in a tab), never a web page's content script.
+// Tellry's popup or settings page (which can be open in a tab), never a web page's content script.
 const isNarroPage = (sender) => !!sender.url?.startsWith(chrome.runtime.getURL(''));
 
 async function loadGeminiLibrary({ refresh, personal }) {
@@ -692,7 +692,7 @@ async function loadGeminiLibrary({ refresh, personal }) {
   const geminiKey = async () => {
     const origins = originsFor(settings, 'gemini');
     if (!(await chrome.permissions.contains({ origins }).catch(() => false))) {
-      throw Object.assign(new Error('Narro has no access to Google Gemini yet.'), { code: 'no-access' });
+      throw Object.assign(new Error('Tellry has no access to Google Gemini yet.'), { code: 'no-access' });
     }
     return secrets.get('gemini');
   };
@@ -758,9 +758,9 @@ async function playPreview(msg) {
 
 const PREVIEW_ACCESS_ERRORS = {
   'no-key': 'No API key for this voice.',
-  locked: "Your API keys are locked. Unlock them in Narro's settings.",
-  unreadable: "Narro can't read your API keys.",
-  'no-access': 'Narro has no access to this voice yet.',
+  locked: "Your API keys are locked. Unlock them in Tellry's settings.",
+  unreadable: "Tellry can't read your API keys.",
+  'no-access': 'Tellry has no access to this voice yet.',
 };
 
 async function stopPreview() {
@@ -782,8 +782,8 @@ async function ensureContent(tabId) {
   return chrome.tabs.sendMessage(tabId, { type: 'ping' }, { frameId: 0 }).catch(() => null);
 }
 
-// A PDF open in Chrome's own viewer is read in Narro's reader view instead: its text isn't in the
-// tab. A file on this computer (file://), where Narro may not even run, goes there too, to be chosen.
+// A PDF open in Chrome's own viewer is read in Tellry's reader view instead: its text isn't in the
+// tab. A file on this computer (file://), where Tellry may not even run, goes there too, to be chosen.
 async function startReading(tabId, mode = 'toggle') {
   const tab = await chrome.tabs.get(tabId).catch(() => null);
   if (tab?.url?.startsWith('file:') && isPdfUrl(tab.url)) return openPdfReader(tab, tab.url, { read: mode });
@@ -793,8 +793,8 @@ async function startReading(tabId, mode = 'toggle') {
 }
 
 // --- Reader view --------------------------------------------------------------------------------
-// A page's text alone, in Narro's reader page (reader.html, src/reader.js). The page's script hands
-// over its text as plain blocks; it is kept in chrome.storage.session (Narro's pages and this
+// A page's text alone, in Tellry's reader page (reader.html, src/reader.js). The page's script hands
+// over its text as plain blocks; it is kept in chrome.storage.session (Tellry's pages and this
 // worker only; emptied when Chrome closes) under an id made from the page's address, so the same
 // page opens at the same reader address and reading picks up where it stopped.
 
@@ -835,12 +835,12 @@ async function keepReaderDoc(doc) {
   return { ok: true };
 }
 
-// Chrome refused to run Narro's script on the page: it has no access to that site.
+// Chrome refused to run Tellry's script on the page: it has no access to that site.
 const noSiteAccess = (error) => /cannot access|permission|host/i.test(String(error?.message ?? ''));
 
 /**
  * Opens the PDF at `url` in reader view (reader-pdf.js), in a new tab beside `tab`. `read`: a
- * reading control ('toggle', 'pick', …) to start once its text is in, for Narro's Read on the PDF.
+ * reading control ('toggle', 'pick', …) to start once its text is in, for Tellry's Read on the PDF.
  */
 async function openPdfReader(tab, url, { read = '' } = {}) {
   const start = read === 'pick' ? 'pick' : read ? 'toggle' : '';
@@ -898,7 +898,7 @@ async function priceTable() {
   }
 }
 
-// The reading list an export quote is for: sentences a page sent (a PDF's), or the tab's. A tab Narro
+// The reading list an export quote is for: sentences a page sent (a PDF's), or the tab's. A tab Tellry
 // can't read says why, by its code: needs-access (no access to its site: the popup's button gives it
 // until the tab moves on), unreadable, or pdf (a PDF in Chrome's viewer, whose text reader view reads).
 async function sentencesFrom(msg) {
@@ -937,7 +937,7 @@ handleExport.expire().catch(() => {});
 // saved, and the events below (and recover() when the worker starts) carry it on.
 
 const pageOf = (sender) => ({ tabId: sender.tab.id, documentId: sender.documentId });
-const queueFailed = (error) => console.error('Narro: reading queue', error);
+const queueFailed = (error) => console.error('Tellry: reading queue', error);
 
 const queue = createReadingQueue({
   store: idbValue('reading-queue'),
@@ -948,7 +948,7 @@ const queue = createReadingQueue({
       return tab && { id: tab.id, status: tab.status, active: tab.active, windowId: tab.windowId, url: tab.url || tab.pendingUrl };
     },
     async openTab(url, { active, windowId, pdf }) {
-      // A PDF in Narro's reader view (which downloads it with the same site access).
+      // A PDF in Tellry's reader view (which downloads it with the same site access).
       const address = pdf ? `${READER_PAGE}?pdf=${encodeURIComponent(url)}` : url;
       const tab = await chrome.tabs.create({ url: address, active, ...(windowId != null ? { windowId } : {}) })
         .catch(() => chrome.tabs.create({ url: address, active })); // that window has closed
@@ -968,11 +968,11 @@ const queue = createReadingQueue({
     },
     stopReading: (tabId) => toTab(tabId, { type: 'control', action: 'stop' }),
     pauseReading: (tabId) => toTab(tabId, { type: 'control', action: 'pause' }),
-    // Narro's script is injected on demand, so a new document in the tab has none to answer.
+    // Tellry's script is injected on demand, so a new document in the tab has none to answer.
     pageAlive: (tabId, documentId) => chrome.tabs.sendMessage(tabId, { type: 'ping' }, documentId ? { documentId } : { frameId: 0 })
       .then((res) => !!res?.pong, () => false),
     hasAccess: (url) => chrome.permissions.contains({ origins: [originPattern(url)] }).catch(() => false),
-    // chrome.storage.session empties when Chrome (or Narro) restarts, not when this worker does.
+    // chrome.storage.session empties when Chrome (or Tellry) restarts, not when this worker does.
     async isNewSession() {
       const { queueSession } = await chrome.storage.session.get('queueSession');
       if (queueSession) return false;
@@ -983,11 +983,11 @@ const queue = createReadingQueue({
   },
 });
 
-// A tab's title as the page's own: Narro's reader page names itself after the text it shows
-// ("<title> · Narro reader view"), and only "Narro reader view" while the text is still coming.
-const pageTitle = (title) => (typeof title === 'string' ? title.replace(/^Narro reader view$/, '').replace(/ · Narro reader view$/, '') : '');
+// A tab's title as the page's own: Tellry's reader page names itself after the text it shows
+// ("<title> · Tellry reader view"), and only "Tellry reader view" while the text is still coming.
+const pageTitle = (title) => (typeof title === 'string' ? title.replace(/^Tellry reader view$/, '').replace(/ · Tellry reader view$/, '') : '');
 
-// Where a tab with Narro's reader page in it is (Chrome 116 doesn't give an extension its own
+// Where a tab with Tellry's reader page in it is (Chrome 116 doesn't give an extension its own
 // pages' addresses in tabs, but lists them among its contexts), or null for any other tab.
 async function readerTabAddress(tab) {
   if (tab.url) return tab.url.startsWith(READER_PAGE) ? tab.url : null;
@@ -997,7 +997,7 @@ async function readerTabAddress(tab) {
 
 // The page that a reader view tab shows, to queue instead of the reader page itself: a PDF's
 // address, or the address of the page whose text it shows. A PDF chosen from this computer can't
-// be queued (Narro opens a file only when it's chosen).
+// be queued (Tellry opens a file only when it's chosen).
 async function readerOriginal(address, tab) {
   const params = new URL(address).searchParams;
   const title = pageTitle(tab.title);
@@ -1010,7 +1010,7 @@ async function readerOriginal(address, tab) {
 }
 
 // Whether the tab shows a PDF (in Chrome's viewer), as the page says; by its address only when
-// Narro can't ask it.
+// Tellry can't ask it.
 async function tabShowsPdf(tab) {
   const [answer] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => document.contentType }).catch(() => []);
   return answer ? answer.result === 'application/pdf' : isPdfUrl(tab.url);
@@ -1026,7 +1026,7 @@ async function addToQueue({ url, title, tabId, pdf }) {
       const original = await readerOriginal(reader, tab);
       return original ? queue.add(original) : { code: 'not-queueable' };
     }
-    // Chrome shows a tab's address only on sites Narro may read (or the tab the popup was opened on).
+    // Chrome shows a tab's address only on sites Tellry may read (or the tab the popup was opened on).
     if (!tab.url) return { code: 'needs-access' };
     if (await tabShowsPdf(tab)) return queue.add({ url: tab.url, title: tab.title, pdf: true });
     return queue.add({ url: tab.url, title: tab.title, tabId });
@@ -1085,7 +1085,7 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({ id: 'pick-start', title: 'Choose where to start reading…', contexts: ['page'] });
   chrome.contextMenus.create({ id: 'open-reader', title: 'Open in reader view', contexts: ['page'] });
   chrome.contextMenus.create({
-    id: 'open-pdf-link', title: 'Open PDF in Narro', contexts: ['link'],
+    id: 'open-pdf-link', title: 'Open PDF in Tellry', contexts: ['link'],
     targetUrlPatterns: ['*://*/*.pdf', '*://*/*.PDF', '*://*/*.pdf?*', '*://*/*.PDF?*'],
   });
   // The reading queue: this page, or a link's page, to read after the others.
@@ -1126,7 +1126,7 @@ const engineAccess = createEngineAccess({
   getSettings,
   updateSettings,
 });
-const settleEngineChoice = () => engineAccess.settle().catch((error) => console.error('Narro: the engine chosen could not be applied.', error));
+const settleEngineChoice = () => engineAccess.settle().catch((error) => console.error('Tellry: the engine chosen could not be applied.', error));
 chrome.permissions.onAdded.addListener(settleEngineChoice);
 settleEngineChoice();
 

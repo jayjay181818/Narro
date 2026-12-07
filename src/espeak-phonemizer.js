@@ -1,4 +1,4 @@
-// Narro's one eSpeak NG (espeak-engine.js: Echogarden's build, shipped in dist/espeak/), loaded the
+// Tellry's one eSpeak NG (espeak-engine.js: Echogarden's build, shipped in dist/espeak/), loaded the
 // first time a voice needs eSpeak, and the English phonemizer built on it.
 //
 // English used to go through the npm `phonemizer` package (xenova/phonemizer.js 1.2.1), which compiles

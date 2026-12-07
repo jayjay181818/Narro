@@ -1,5 +1,5 @@
 // Kitten TTS 2 Mini reading Japanese through the offscreen engine, as a reading does: the model's
-// files come from their pinned Hugging Face addresses and the Japanese dictionary from Narro itself
+// files come from their pinned Hugging Face addresses and the Japanese dictionary from Tellry itself
 // (dist/japanese), nothing from anywhere else; then the idle worker unloads, freeing the dictionary.
 // Usage: CHROME_FOR_TESTING=<binary> node scripts/smoke-kitten-japanese.mjs [dist]
 import assert from 'node:assert/strict';
@@ -79,7 +79,7 @@ try {
   const fetched = await worker.evaluate(() => performance.getEntriesByType('resource').map((entry) => entry.name));
   const loaded = await rendererMiB();
 
-  // Narro's downloads: the Mini's files at their pinned commit. Over the network besides: Hugging
+  // Tellry's downloads: the Mini's files at their pinned commit. Over the network besides: Hugging
   // Face's redirects to its own CDN, so Hugging Face hosts only. The Japanese dictionary comes from
   // the extension. blob: URLs never leave Chrome.
   const own = `chrome-extension://${id}/`;
@@ -95,11 +95,11 @@ try {
   assert.equal(everything.some((url) => /pypi|pythonhosted/i.test(url)), false, 'nothing from PyPI');
   const extension = everything.filter((url) => url.startsWith(own));
   for (const file of ['sys.dic.gz', 'matrix.bin.gz', 'char.bin.gz', 'unk.dic.gz', 'ja_words.txt.gz']) {
-    assert.ok(extension.some((url) => url.endsWith(`/japanese/${file}`)), `the dictionary's ${file} from Narro: ${extension.join(', ')}`);
+    assert.ok(extension.some((url) => url.endsWith(`/japanese/${file}`)), `the dictionary's ${file} from Tellry: ${extension.join(', ')}`);
   }
   assert.ok(statuses.includes('Loading the Japanese dictionary, which takes a few seconds…'), statuses.join(' | '));
   console.log(`PASS: Kitten TTS 2 Mini read Japanese after ${seconds} s. Statuses: ${brief(statuses)}`);
-  console.log(`Narro downloaded: ${remote.map((url) => url.split('/').pop()).join(', ')} (pinned); japanese/ came from the extension.`);
+  console.log(`Tellry downloaded: ${remote.map((url) => url.split('/').pop()).join(', ')} (pinned); japanese/ came from the extension.`);
   console.log(`Hosts on the network: ${hosts.join(', ')}.`);
 
   const deadline = Date.now() + 30000;

@@ -32,7 +32,7 @@ test('misaki\'s Japanese phonemes and kittenml\'s v2 steps are the reference\'s,
 test('numbers are read as num2kana reads them, and longer ones digit by digit', () => {
   for (const [digits, kana] of Object.entries(FIXTURE.numbers)) assert.equal(numberToKana(digits), kana, digits);
   assert.throws(() => numberToKana('1234567890'), RangeError);
-  // The reference fails on these; Narro reads them.
+  // The reference fails on these; Tellry reads them.
   assert.equal(normalizeJapanese('09012345678'), ' ゼロきゅうゼロいちにさんよんごろくななはち');
   assert.equal(normalizeJapanese(chr(0x663, 0x664)), ' さんじゅうよん', 'Arabic-Indic digits');
   assert.equal(normalizeJapanese(chr(0x969, 0x96a)), ' さんじゅうよん', 'Devanagari digits');
@@ -307,7 +307,7 @@ test('the builder\'s sources are pinned (size and SHA-256), at immutable PyPI UR
   for (const file of JAPANESE_FILES) assert.ok(file.size > 0 && /^[0-9a-f]{64}$/.test(file.sha256), file.name);
 });
 
-test('nothing Narro runs downloads Japanese data: no PyPI, no Python package', () => {
+test('nothing Tellry runs downloads Japanese data: no PyPI, no Python package', () => {
   for (const name of readdirSync(new URL('../src/', import.meta.url)).filter((f) => f.endsWith('.js'))) {
     const code = readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
     assert.doesNotMatch(code, /pythonhosted|pypi\.org|\.whl\b|\.tar\.gz\b/, name);

@@ -4,7 +4,7 @@
 //
 // Where this differs from the reference:
 // - English: the reference runs misaki's lexicon (with spaCy) and, for the words it lacks, CMUdict
-//   then a small BART model. Narro looks words up in the model's own CMUdict lexicon (in misaki's
+//   then a small BART model. Tellry looks words up in the model's own CMUdict lexicon (in misaki's
 //   alphabet, from the model repository) and gives the rest to eSpeak NG, converted to misaki's
 //   alphabet the way misaki's own eSpeak fallback does. Training used that fallback, so its output
 //   is in the model's alphabet, but words misaki would have pronounced from its own lexicon, and its
@@ -13,7 +13,7 @@
 //   phonemize_v1 or _v2), ported in espeak-g2p.js and run on Echogarden's JavaScript build of
 //   eSpeak NG (espeak-engine.js).
 // - Japanese (the Mini): as the reference, misaki's own Japanese G2P (its "cutlet" version, over
-//   MeCab with unidic-lite), ported in japanese-g2p.js and mecab.js, with the dictionary Narro ships
+//   MeCab with unidic-lite), ported in japanese-g2p.js and mecab.js, with the dictionary Tellry ships
 //   (japanese-dictionary.js), then kittenJapanese.
 // - Text normalization is a subset of the reference's tts_norm (see normalizeEnglish).
 import { KITTEN2_MODELS } from './kitten2-catalog.js';
@@ -27,7 +27,7 @@ export const KITTEN2_SAMPLE_RATE = 24000;
 export const MAX_PHONEMES = 350; // the reference's chunk length (p90 of its training lists)
 const END_TOKEN = 10;
 const GAP_SECONDS = 0.15;
-// Languages whose phonemizer Narro has: English (approximated as described above), each language the
+// Languages whose phonemizer Tellry has: English (approximated as described above), each language the
 // models have that the reference phonemizes with eSpeak NG, once espeak-g2p.js matched the
 // reference's phonemes for it (test/espeak-g2p.test.js), and Japanese, once japanese-g2p.js did
 // (test/japanese-g2p.test.js and scripts/verify-japanese.mjs).
@@ -61,7 +61,7 @@ export function kitten2Pins() {
   return repos;
 }
 
-/** The languages of `model` Narro can speak now, in the model's order. */
+/** The languages of `model` Tellry can speak now, in the model's order. */
 export function kitten2Languages(model) {
   if (!isKitten2(model)) return [];
   return Object.keys(KITTEN2_MODELS[model].languages).filter((lang) => KITTEN2_G2P_LANGUAGES.includes(lang));
@@ -178,7 +178,7 @@ export function fold(phonemes, version = 'v1') {
 export const foldExtra = foldV2Extra;
 
 // misaki's EspeakFallback (misaki/espeak.py) for US English: eSpeak IPA → misaki's alphabet. The
-// reference asks eSpeak for tie marks (a^ɪ); the eSpeak build Narro ships gives none, so the
+// reference asks eSpeak for tie marks (a^ɪ); the eSpeak build Tellry ships gives none, so the
 // diphthongs are matched as plain pairs. Longest first, as in the reference.
 const E2M = [
   ['ʔˌn̩', 'ʔn'], ['ʔn̩', 'ʔn'], ['aɪ', 'I'], ['aʊ', 'W'], ['dʒ', 'ʤ'], ['eɪ', 'A'], ['tʃ', 'ʧ'], ['ɔɪ', 'Y'],

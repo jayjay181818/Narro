@@ -17,7 +17,7 @@ import { openPage, browserProfile, wait, until } from './page-fixture.js';
 
 const UNPACKED = { version: '2.0.1' };
 const STORE = { version: '2.0.1', update_url: 'https://clients2.google.com/service/update2/crx' };
-const PAGE = (tag) => `https://github.com/jayjay181818/Narro/releases/tag/${tag}`;
+const PAGE = (tag) => `https://github.com/jayjay181818/Tellry/releases/tag/${tag}`;
 const ON = { notifyUpdates: true };
 const OFF = { notifyUpdates: false };
 const DAY = CHECK_EVERY;
@@ -68,11 +68,11 @@ test('only X.Y.Z and vX.Y.Z are versions, and they compare as numbers', () => {
 // --- What GitHub says ---
 
 test("a release's page is made here from its exact tag, never taken from the answer", () => {
-  assert.equal(RELEASES.tag, 'https://github.com/jayjay181818/Narro/releases/tag/');
+  assert.equal(RELEASES.tag, 'https://github.com/jayjay181818/Tellry/releases/tag/');
   assert.equal(releasePage('v2.1.0'), PAGE('v2.1.0'));
   assert.equal(releasePage('2.1.0'), PAGE('2.1.0'), 'a tag without its v keeps it so');
   // GitHub's own address for the release is ignored, wherever it points.
-  for (const html_url of [PAGE('v1.0.0'), 'https://github.com/jayjay181818/Narro/releases/edit/v2.1.0', 'https://evil.example/v2.1.0', undefined]) {
+  for (const html_url of [PAGE('v1.0.0'), 'https://github.com/jayjay181818/Tellry/releases/edit/v2.1.0', 'https://evil.example/v2.1.0', undefined]) {
     assert.deepEqual(releaseFrom(RELEASE('v2.1.0', { html_url })), { version: '2.1.0', tag: 'v2.1.0' }, String(html_url));
   }
   assert.deepEqual(releaseFrom(RELEASE('2.1.0')), { version: '2.1.0', tag: '2.1.0' });
@@ -107,11 +107,11 @@ test('what is stored is checked again as it is read', () => {
 // --- Asking, from the frame ---
 
 test('the frame asks with a plain GET, and passes back only the tag and the two flags', async () => {
-  const gh = github({ body: RELEASE('v2.1.0', { html_url: 'https://evil.example/', name: 'Narro', body: '<img src=x onerror=alert(1)>', author: { login: 'someone' } }) });
+  const gh = github({ body: RELEASE('v2.1.0', { html_url: 'https://evil.example/', name: 'Tellry', body: '<img src=x onerror=alert(1)>', author: { login: 'someone' } }) });
   assert.deepEqual(await gh.ask(), RELEASE('v2.1.0'));
   assert.equal(gh.requests.length, 1);
   const [{ url, init }] = gh.requests;
-  assert.equal(url, 'https://api.github.com/repos/jayjay181818/Narro/releases/latest');
+  assert.equal(url, 'https://api.github.com/repos/jayjay181818/Tellry/releases/latest');
   assert.equal(init.method, 'GET');
   assert.equal(init.credentials, 'omit', 'no cookies');
   assert.equal(init.referrerPolicy, 'no-referrer');
@@ -362,7 +362,7 @@ test('the setting is on by default, and travels in backups and sync; what was fo
 
 // --- The settings page and the popup ---
 
-const LATEST = { body: RELEASE('v2.1.0', { html_url: PAGE('v1.0.0'), name: 'Narro 2.1.0', body: '<img src=x onerror=alert(1)>' }) };
+const LATEST = { body: RELEASE('v2.1.0', { html_url: PAGE('v1.0.0'), name: 'Tellry 2.1.0', body: '<img src=x onerror=alert(1)>' }) };
 // A profile whose day's check was made yesterday by this version, so the pages ask as they open.
 async function dueProfile(options = {}, state = {}) {
   const profile = await browserProfile(options);
@@ -392,25 +392,25 @@ test('the settings page says a newer version is out, with what\'s new, how to up
   assert.equal(fromFrames(page).length, 1, 'asked from the frame');
   assert.equal(fromPages(page).length, 0, 'never from the page itself');
   assert.equal(page.$('iframe'), null, 'the frame is gone once it has answered');
-  assert.equal(page.$('#update-text').textContent, 'Narro 2.1.0 is out. You have 2.0.1.');
+  assert.equal(page.$('#update-text').textContent, 'Tellry 2.1.0 is out. You have 2.0.1.');
   assert.equal(page.$('#update-whats-new').getAttribute('href'), PAGE('v2.1.0'), "made from the tag, not GitHub's address");
   assert.equal(page.$('#update-whats-new').target, '_blank');
   const how = page.$$('#update-notice a').find((a) => a.textContent === 'How to update');
   assert.equal(how.getAttribute('href'), RELEASES.howToUpdate);
-  assert.equal(RELEASES.howToUpdate, 'https://github.com/jayjay181818/Narro#updating');
+  assert.equal(RELEASES.howToUpdate, 'https://github.com/jayjay181818/Tellry#updating');
   assert.equal(page.$('#update-notice img'), null, 'nothing from the answer but its tag');
   // Found while the page was open: said once, by a status that was there, empty, all along.
   assert.equal(page.$('#update-said').getAttribute('role'), 'status');
-  assert.equal(page.$('#update-said').textContent, 'Narro 2.1.0 is out.');
+  assert.equal(page.$('#update-said').textContent, 'Tellry 2.1.0 is out.');
   assert.equal(page.$('#update-notice').closest('[role=status], [aria-live]'), null, 'the banner itself is not read out whole');
 
   // Updates, in Shortcuts & help, with what it sends.
   assert.equal(page.$('#section-shortcuts').contains(page.$('#update-asks')), true);
   assert.equal(page.$('#update-asks').hidden, false);
   assert.match(page.$('#update-switch').textContent, /Tell me when a new version is out/);
-  assert.match(page.$('#update-switch').textContent, /GitHub sees your IP address and browser, as any website does\. Narro sends nothing else\./);
+  assert.match(page.$('#update-switch').textContent, /GitHub sees your IP address and browser, as any website does\. Tellry sends nothing else\./);
   assert.equal(page.$('[data-key=notifyUpdates]').checked, true);
-  assert.equal(page.$('#update-version').textContent, 'You have Narro 2.0.1.');
+  assert.equal(page.$('#update-version').textContent, 'You have Tellry 2.0.1.');
   assert.equal(page.$('#update-asks a').getAttribute('href'), RELEASES.howToUpdate);
 
   page.$('#update-later').click();
@@ -440,10 +440,10 @@ test('the popup has a small line under its footer, opening the release page, wit
   const profile = await dueProfile();
   const page = await openPage('popup.html', { profile, manifest: UNPACKED, fetch: gh.fetch });
   await until(() => !page.$('#update-line').hidden, 'the line');
-  assert.equal(page.$('#update-link').textContent, 'Narro 2.1.0 is out');
+  assert.equal(page.$('#update-link').textContent, 'Tellry 2.1.0 is out');
   assert.equal(page.$('#update-link').getAttribute('href'), PAGE('v2.1.0'));
   assert.equal(page.$('.popup-foot').nextElementSibling, page.$('#update-line'), 'under the footer');
-  assert.equal(page.$('#update-said').textContent, 'Narro 2.1.0 is out.', 'found as it opened: said');
+  assert.equal(page.$('#update-said').textContent, 'Tellry 2.1.0 is out.', 'found as it opened: said');
 
   page.$('#update-link').click();
   assert.equal(page.record.tabsCreated.at(-1).url, PAGE('v2.1.0'));
@@ -523,7 +523,7 @@ test('Check now says what it found beside the button, keeps the focus there, and
   button.click(); // pressed again while it asks: nothing more
   await until(() => status.textContent !== 'Checking…', 'the answer');
   assert.equal(gh.requests.length, 1, 'asked once, with the switch off and the day not over');
-  assert.equal(status.textContent, "Narro 2.1.0 is out. What's new");
+  assert.equal(status.textContent, "Tellry 2.1.0 is out. What's new");
   assert.equal(status.querySelector('a').getAttribute('href'), PAGE('v2.1.0'));
   assert.equal(page.document.activeElement, button, 'the focus stays on the button');
   assert.equal(button.hasAttribute('aria-disabled'), false);
@@ -554,7 +554,7 @@ test('a store install never asks: Updates says why instead', async () => {
   assert.equal(settings.$('#update-asks').hidden, true, 'no switch, Check now or how to update');
   assert.equal(settings.$('#update-store-note').hidden, false);
   assert.match(settings.$('#update-store-note').textContent, /keeps this copy up to date by itself/);
-  assert.equal(settings.$('#update-version').textContent, 'You have Narro 2.0.1.');
+  assert.equal(settings.$('#update-version').textContent, 'You have Tellry 2.0.1.');
 });
 
 test('a page whose Chrome gives no manifest never asks', async () => {

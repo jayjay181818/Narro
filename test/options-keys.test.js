@@ -47,7 +47,7 @@ async function unlock(page) {
   await until(() => !page.locked(), 'the keys to unlock');
 }
 
-test('keys from Narro 1.5 move into the vault and show in their fields, kept the default way', async () => {
+test('keys from Tellry 1.5 move into the vault and show in their fields, kept the default way', async () => {
   const browser = await browserProfile({ settings: { engine: 'openai', openai: { apiKey: 'sk-legacy-1' } } });
   const page = await open(browser);
   await page.ready();

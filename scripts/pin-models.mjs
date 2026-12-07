@@ -1,5 +1,5 @@
 // Writes src/model-pins.json: for each in-browser voice repository on Hugging Face, the commit
-// Narro downloads from, and the SHA-256 and size of every file it may download there. The worker
+// Tellry downloads from, and the SHA-256 and size of every file it may download there. The worker
 // refuses any bytes that don't match (see src/model-integrity.js).
 //
 //   node scripts/pin-models.mjs                 # rebuild the pins at the revisions below

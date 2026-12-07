@@ -1,13 +1,13 @@
-// Narro ships Echogarden's eSpeak NG build (GPL-3.0) with only the pronunciation dictionaries it
+// Tellry ships Echogarden's eSpeak NG build (GPL-3.0) with only the pronunciation dictionaries it
 // uses. The build's espeak-ng.data holds eSpeak's whole data directory, 24 MB, nearly all of it the
-// dictionaries of over a hundred languages; Narro speaks a handful. This copies espeak-ng.js and
+// dictionaries of over a hundred languages; Tellry speaks a handful. This copies espeak-ng.js and
 // espeak-ng.data with the other languages' dictionaries (and the voices that need them) left out,
 // rewriting the file list espeak-ng.js reads the data with. Nothing else in either file changes.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// The dictionaries Narro's voices need: the Kitten TTS 2 languages phonemized with eSpeak NG
+// The dictionaries Tellry's voices need: the Kitten TTS 2 languages phonemized with eSpeak NG
 // (src/kitten2.js, KITTEN2_G2P_LANGUAGES), the non-English Piper voices (src/models.json), and
 // English, which eSpeak switches to for words its dictionaries mark as English.
 export const ESPEAK_DICTIONARIES = ['da', 'de', 'en', 'es', 'fi', 'fr', 'hi', 'it', 'ko', 'nl', 'pt', 'ru', 'sv', 'sw', 'tr'];

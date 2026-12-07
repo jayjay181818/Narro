@@ -108,7 +108,7 @@ body { font-family: Inter, sans-serif; color: var(--ink); -webkit-font-smoothing
   <div class="wave" id="wave-l" style="right: calc(50% + 600px)"></div>
   <div class="wave" id="wave-r" style="left: calc(50% + 600px)"></div>
   <div class="center">
-    <div class="brand"><span class="logo-slot" data-size="190"></span><h1>Narro</h1></div>
+    <div class="brand"><span class="logo-slot" data-size="190"></span><h1>Tellry</h1></div>
     <div class="tagline">Hear any page.</div>
     <div class="sub">Natural AI voices read the web aloud, sentence by sentence.</div>
   </div>
@@ -116,7 +116,7 @@ body { font-family: Inter, sans-serif; color: var(--ink); -webkit-font-smoothing
 
 <!-- 2. Reading demo -->
 <section class="scene" id="demo">
-  <div class="caption"><span id="cap0">Click Narro on any page</span><span id="cap1">It reads aloud and highlights each sentence</span><span id="cap2">The page scrolls to follow along</span></div>
+  <div class="caption"><span id="cap0">Click Tellry on any page</span><span id="cap1">It reads aloud and highlights each sentence</span><span id="cap2">The page scrolls to follow along</span></div>
   <div class="browser">
     <div class="chrome">
       <div class="dots"><i></i><i></i><i></i></div>
@@ -189,9 +189,9 @@ body { font-family: Inter, sans-serif; color: var(--ink); -webkit-font-smoothing
 <!-- 5. Outro -->
 <section class="scene" id="outro">
   <div class="center">
-    <div class="brand"><span class="logo-slot" data-size="150"></span><h1 style="font-size:150px">Narro</h1></div>
+    <div class="brand"><span class="logo-slot" data-size="150"></span><h1 style="font-size:150px">Tellry</h1></div>
     <div class="sub" style="margin-top:30px;font-size:40px">Free and open source. No account needed.</div>
-    <div class="cta"><div class="btn"><i></i>Add to Chrome</div><div class="ghost">github.com/swrdfish/Narro</div></div>
+    <div class="cta"><div class="btn"><i></i>Add to Chrome</div><div class="ghost">github.com/jayjay181818/Tellry</div></div>
   </div>
 </section>
 
@@ -223,7 +223,7 @@ S.voices = [S.demo[1], S.demo[1] + 6.6];
 S.features = [S.voices[1], S.voices[1] + 5.4];
 S.outro = [S.features[1], S.features[1] + 4.6];
 window.DURATION = S.outro[1];
-window.CLICK = S.demo[0] + 2.0; // when the cursor presses the Narro icon
+window.CLICK = S.demo[0] + 2.0; // when the cursor presses the Tellry icon
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const prog = (t, a, b) => clamp((t - a) / (b - a));
@@ -286,7 +286,7 @@ function render(t) {
     el.style.opacity = p; el.style.transform = `translateY(${(1 - p) * 14}px)`;
   });
 
-  // Cursor glides to the Narro icon, clicks, then leaves.
+  // Cursor glides to the Tellry icon, clicks, then leaves.
   const ext = $('#ext').getBoundingClientRect();
   const target = [ext.left + ext.width / 2 - 6, ext.top + ext.height / 2 - 4];
   const from = [1180, 760], away = [1980, 600];

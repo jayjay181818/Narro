@@ -70,7 +70,7 @@ function settingsStore(initial = {}) {
 }
 
 /**
- * One browser: a session store, shared locks, permissions, the settings, and Narro's surfaces over
+ * One browser: a session store, shared locks, permissions, the settings, and Tellry's surfaces over
  * them. worker() is the service worker as it starts (no state but storage); page() is the popup or
  * settings page.
  */
@@ -222,7 +222,7 @@ test('refused, or dismissed with the popup closed: a later grant from elsewhere 
   assert.deepEqual(await refused.flush(), ['none']);
   assert.equal(refused.store.current.engine, 'kokoro');
 
-  // The popup closed, so no answer reaches Narro (Chrome sends no event for a refusal).
+  // The popup closed, so no answer reaches Tellry (Chrome sends no event for a refusal).
   const closed = browser({ engine: 'kokoro' });
   choose(closed, 'openai');
   await tick();

@@ -1,6 +1,6 @@
 // Real-Chrome check of the reading display, through its normal entrypoints: the choices on the
 // settings page's Display tab are clicked, reading is started as the popup starts it, and what the
-// page shows is measured in screenshots. Runs on Chrome 116 (Narro's minimum) and a current Chrome.
+// page shows is measured in screenshots. Runs on Chrome 116 (Tellry's minimum) and a current Chrome.
 // The extension is given access to 127.0.0.1 up front (smoke-kit.mjs), standing in for the access
 // the popup's click gives it (activeTab).
 //   node build.mjs && node scripts/smoke-display.mjs [dist]

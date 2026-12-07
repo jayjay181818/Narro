@@ -95,7 +95,7 @@ test('Catalog: a server is free or paid only when marked so; a voice with no rat
   assert.deepEqual([of('rented').cost, of('rented').tier], ['paid', 'paid']);
   assert.deepEqual([of('moved').cost, of('moved').tier], ['unknown', 'unknown'], 'free was said of its old address');
   assert.doesNotMatch(of('rented').previewNote, /\$/, 'no rate for a server: no price shown');
-  // A provider Narro has no rate for (OpenRouter) is paid, with no price made up.
+  // A provider Tellry has no rate for (OpenRouter) is paid, with no price made up.
   const openrouter = catalogFor(settings(), { engines: ['openrouter'], models, today })[0];
   assert.equal(openrouter.tier, 'paid');
   assert.doesNotMatch(openrouter.previewNote, /\$|[Ff]ree/);

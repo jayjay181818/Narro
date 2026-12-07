@@ -1,4 +1,4 @@
-// The data Kitten TTS 2's Japanese reads, shipped with Narro in japanese/ (nothing is downloaded):
+// The data Kitten TTS 2's Japanese reads, shipped with Tellry in japanese/ (nothing is downloaded):
 // UniDic 2.1.2's MeCab binaries (sys.dic, unk.dic, char.bin, matrix.bin), as unidic-lite 1.0.8 packages
 // them unmodified from NINJAL's distribution,
 // with each word's description cut down to the two fields cutlet reads, and misaki 0.9.4's
@@ -16,7 +16,7 @@ import { createMecab, unidicWord } from './mecab.js';
 import { japanesePhonemes } from './japanese-g2p.js';
 import { sha256Hex } from './model-integrity.js'; // the one SHA-256 helper
 
-/** The files as Narro reads them (unpacked), pinned. */
+/** The files as Tellry reads them (unpacked), pinned. */
 export const JAPANESE_FILES = [
   { name: 'sys.dic', size: 44862123, sha256: '5cf43cbec5d3258f37319501b3dfacc9c5d4a46b2109f23d534dd908d480ec05' },
   { name: 'unk.dic', size: 5475, sha256: 'e3b92803feeb6c2712c796b905317ec192a59729d2c1e92b2728d454169541c4' },
@@ -72,13 +72,13 @@ function transform(name, bytes, pack) {
 
 /** A file's bytes as stored (before gzip). */
 export const packJapanese = (name, bytes) => transform(name, bytes, true);
-/** A stored file's bytes (after gunzip) as Narro reads them. */
+/** A stored file's bytes (after gunzip) as Tellry reads them. */
 export const unpackJapanese = (name, bytes) => transform(name, bytes, false);
 
 // --- Loading ---------------------------------------------------------------------------------------
 
 const damaged = (name, why) => Object.assign(
-  new Error(`Narro's Japanese dictionary is damaged (${name} ${why}); reinstall Narro to repair it`),
+  new Error(`Tellry's Japanese dictionary is damaged (${name} ${why}); reinstall Tellry to repair it`),
   { code: 'japanese-dictionary' },
 );
 

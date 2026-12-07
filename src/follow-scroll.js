@@ -8,7 +8,7 @@
 // its words are read; and the same place isn't asked for twice while a smooth scroll gets there.
 
 const SCROLLS = /^(auto|scroll|overlay)$/;
-// The page's band (as Narro has always kept it): 80px from the top, 160 from the bottom (the player).
+// The page's band (as Tellry has always kept it): 80px from the top, 160 from the bottom (the player).
 const PAGE_TOP = 80;
 const PAGE_BOTTOM = 160;
 const PANE_MARGIN = 80; // at most, for a pane: a short one keeps less

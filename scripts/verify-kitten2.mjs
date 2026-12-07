@@ -4,12 +4,12 @@
 // For Nano (int8, int4) and Mini (int8, int4), in English: every file in <dir>/<model>/ (fetched
 // from its pinned revision with --download) must match the catalog's size and SHA-256; then two voices
 // each speak a sentence through the same code the extension runs (kitten2.js's front end with the
-// eSpeak NG Narro ships, ONNX Runtime Web), and the audio must be neither silent, clipped flat, nor of
+// eSpeak NG Tellry ships, ONNX Runtime Web), and the audio must be neither silent, clipped flat, nor of
 // an implausible length. The WAVs are written to <dir>. With --asr, Whisper (tiny.en, through
 // Transformers.js) transcribes each clip and the word error rate against the text is reported.
 // With --languages, instead: every other language each model is offered in (int8), one sentence,
-// phonemized by espeak-g2p.js on the eSpeak NG build Narro ships (Japanese: japanese-g2p.js, with
-// the dictionary Narro ships, from dist/japanese/); with --asr, multilingual
+// phonemized by espeak-g2p.js on the eSpeak NG build Tellry ships (Japanese: japanese-g2p.js, with
+// the dictionary Tellry ships, from dist/japanese/); with --asr, multilingual
 // Whisper (small) transcribes it in that language and the character error rate is reported.
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -90,7 +90,7 @@ function wordErrorRate(reference, hypothesis) {
   return row[h.length] / r.length;
 }
 
-// The eSpeak NG Narro ships (untrimmed here: the same build), as src/espeak-phonemizer.js uses it.
+// The eSpeak NG Tellry ships (untrimmed here: the same build), as src/espeak-phonemizer.js uses it.
 let espeakPromise = null;
 const shippedEspeak = () => {
   espeakPromise ??= import('@echogarden/espeak-ng-emscripten').then(async ({ default: create }) => espeakEngine(await create({})));

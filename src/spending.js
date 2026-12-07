@@ -164,7 +164,7 @@ export function admit(status, engine) {
     allow: false,
     message: status.whenReached === 'fallback'
       ? `This month's spending limit of ${limit} is reached, and no free fallback voice could read on. Add one in Fallbacks, raise the limit, or choose a free voice.`
-      : `Narro stopped: this month's spending limit of ${limit} is reached. Raise it in Narro's settings, or choose a free voice.`,
+      : `Tellry stopped: this month's spending limit of ${limit} is reached. Raise it in Tellry's settings, or choose a free voice.`,
   };
 }
 
@@ -187,7 +187,7 @@ export function budgetNotice(status, told) {
       ? `This month's ${limit} spending limit is reached (about ${spent}). Paid voices won't make new speech until next month.${partial}`
       : status.whenReached === 'fallback'
         ? `This month's ${limit} spending limit is reached (about ${spent}). Paid voices won't make new speech until next month; a free fallback voice reads on.${partial}`
-        : `This month's ${limit} spending limit is reached (about ${spent}). Narro keeps reading.${partial}`;
+        : `This month's ${limit} spending limit is reached (about ${spent}). Tellry keeps reading.${partial}`;
   return { text, told: { month: status.month, level: status.level } };
 }
 
@@ -208,7 +208,7 @@ export async function withinBudget(settings, synthesize, { check, onNotice } = {
     if (answer?.notice) onNotice?.(answer.notice);
     if (answer?.allow === false) throw Object.assign(new Error(answer.message || 'The spending limit is reached.'), { code: 'budget-reached' });
     if (stopsAtLimit(budget.whenReached) && answer?.allow !== true) {
-      throw Object.assign(new Error("Narro couldn't check this month's spending limit, so nothing was sent to the paid voice."), { code: 'budget-unavailable' });
+      throw Object.assign(new Error("Tellry couldn't check this month's spending limit, so nothing was sent to the paid voice."), { code: 'budget-unavailable' });
     }
   }
   return synthesize();

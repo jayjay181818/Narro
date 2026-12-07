@@ -1,10 +1,10 @@
 # What this fork changes
 
-This is a fork of [swrdfish/Narro](https://github.com/swrdfish/Narro), the Chrome extension that
+Tellry is a fork of [swrdfish/Narro](https://github.com/swrdfish/Narro), the Chrome extension that
 reads web pages aloud. It starts from the original's 1.3.1 release (commit `037cca7`) and brings the
 cloud voices up to date: by late 2026, every model they offered was deprecated, and some had already
 been shut down. The original project is unchanged by any of this. Problems with these changes belong
-in [this fork's issues](https://github.com/jayjay181818/Narro/issues); everything else belongs
+in [this fork's issues](https://github.com/jayjay181818/Tellry/issues); everything else belongs
 upstream.
 
 The OpenAI and Gemini changes were checked against the providers' documentation on 1 December
@@ -12,6 +12,15 @@ The OpenAI and Gemini changes were checked against the providers' documentation 
 describes which behaviours still need a real account.
 
 ## Summary
+
+### A name of its own: Tellry (unreleased)
+
+The fork had kept the original's name, Narro, and the original is listed on the Chrome Web Store
+under it. To be listed too without the two being mistaken for each other, the fork is now Tellry.
+Only what people see changes: the extension's name, its pages and messages, the site, the docs and
+the release files (`tellry-<version>.zip`). Everything kept in the browser keeps its old names
+(`narroPrefs`, `narro-secrets` and so on), so an update keeps settings, keys, usage and reading
+positions, and the credit to Narro and its author stays in the licence, the README and the site.
 
 ### Usage and API keys across computers (unreleased)
 
@@ -31,7 +40,7 @@ servers), written when asked and taken when asked. The key vault itself is uncha
 
 The reader view extracts article or PDF text and displays it with adjustable type and spacing. On supported pages the player can mark the current word, tint the paragraph and show a reading ruler. The queue stores pages in reading order on this device and identifies pages that need site access.
 
-MP3 export uses the selected voice. The quote expires after ten minutes. Narro rechecks the price when the export starts and checks authorisation and the monthly spending limit as it works. An interrupted export can leave a playable file. Requesting a quote for the remaining clips lets you see the cost before continuing.
+MP3 export uses the selected voice. The quote expires after ten minutes. Tellry rechecks the price when the export starts and checks authorisation and the monthly spending limit as it works. An interrupted export can leave a playable file. Requesting a quote for the remaining clips lets you see the cost before continuing.
 
 ### Usage, spending, backups and sync in 1.9
 
@@ -39,7 +48,7 @@ Two new settings sections. **Usage & spend** counts each voice's speech by day, 
 and what was heard, and estimates its cost from the prices the model picker shows. A monthly limit
 can warn, stop paid voices, or switch to a free fallback voice. Reading, prefetching, paid backup
 voices and previews made by a paid voice are all checked against it, and if the check fails, nothing
-goes to a paid voice. Narro can't price a saved server, so one the reader hasn't marked Free is held
+goes to a paid voice. Tellry can't price a saved server, so one the reader hasn't marked Free is held
 back by a limit set to stop or switch, like a paid voice.
 
 **Backups & sync** saves preferences to a file, or keeps them in step through Chrome sync. Neither
@@ -56,7 +65,7 @@ first, followed by Google's extended library when available. Readers can hear a 
 choosing. Paid and unknown-cost automatic previews each require opting in.
 
 The Fallbacks section saves up to three ordered voices. By default, switching to a paid or
-unknown-cost backup requires approval before Narro sends the passage. Kitten TTS 2 adds eight
+unknown-cost backup requires approval before Tellry sends the passage. Kitten TTS 2 adds eight
 languages with Nano and 16 with Mini, including Japanese. Its Japanese dictionary ships with
 the extension, and the existing Nano 0.8 model and saved voice remain available.
 
@@ -100,7 +109,7 @@ and $0.04 per minute for v4 Turbo. [ElevenLabs speech models and pricing](https:
 The four in-browser engines use a file manifest with pinned upstream revisions, byte sizes and
 SHA-256 checksums. An idle worker releases the loaded model while preserving the download cache.
 Cloud and saved-server credentials have their own encrypted or session-only storage. During an
-upgrade, Narro migrates existing credentials and continues to use the selected engine and voice.
+upgrade, Tellry migrates existing credentials and continues to use the selected engine and voice.
 
 | Engine | Model | Status on 1 December 2026 |
 |---|---|---|
@@ -216,10 +225,10 @@ as an error after reading started, and a model the server didn't list couldn't b
   rewritten on the way out (`local-server.js` `serverVoice`): weights become repeats for commas (at
   most 10 of a voice), and repeats become exact weights for `+`. A weight that isn't a number above
   nothing leaves the voice as written. It shows once a blend is listed or chosen, and is kept with
-  the server only when set, as its cost is. A server that answers a blend Narro could write the
-  other way with HTTP 400, 404, 422 or 500 gives the error Narro's own code `voice-blend`, decided
+  the server only when set, as its cost is. A server that answers a blend Tellry could write the
+  other way with HTTP 400, 404, 422 or 500 gives the error Tellry's own code `voice-blend`, decided
   from the voice sent and the status, never the server's words, unless that server has already
-  spoken with that blend since Narro started. Test server then offers the other way in one click,
+  spoken with that blend since Tellry started. Test server then offers the other way in one click,
   trying it without saving it, and sets it only if the server reads with it; a test still under way
   when another server is shown is dropped. The player's card opens Voices in Settings. After a 400,
   404 or 422 no backup voice takes over for what is a setting to change; after a 500, which a
@@ -264,7 +273,7 @@ as an error after reading started, and a model the server didn't list couldn't b
 - **How it's stored:** `settings.localServer` is still the server in use, so reading works as before.
   The saved servers sit beside it in `settings.localServerProfiles`, with `activeLocalProfile`.
   The first time the settings page opens, the server in use becomes the first saved server. If a
-  version of Narro without saved servers changed the server in use meanwhile, that change wins.
+  version of Tellry without saved servers changed the server in use meanwhile, that change wins.
 - **An open settings tab follows changes made elsewhere**, such as a switch in the popup, so it
   can't later save the old server back over it.
 - **What each costs, said by the reader.** The settings page's **Cost** is Unknown, Free or Paid.
@@ -273,7 +282,7 @@ as an error after reading started, and a model the server didn't list couldn't b
   in use is still at that address and `settings.localServer` points there too (`serverCost` in
   `src/local-profiles.js`); otherwise the server is Unknown. Paid stays whatever the address. A
   changed address takes Free away wherever it's made: on the page, in another tab, by a restore,
-  through Chrome sync, or by a version of Narro without saved servers. Backups and sync never carry
+  through Chrome sync, or by a version of Tellry without saved servers. Backups and sync never carry
   the cost, and a server added (a copy included) starts Unknown. The Cost is on the full settings
   page only; the popup's **Manage servers** link goes there.
 
@@ -298,8 +307,8 @@ and the settings page (a banner over every section, and **Updates** under Shortc
   `Origin: null`. From an extension page it would send `Origin: chrome-extension://<id>`, and an
   unpacked copy's ID comes from the folder it's loaded from: the same on every check, so able to tie
   them together. The sandbox's content security policy allows connections to `api.github.com` only.
-- **What's sent.** `GET https://api.github.com/repos/jayjay181818/Narro/releases/latest` with
-  `credentials: 'omit'`, `referrerPolicy: 'no-referrer'`, `cache: 'no-store'`, no headers of Narro's
+- **What's sent.** `GET https://api.github.com/repos/jayjay181818/Tellry/releases/latest` with
+  `credentials: 'omit'`, `referrerPolicy: 'no-referrer'`, `cache: 'no-store'`, no headers of Tellry's
   own and a 10-second time-out. GitHub's API allows any origin, so no host permission is needed.
   GitHub sees the address and browser, as with any request.
 - **What's kept.** Only the tag, when it's `v?N.N.N` and the answer says outright that the release is

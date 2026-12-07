@@ -68,7 +68,7 @@ export function contentId(settings, texts) {
  *   clip texts that will be sent, and usd is that times the table's per1kCharacters / 1,000, the
  *   same for low, likely and high. A model without a rate in the table has usd null.
  * - 'none' (in-browser voices and explicitly free server endpoints): usd is 0.
- * - 'unknown' (OpenRouter's models and servers with no known rate): Narro has no price for them, so usd is null,
+ * - 'unknown' (OpenRouter's models and servers with no known rate): Tellry has no price for them, so usd is null,
  *   never 0.
  * These estimates assume every clip needs synthesis. Cached clips can lower the cost, and actual
  * spoken duration can differ from the reading speeds used here.
@@ -87,7 +87,7 @@ export function quoteExport(settings, texts, costTable = {}, { today = new Date(
     characters, requests: list.length, minutes, billing: 'unknown', perMinute: null, usd: null, nextPrice: null, estimated: true,
   };
   // `code` is for the page to word; `reason` explains it to a developer.
-  if (engine === 'system') return { ...base, supported: false, code: 'system-voice', reason: "System voices play through the computer's speech service, which hands Narro no audio to save." };
+  if (engine === 'system') return { ...base, supported: false, code: 'system-voice', reason: "System voices play through the computer's speech service, which hands Tellry no audio to save." };
   if (!list.length) return { ...base, supported: false, code: 'no-text', reason: 'There is no text to export.' };
   if (characters > MAX_EXPORT_CHARS) return { ...base, supported: false, code: 'too-long', reason: `More text than one export takes (${MAX_EXPORT_CHARS} characters).` };
   if (IN_BROWSER.has(engine) || (engine === 'localServer' && serverCost(settings) === 'free')) return { ...base, billing: 'none', usd: { low: 0, likely: 0, high: 0 } };

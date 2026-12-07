@@ -66,7 +66,7 @@ test('Open in reader view asks the service worker for the tab and closes; a prob
   answer = { code: 'no-text' };
   button.click();
   await wait();
-  assert.equal(page.$('#status').textContent, "Narro didn't find any text to show on this page.");
+  assert.equal(page.$('#status').textContent, "Tellry didn't find any text to show on this page.");
   assert.equal(page.record.closed, 1, 'stays open to say so');
 });
 
@@ -96,7 +96,7 @@ test('on a PDF, the main button says Read this PDF and asks for the tab as usual
   assert.deepEqual(starts(page), [{ type: 'start-reading', tabId: 9, mode: 'toggle' }]);
 });
 
-test("a PDF on this computer Narro can't look at is still named by its address", async () => {
+test("a PDF on this computer Tellry can't look at is still named by its address", async () => {
   const page = await openPage('popup.html', { scriptError: 'Cannot access contents of url', tab: { id: 4, url: 'file:///C:/Papers/notes.pdf', windowId: 1 } });
   await wait();
   assert.equal(page.$('#read').textContent.trim(), 'Read this PDF');
@@ -169,12 +169,12 @@ test('an in-browser voice reads with the keys locked: nothing to unlock', async 
 test('access refused: Allow access asks again, then reading starts', async () => {
   const page = await openPage('popup.html', { settings: { engine: 'openai' }, keys: { openai: 'sk-1' }, granted: [], grant: false });
   await wait(60);
-  assert.equal(page.$('#notice-text').textContent, 'Narro needs access to OpenAI to use this voice.', 'said on opening');
+  assert.equal(page.$('#notice-text').textContent, 'Tellry needs access to OpenAI to use this voice.', 'said on opening');
   page.$('#read').click();
   await wait();
   assert.deepEqual(page.access.requests, [['https://api.openai.com/*']]);
   assert.equal(starts(page).length, 0);
-  assert.equal(page.$('#notice-text').textContent, 'Narro needs access to OpenAI to use this voice.');
+  assert.equal(page.$('#notice-text').textContent, 'Tellry needs access to OpenAI to use this voice.');
   // Reading isn't choosing an engine: nothing is left for the service worker to apply.
   assert.equal((await page.profile.session.get(PENDING_ENGINE_KEY))[PENDING_ENGINE_KEY], undefined, 'no engine choice left');
 

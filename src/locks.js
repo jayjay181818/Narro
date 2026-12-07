@@ -1,4 +1,4 @@
-// One change at a time to a piece of stored data, across all of Narro's contexts.
+// One change at a time to a piece of stored data, across all of Tellry's contexts.
 //
 // chrome.storage has no transactions: a change is a read, then a write, and two contexts (the
 // service worker and a settings tab, say) that interleave those lose one of the changes. Web Locks

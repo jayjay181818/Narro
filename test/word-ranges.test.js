@@ -53,7 +53,7 @@ test('Japanese, and a sentence mixing scripts, map word by word', () => {
   const found = wordsOnPage(ja, 'ja');
   assert.equal(found.join(''), '今日は雨が降っています', 'ruby text is not read');
   assert.ok(found.length >= 3);
-  const [mixed] = page('<p>Narro reads 日本語 and <em>English</em>.</p>');
+  const [mixed] = page('<p>Tellry reads 日本語 and <em>English</em>.</p>');
   assert.ok(wordsOnPage(mixed).includes('日本語'));
 });
 

@@ -41,7 +41,7 @@ export class KeyFileError extends Error {
 }
 
 const LOCKED = () => new KeyFileError('locked', 'Your API keys are locked. Unlock them first.');
-const UNREADABLE = () => new KeyFileError('unreadable', "Narro can't read your saved API keys. Reset them in the API keys section, then try again.");
+const UNREADABLE = () => new KeyFileError('unreadable', "Tellry can't read your saved API keys. Reset them in the API keys section, then try again.");
 // The key vault's own errors, as a keys-file error a page can show.
 function asKeyFileError(error) {
   if (error instanceof SecretsLockedError) return LOCKED();
@@ -153,7 +153,7 @@ export function keysFileName(now = Date.now()) {
  */
 export async function readKeys(textOrBytes, passphrase) {
   const text = typeof textOrBytes === 'string' ? textOrBytes : new TextDecoder().decode(textOrBytes);
-  const notKeys = () => new KeyFileError('not-keys', "This file isn't a file of Narro's API keys.");
+  const notKeys = () => new KeyFileError('not-keys', "This file isn't a file of Tellry's API keys.");
   if (text.length > MAX_FILE_BYTES) throw notKeys();
   let raw;
   try {
@@ -162,7 +162,7 @@ export async function readKeys(textOrBytes, passphrase) {
     throw notKeys();
   }
   if (!raw || typeof raw !== 'object' || raw.format !== KEYS_FORMAT || !Number.isInteger(raw.version) || raw.version < 1) throw notKeys();
-  if (raw.version > KEYS_VERSION) throw new KeyFileError('newer-version', 'These keys were exported by a newer version of Narro. Update Narro, then import them.');
+  if (raw.version > KEYS_VERSION) throw new KeyFileError('newer-version', 'These keys were exported by a newer version of Tellry. Update Tellry, then import them.');
   const { kdf, cipher } = raw;
   const salt = fromBase64(kdf?.salt);
   const iv = fromBase64(cipher?.iv);

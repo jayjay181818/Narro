@@ -1,6 +1,6 @@
 // MP3 encoding for exported audio: mono Float32 samples in, MP3 bytes out, a piece at a time so a
 // long export never holds all its samples at once. Uses lamejs (LGPL-3.0), which is built only into
-// the export worker (export-worker.js), a file of its own, never into Narro's other code.
+// the export worker (export-worker.js), a file of its own, never into Tellry's other code.
 import { Mp3Encoder } from '@breezystack/lamejs';
 import { EXPORT_SAMPLE_RATE, EXPORT_KBPS } from './audio-export.js';
 

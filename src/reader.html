@@ -1,19 +1,19 @@
 <!doctype html>
-<!-- Narro's reader view: a page's or a PDF's text alone, in the typeface, size, spacing and colours
+<!-- Tellry's reader view: a page's or a PDF's text alone, in the typeface, size, spacing and colours
      chosen here, read aloud by the same script and player as any page (content.js). The page's language
-     is set on <html> once its text is in; Narro's own controls say they're English. Until the text
+     is set on <html> once its text is in; Tellry's own controls say they're English. Until the text
      is in, <html data-narro-loading> holds reading back (see content.js). -->
 <html data-narro-loading>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Narro reader view</title>
+  <title>Tellry reader view</title>
   <link rel="stylesheet" href="reader.css">
 </head>
 <body>
-  <!-- The controls are in <nav> and the messages in <aside>: Narro never reads those aloud. -->
+  <!-- The controls are in <nav> and the messages in <aside>: Tellry never reads those aloud. -->
   <nav class="reader-bar" aria-label="Reader view" lang="en" dir="ltr">
-    <span class="reader-brand"><img src="icons/narro.svg" width="22" height="22" alt=""> <span>Narro</span></span>
+    <span class="reader-brand"><img src="icons/tellry.svg" width="22" height="22" alt=""> <span>Tellry</span></span>
     <span class="reader-source" id="reader-source"></span>
     <span class="reader-actions">
       <button type="button" class="secondary" id="reader-original" hidden>Original page</button>
@@ -66,7 +66,7 @@
   <!-- Opening a PDF (reader-pdf.js): a file from this computer, or a web address. -->
   <aside class="reader-pdf" id="reader-pdf" aria-labelledby="pdf-open-title" lang="en" dir="ltr" hidden>
     <h2 id="pdf-open-title">Open a PDF</h2>
-    <p class="pdf-note">Narro shows the PDF's text here, to read it aloud. A file you choose stays on this computer.</p>
+    <p class="pdf-note">Tellry shows the PDF's text here, to read it aloud. A file you choose stays on this computer.</p>
     <div class="pdf-choose">
       <label class="primary pdf-file-button">Choose a PDF file…<input type="file" id="pdf-file" accept=".pdf,application/pdf"></label>
       <span class="pdf-drop">or drop one on this page</span>

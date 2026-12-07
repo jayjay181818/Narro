@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: Setting up a local speech server
-    url: https://github.com/jayjay181818/Narro#model-and-voice-lists
-    about: How Narro talks to Kokoro-FastAPI, LocalAI and other servers, including voice blends.
-  - name: Updating Narro
-    url: https://github.com/jayjay181818/Narro#updating
+    url: https://github.com/jayjay181818/Tellry#model-and-voice-lists
+    about: How Tellry talks to Kokoro-FastAPI, LocalAI and other servers, including voice blends.
+  - name: Updating Tellry
+    url: https://github.com/jayjay181818/Tellry#updating
     about: How to move an unpacked copy to a new release without losing your settings.

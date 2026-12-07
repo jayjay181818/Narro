@@ -208,7 +208,7 @@ test('each level is told once a month, and a new month starts over', () => {
   assert.match(warning.text, /About \$4\.10 of this month's \$5\.00 spending limit used\./);
   assert.equal(budgetNotice(status('warning'), warning.told), null, 'told already');
   const reached = budgetNotice(status('reached'), warning.told);
-  assert.match(reached.text, /limit is reached .* Narro keeps reading/);
+  assert.match(reached.text, /limit is reached .* Tellry keeps reading/);
   assert.equal(budgetNotice(status('warning'), reached.told), null, 'never told a lower level after a higher one');
   assert.ok(budgetNotice(status('warning', '2027-01'), reached.told), 'a new month');
   assert.equal(budgetNotice(status('under'), undefined), null);
@@ -230,8 +230,8 @@ test('a reached stop limit refuses the clip before any request and reports the n
   const settings = { engine: 'gemini', budget: { monthlyLimit: 5, whenReached: 'stop' } };
   const notices = [];
   await assert.rejects(
-    withinBudget(settings, synthesize, { check: async () => ({ allow: false, message: 'Narro stopped: limit.', notice: 'Limit reached.' }), onNotice: (t) => notices.push(t) }),
-    (error) => error.code === 'budget-reached' && /Narro stopped/.test(error.message),
+    withinBudget(settings, synthesize, { check: async () => ({ allow: false, message: 'Tellry stopped: limit.', notice: 'Limit reached.' }), onNotice: (t) => notices.push(t) }),
+    (error) => error.code === 'budget-reached' && /Tellry stopped/.test(error.message),
   );
   assert.equal(made, 0);
   assert.deepEqual(notices, ['Limit reached.']);

@@ -1,5 +1,5 @@
-// English phonemes from Narro's eSpeak NG (src/espeak-phonemizer.js) against the `phonemizer` package
-// (xenova/phonemizer.js 1.2.1), which Narro bundled for English before. The package stays installed
+// English phonemes from Tellry's eSpeak NG (src/espeak-phonemizer.js) against the `phonemizer` package
+// (xenova/phonemizer.js 1.2.1), which Tellry bundled for English before. The package stays installed
 // as kokoro-js's dependency, so its output is read here as it is now; the build no longer bundles it.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +16,7 @@ const require = createRequire(import.meta.url);
 const engineDir = mkdtempSync(join(tmpdir(), 'narro-espeak-'));
 after(() => rmSync(engineDir, { recursive: true, force: true }));
 let buildPromise;
-// The eSpeak NG build Narro ships (dist/espeak/): node_modules' copy, trimmed as build.mjs trims it.
+// The eSpeak NG build Tellry ships (dist/espeak/): node_modules' copy, trimmed as build.mjs trims it.
 // Each call of newEngine() is a separate instance of it.
 const newEngine = async () => {
   buildPromise ??= Promise.resolve(engineDir)
@@ -36,7 +36,7 @@ const ours = englishPhonemizer(espeak);
 const theirs = () => import('phonemizer');
 
 // Made-up sentences (numbers, abbreviations, symbols, heteronyms, names, punctuation), then sentences
-// and the distinct words of Narro's own README and changelog.
+// and the distinct words of Tellry's own README and changelog.
 const CORPUS = readFileSync(new URL('./fixtures/english-phonemes-corpus.txt', import.meta.url), 'utf8')
   .split('\n').map((line) => line.trim()).filter(Boolean);
 const SENTENCES = CORPUS.filter((text) => text.includes(' '));

@@ -1,4 +1,4 @@
-// One Narro page's globals, for tests of modules that use settings.js and the real key vault
+// One Tellry page's globals, for tests of modules that use settings.js and the real key vault
 // (secrets.js) directly: chrome.storage (local, session, sync), the extension's IndexedDB, and the
 // page's address. Not a test file itself (the tests are test/*.test.js).
 //
@@ -22,7 +22,7 @@ export function vaultEnv() {
   };
   globalThis.location = new URL('chrome-extension://narro-test/options.html');
   globalThis.indexedDB = idb;
-  // The key store a test opens beside the page's (a lower work factor, within what Narro reads).
+  // The key store a test opens beside the page's (a lower work factor, within what Tellry reads).
   const vault = () => createSecretStore({
     local, session, deviceKeys: indexedDbDeviceKeys({ idb }), locks: navigator.locks,
     kdf: { defaultIterations: 100_000, minIterations: 100_000 },

@@ -208,7 +208,7 @@ test('cost: edits, switches, additions and deletes keep each server\'s cost with
   assert.equal(serverCost(settings), 'paid');
 });
 
-test('cost: opening the settings page settles a free said for another address, as an older Narro may have moved the server', () => {
+test('cost: opening the settings page settles a free said for another address, as an older Tellry may have moved the server', () => {
   const home = at('http://home.lan:8880/v1', 'free');
   const settings = inUse(home, { baseUrl: 'http://moved.lan:8880/v1' });
   assert.equal(serverCost(settings), 'unknown', 'conservative before anything is settled');

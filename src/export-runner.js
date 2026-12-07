@@ -1,10 +1,10 @@
 // The offscreen document's exports: one at a time, each written to a file as it's made
-// (export-file.js) by exportAudio (audio-export.js), then kept as a blob: URL for Narro's pages until
+// (export-file.js) by exportAudio (audio-export.js), then kept as a blob: URL for Tellry's pages until
 // released or KEEP_MS later, when the URL is revoked and the file deleted. An export that stops
 // early (cancelled, refused, failed) keeps a playable file of the clips it finished, when there
 // were any; with none finished there's no file.
 //
-// Messages to Narro's pages (`announce`, target 'export'):
+// Messages to Tellry's pages (`announce`, target 'export'):
 //   export-progress { exportId, done, total, completedClips, totalClips, seconds }
 //   export-done     { exportId, url, bytes, seconds, mimeType, completedClips, totalClips, partial: false }
 //   export-failed   { exportId, code, error, detail?, failedClip, completedClips, totalClips, seconds,

@@ -1,6 +1,6 @@
-// API keys, kept apart from the settings so the pages Narro reads never see them.
+// API keys, kept apart from the settings so the pages Tellry reads never see them.
 //
-// The settings live in chrome.storage.local, which Narro's content script (running inside every page
+// The settings live in chrome.storage.local, which Tellry's content script (running inside every page
 // it reads) can read too. The keys are kept elsewhere, in one of three ways:
 //
 // - remember (the default): kept on this device in chrome.storage.local, encrypted with AES-256-GCM
@@ -8,18 +8,18 @@
 //   IndexedDB, which content scripts can't open. This keeps the keys from anything that can only read
 //   extension storage. It doesn't protect them from someone with full access to this Chrome profile.
 // - session: kept only in chrome.storage.session, in memory, which content scripts can't read, and
-//   forgotten when Chrome closes (and when Narro is updated or reloaded).
+//   forgotten when Chrome closes (and when Tellry is updated or reloaded).
 // - passphrase: encrypted with AES-256-GCM under a key derived from a passphrase with PBKDF2-SHA-256
 //   (600,000 iterations by default; the count is stored with the data, so it can be raised later).
 //   Locked until unlocked with the passphrase. Unlocking keeps the derived key in
 //   chrome.storage.session until the keys are locked again, the idle lock runs out, or Chrome closes.
-//   The record also lists the names of the keys it holds (never the keys), so Narro can tell which
+//   The record also lists the names of the keys it holds (never the keys), so Tellry can tell which
 //   keys are saved while they're locked.
 //
 // The idle lock: in passphrase mode, the keys lock after a chosen number of minutes without use (0,
 // the default, means only when Chrome closes). The deadline is kept in chrome.storage.session beside
 // the unlocked key, and every read checks it, so the keys are locked from the moment it passes even
-// if nothing wakes Narro then; an alarm (`wake`) then removes the unlocked key. Unlocking, changing a
+// if nothing wakes Tellry then; an alarm (`wake`) then removes the unlocked key. Unlocking, changing a
 // key and using one for speech (`use`) start the time again; reading the state or showing the keys
 // doesn't.
 //
@@ -28,9 +28,9 @@
 // storage write per area, made in an order that leaves the keys readable if the browser stops
 // between writes.
 //
-// The key API for Narro's pages is `secrets` (below): state, get, getMany, use, set, delete, copy,
+// The key API for Tellry's pages is `secrets` (below): state, get, getMany, use, set, delete, copy,
 // setMode, unlock, lock, changePassphrase, reset, setIdleLock, expire and onChange. Settings are
-// saved through writeSettings, which first moves any keys still in them (from Narro 1.5 and earlier)
+// saved through writeSettings, which first moves any keys still in them (from Tellry 1.5 and earlier)
 // into this store, in the same write that removes them from the settings. A change to the settings
 // that a key must follow (a saved server deleted, moved to another address, or copied) is made with
 // writeSettingsAndKeys: the settings and the keys change together, under the lock. Keys read with the
@@ -138,7 +138,7 @@ export function serverKeysToForget(before, after) {
 
 // --- Inside the passphrase box: the endpoint each server key is for -----------------------------
 
-// Not a key name, so cleanValues (and a Narro from before this) leaves it out of the keys.
+// Not a key name, so cleanValues (and a Tellry from before this) leaves it out of the keys.
 const BINDINGS = '@at';
 
 /**
@@ -177,7 +177,7 @@ const movesServers = (before, after) => serverKeysToForget(before ?? {}, after ?
 // No bindings written (a box without server keys) is the same as none to write.
 const sameBindings = (a, b) => JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
 
-// --- Keys left in settings by Narro 1.5 and earlier ---------------------------------------------
+// --- Keys left in settings by Tellry 1.5 and earlier ---------------------------------------------
 
 const keyIn = (value) => (typeof value === 'string' && value ? value : '');
 
@@ -227,7 +227,7 @@ export function withoutSecrets(settings) {
 // --- Errors -------------------------------------------------------------------------------------
 
 export class SecretsLockedError extends Error {
-  constructor(message = "Your API keys are locked. Unlock them in Narro's settings.") {
+  constructor(message = "Your API keys are locked. Unlock them in Tellry's settings.") {
     super(message);
     this.name = 'SecretsLockedError';
     this.code = 'locked';
@@ -382,7 +382,7 @@ export function indexedDbDeviceKeys({ subtle = crypto.subtle, idb = globalThis.i
     request.onupgradeneeded = () => request.result.createObjectStore(STORE);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new Error('the key database is in use by an older version of Narro'));
+    request.onblocked = () => reject(new Error('the key database is in use by an older version of Tellry'));
   });
   const withStore = async (mode, act) => {
     const db = await open();
@@ -431,9 +431,9 @@ const EMPTY_BOX_BYTES = 18;
 
 /**
  * Makes a key store over the given storage areas (chrome.storage.local and .session, or stand-ins with
- * the same get/set/remove), device keys, locks and Web Crypto. Narro uses `secrets`, below; tests make
+ * the same get/set/remove), device keys, locks and Web Crypto. Tellry uses `secrets`, below; tests make
  * their own. `kdf` sets the work factor's default and floor (tests use small ones). `now` is the
- * clock, and `wake` ({ schedule(at), cancel() }) the timer that wakes Narro when the idle lock is due.
+ * clock, and `wake` ({ schedule(at), cancel() }) the timer that wakes Tellry when the idle lock is due.
  */
 export function createSecretStore({
   local,
@@ -554,11 +554,11 @@ export function createSecretStore({
     }
   }
 
-  // The stored record, checked. A record from a newer version of Narro is never overwritten.
+  // The stored record, checked. A record from a newer version of Tellry is never overwritten.
   function parseRecord(raw) {
     if (raw === undefined || raw === null) return { v: FORMAT, mode: 'remember', box: null };
     if (!raw || typeof raw !== 'object' || raw.v !== FORMAT || !SECRET_MODES.includes(raw.mode)) {
-      throw new SecretsUnreadableError('Your API keys were saved by a newer version of Narro, or are damaged.');
+      throw new SecretsUnreadableError('Your API keys were saved by a newer version of Tellry, or are damaged.');
     }
     if (raw.mode === 'passphrase' && (!validKdf(raw.kdf, limits) || !raw.box || typeof raw.id !== 'string')) {
       throw new SecretsUnreadableError('Your passphrase-protected API keys are damaged.');
@@ -703,7 +703,7 @@ export function createSecretStore({
     const stripped = withoutSecrets(rawSettings);
     if (!Object.keys(found).length) return { settings: stripped };
     const record = parseRecord(await readLocal());
-    // Keys still in the settings were entered after the last move (in an older Narro, say), so
+    // Keys still in the settings were entered after the last move (in an older Tellry, say), so
     // they're the newest: they replace stored keys with the same id.
     switch (record.mode) {
       case 'remember': {
@@ -754,7 +754,7 @@ export function createSecretStore({
       await migrateLocked();
       migrated = true;
     } catch (error) {
-      console.error('Narro: API keys could not be moved out of the settings yet.', error);
+      console.error('Tellry: API keys could not be moved out of the settings yet.', error);
     }
     return migrated;
   }
@@ -1137,7 +1137,7 @@ export function createSecretStore({
           await migrateLocked();
         } catch (error) {
           moved = false;
-          console.error('Narro: API keys could not be moved out of the settings yet.', error);
+          console.error('Tellry: API keys could not be moved out of the settings yet.', error);
         }
         const { settings: stored } = await local.get('settings');
         const change = checkChange(next(withoutSecrets(stored ?? {})));
@@ -1252,16 +1252,16 @@ function restoreLegacy(clean, stored) {
   return out;
 }
 
-// --- Narro's store ------------------------------------------------------------------------------
+// --- Tellry's store ------------------------------------------------------------------------------
 
-// Only Narro's own pages and service worker may open the store: a content script would use the web
+// Only Tellry's own pages and service worker may open the store: a content script would use the web
 // page's IndexedDB and locks instead of the extension's.
 const isExtensionContext = () => globalThis.location?.protocol === 'chrome-extension:';
 
 let narroStore = null;
 function store() {
   if (narroStore) return narroStore;
-  if (!isExtensionContext()) throw new Error("Narro's API keys can only be used from its own pages.");
+  if (!isExtensionContext()) throw new Error("Tellry's API keys can only be used from its own pages.");
   narroStore = createSecretStore({
     local: chrome.storage.local,
     session: chrome.storage.session,
@@ -1287,7 +1287,7 @@ function alarmWake() {
 
 const METHODS = ['state', 'get', 'getMany', 'use', 'set', 'delete', 'copy', 'setMode', 'unlock', 'lock', 'changePassphrase', 'reset', 'setIdleLock', 'expire', 'migrate', 'writeSettings', 'writeSettingsAndKeys', 'readSettingsAndKeys', 'onChange'];
 
-// Each method opens the store when first called; outside Narro's pages the promise rejects.
+// Each method opens the store when first called; outside Tellry's pages the promise rejects.
 const call = (name) => (...args) => {
   if (name === 'onChange') return store().onChange(...args);
   try {
@@ -1297,7 +1297,7 @@ const call = (name) => (...args) => {
   }
 };
 
-/** The key API for Narro's pages and service worker (see createSecretStore for each method). */
+/** The key API for Tellry's pages and service worker (see createSecretStore for each method). */
 export const secrets = Object.freeze(Object.fromEntries(METHODS.map((name) => [name, call(name)])));
 
 /**

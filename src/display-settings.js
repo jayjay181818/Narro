@@ -1,5 +1,5 @@
 // The settings page's Display section (options.html #section-display): how the page looks while
-// Narro reads it. Its choices are ordinary data-key fields, saved by options.js like the others;
+// Tellry reads it. Its choices are ordinary data-key fields, saved by options.js like the others;
 // this module draws the preview beside them, with the very style sheet and ruler the page gets
 // (reading-display.js, display-page.js), so what is seen here is what reading looks like.
 import { displayOf, pageCss, paragraphFill, FORCED_COLOURS } from './reading-display.js';

@@ -1,4 +1,4 @@
-// Small pieces both of Narro's pages use: icons, the show/hide button on secret fields, filling a
+// Small pieces both of Tellry's pages use: icons, the show/hide button on secret fields, filling a
 // dropdown from a list of choices, and the speed slider's filled track. No settings or Chrome calls.
 
 // Line icons (24 × 24, drawn with the stroke) and filled ones (FILLED), from the approved mockup.
@@ -115,10 +115,10 @@ export function updateRangeFill(range) {
   range.style.setProperty('--fill', `${((value - min) / (max - min)) * 100}%`);
 }
 
-/** A speed as Narro shows it: "1.2×". */
+/** A speed as Tellry shows it: "1.2×". */
 export const rateText = (rate) => `${Number(rate).toFixed(1)}×`;
 
-/** A speed kept to Narro's range and steps: 0.5× to 3×, in tenths. */
+/** A speed kept to Tellry's range and steps: 0.5× to 3×, in tenths. */
 export const clampRate = (rate) => Math.round(Math.min(3, Math.max(0.5, Number(rate) || 1)) * 10) / 10;
 
 /** How long reading `words` takes at `rate`, in words: about 155 words a minute at 1×, so an estimate. */

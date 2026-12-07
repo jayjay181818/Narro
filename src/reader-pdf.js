@@ -1,15 +1,15 @@
-// A PDF in Narro's reader page (reader.html?pdf): chosen with the file picker (or dropped on the
-// page), or from a web address (?pdf=<address>, from Narro's menus, or typed here). Its text is read
+// A PDF in Tellry's reader page (reader.html?pdf): chosen with the file picker (or dropped on the
+// page), or from a web address (?pdf=<address>, from Tellry's menus, or typed here). Its text is read
 // by the offscreen document's PDF.js ('pdf-read', see pdf-extract.js) and shown as the reader
 // view's text, page by page, to be read aloud like any page. A file chosen stays on this computer:
-// the offscreen document reads it from a blob: address that only Narro's pages can open.
+// the offscreen document reads it from a blob: address that only Tellry's pages can open.
 //
-// A web address is downloaded with Narro's access to that site. Pressing Narro's toolbar button on
+// A web address is downloaded with Tellry's access to that site. Pressing Tellry's toolbar button on
 // a PDF's tab gives that, until the tab moves on (Chrome doesn't count it as granted, so it's tried
 // first); otherwise it's asked for, on a click, when the download fails without it.
 //
-// A file:// address opens the same way: pressing Narro's button on the PDF's tab lets Narro read it,
-// when Chrome allows Narro file URLs ("Allow access to file URLs" on its details page). Otherwise a
+// A file:// address opens the same way: pressing Tellry's button on the PDF's tab lets Tellry read it,
+// when Chrome allows Tellry file URLs ("Allow access to file URLs" on its details page). Otherwise a
 // PDF on this computer is chosen with the picker, which needs neither.
 import { MAX_READER_BLOCKS, MAX_READER_CHARS } from './reader-doc.js';
 
@@ -63,14 +63,14 @@ const hostOf = (site) => site.replace(/^[a-z]+:\/\//, '').replace(/\/\*$/, '');
 export function pdfProblem(result) {
   switch (result?.code) {
     case 'not-an-address': return "That isn't a PDF's address. It starts with https:// or http://, or file:// for one on this computer.";
-    case 'local-file': return "Narro can open a PDF on this computer by its address only after you press Narro's button on that PDF's own tab. Or choose it with Choose a PDF file: it stays on this computer.";
-    case 'file-access': return "To open PDFs on this computer from their tab, Chrome needs to let Narro: turn on “Allow access to file URLs” on Narro's details page. Or choose the file with Choose a PDF file: it stays on this computer.";
-    case 'denied': return `Narro wasn't given access to ${hostOf(result.site)}, so it can't download the PDF. You can download it and choose the file instead.`;
+    case 'local-file': return "Tellry can open a PDF on this computer by its address only after you press Tellry's button on that PDF's own tab. Or choose it with Choose a PDF file: it stays on this computer.";
+    case 'file-access': return "To open PDFs on this computer from their tab, Chrome needs to let Tellry: turn on “Allow access to file URLs” on Tellry's details page. Or choose the file with Choose a PDF file: it stays on this computer.";
+    case 'denied': return `Tellry wasn't given access to ${hostOf(result.site)}, so it can't download the PDF. You can download it and choose the file instead.`;
     case 'fetch': return `${result.error || "The PDF couldn't be downloaded."} Check the address, or open the PDF in a tab first if the site needs you to sign in.`;
-    case 'too-large': return `${result.error || 'The PDF is too large.'} Narro can't open PDFs that large.`;
+    case 'too-large': return `${result.error || 'The PDF is too large.'} Tellry can't open PDFs that large.`;
     case 'invalid': return "This file can't be opened as a PDF. It may be damaged, not finished downloading, or not a PDF.";
-    case 'password': return "This PDF is locked with a password, and Narro can't open locked PDFs yet.";
-    case 'no-text': return "This PDF has no text Narro can read: its pages are probably scanned pictures of text, which Narro can't read.";
+    case 'password': return "This PDF is locked with a password, and Tellry can't open locked PDFs yet.";
+    case 'no-text': return "This PDF has no text Tellry can read: its pages are probably scanned pictures of text, which Tellry can't read.";
     case 'cancelled': return 'Stopped.';
     default: return `This PDF couldn't be opened${result?.error ? `: ${result.error}` : '.'}`;
   }
@@ -79,7 +79,7 @@ export function pdfProblem(result) {
 /**
  * Sets up the PDF panel. `url`: ?pdf's value ('' for none). `file`: ?pdf-file's (the name of a file
  * chosen before this page was reloaded). `read`: 'toggle' or 'pick' to start reading once the text is
- * in (asked for with Narro's Read on the PDF's own tab).
+ * in (asked for with Tellry's Read on the PDF's own tab).
  * `show(doc, { source })` shows { title, blocks, truncated, url }; `say(text)` shows a message;
  * `loading(on)` marks the page as still getting its text (see content.js); `startReading(mode)`
  * reads this page. Resolves once the first PDF given is shown ('shown') or has failed (its problem's
@@ -182,13 +182,13 @@ export function setUpPdf({ url = '', file = '', read = '' } = {}, { show, say, l
         problem({ code: 'local-file' });
         return 'local-file';
       }
-      offer('file-access', pdfProblem({ code: 'file-access' }), "Open Narro's details page");
+      offer('file-access', pdfProblem({ code: 'file-access' }), "Open Tellry's details page");
       return 'file-access';
     }
-    // Not downloaded, and Narro hasn't been given the site: that's what to offer.
+    // Not downloaded, and Tellry hasn't been given the site: that's what to offer.
     const site = siteOf(address.href);
     if (await chrome.permissions.contains({ origins: [site] }).catch(() => true)) return outcome;
-    offer(address.href, `Narro needs your permission to download PDFs from ${hostOf(site)}.`, `Allow access to ${hostOf(site)}`);
+    offer(address.href, `Tellry needs your permission to download PDFs from ${hostOf(site)}.`, `Allow access to ${hostOf(site)}`);
     return 'needs-access';
   }
 
@@ -232,7 +232,7 @@ export function setUpPdf({ url = '', file = '', read = '' } = {}, { show, say, l
   allow.addEventListener('click', () => {
     const address = wanted;
     if (!address) return;
-    // Chrome's own page for Narro, where file URLs are allowed (it reloads Narro when changed).
+    // Chrome's own page for Tellry, where file URLs are allowed (it reloads Tellry when changed).
     if (address === 'file-access') {
       chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` }).catch((error) => problem({ error: error.message }));
       return;
@@ -251,7 +251,7 @@ export function setUpPdf({ url = '', file = '', read = '' } = {}, { show, say, l
   addEventListener('pagehide', cancel);
 
   if (url) return attempt(openAddress(url));
-  if (file) say(`Choose “${file}” again to read it: Narro doesn't keep files.`);
+  if (file) say(`Choose “${file}” again to read it: Tellry doesn't keep files.`);
   idle();
   return Promise.resolve('');
 }

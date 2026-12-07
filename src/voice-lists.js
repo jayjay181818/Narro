@@ -209,7 +209,7 @@ export function modelChoices(engine, settings, { models = {}, live = {}, today =
 /**
  * The languages the engine's voices can read, as [{ value, label }] in alphabetical order, or null
  * where there's none to choose (Kitten TTS Nano 0.8 reads English only). Kitten TTS 2 offers the
- * languages Narro can pronounce for that model: Japanese for the Mini only.
+ * languages Tellry can pronounce for that model: Japanese for the Mini only.
  */
 export function languageChoices(engine, settings) {
   if (engine === 'supertonic') return Object.entries(SUPERTONIC_LANGUAGES).map(([value, label]) => ({ value, label }));

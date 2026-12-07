@@ -222,7 +222,7 @@ function piperPath(name) {
   return `${parts[0].split('_')[0]}/${parts[0]}/${parts.slice(1, -1).join('-')}/${parts.at(-1)}/${name}`;
 }
 
-test('every voice and model file Narro can ask for is pinned', () => {
+test('every voice and model file Tellry can ask for is pinned', () => {
   const has = (repo, path) => assert.ok(resolvePin(PINS, `https://huggingface.co/${repo}/resolve/main/${path}`)?.entry, `${repo}/${path}`);
   const kokoro = 'onnx-community/Kokoro-82M-v1.0-ONNX';
   for (const path of ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model.onnx', 'onnx/model_quantized.onnx']) has(kokoro, path);

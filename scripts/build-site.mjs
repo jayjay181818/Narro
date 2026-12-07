@@ -8,7 +8,7 @@ mkdirSync(out, { recursive: true });
 
 cpSync('site', out, { recursive: true });
 for (const [from, to] of [
-  ['icons/narro.svg', 'narro.svg'],
+  ['icons/tellry.svg', 'tellry.svg'],
   ['icons/icon-32.png', 'icon-32.png'],
   ['icons/icon-128.png', 'icon-128.png'],
   ['docs/popup.png', 'popup.png'],

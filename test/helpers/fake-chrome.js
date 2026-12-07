@@ -91,7 +91,7 @@ export function fakeChrome({ local = fakeArea({}, { name: 'local' }), session = 
     tab: (id = 1) => ({ id: ID, url: 'https://example.com/', tab: { id, title: 'A page' }, frameId: 0 }),
     otherExtension: { id: 'someoneelse', url: 'chrome-extension://someoneelse/offscreen.html' },
   };
-  // The service worker's own address: secrets.js opens the key store only in Narro's own contexts.
+  // The service worker's own address: secrets.js opens the key store only in Tellry's own contexts.
   const location = new URL(getURL('background.js'));
   return { chrome, location, send, senders, sentToTabs, spoken, runtimeMessages };
 }

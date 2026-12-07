@@ -65,7 +65,7 @@ async function until(check, what) {
   }
 }
 
-// An article with a sidebar. Narro's page reading picks the article; a selection can be anywhere.
+// An article with a sidebar. Tellry's page reading picks the article; a selection can be anywhere.
 const PAGE = `
     <main><p>The article starts here and goes on for a good while. It has a second sentence too. And a third one, to be sure.</p></main>
     <aside><p>Sidebar tip one. Sidebar tip two. Sidebar tip three without a stop</p></aside>`;

@@ -34,7 +34,7 @@ export function serviceName(settings, engine = settings?.engine) {
   }
 }
 
-/** Whether Narro may already reach what `engine` needs (true when it needs nothing). */
+/** Whether Tellry may already reach what `engine` needs (true when it needs nothing). */
 export async function hasEngineAccess(settings, engine = settings?.engine) {
   const origins = originsFor(settings, engine);
   if (!origins) return true; // nothing to ask for; an unusable server address fails when it's used
@@ -45,7 +45,7 @@ export async function hasEngineAccess(settings, engine = settings?.engine) {
 function refusal(settings, engine, { status, error }) {
   return status === 'failed'
     ? `Chrome couldn't ask for access to ${serviceName(settings, engine)} (${error?.message ?? 'no reason given'}).`
-    : `Narro needs access to ${serviceName(settings, engine)} to use this voice.`;
+    : `Tellry needs access to ${serviceName(settings, engine)} to use this voice.`;
 }
 
 /**

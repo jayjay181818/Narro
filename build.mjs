@@ -10,7 +10,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(`${out}/ort`, { recursive: true });
 mkdirSync(`${out}/ocr`, { recursive: true });
 
-// The libraries fall back to loading their code from a CDN when no path is set. Narro always sets
+// The libraries fall back to loading their code from a CDN when no path is set. Tellry always sets
 // local paths, but the Chrome Web Store rejects any remotely hosted code URL in the package, so the
 // fallbacks are rewritten to the copies shipped in the extension.
 const CDN = /https:\/\/(cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)\//;
@@ -32,7 +32,7 @@ const localFallbacks = {
   },
 };
 
-// English phonemes come from Narro's one eSpeak NG (src/espeak-phonemizer.js), so the `phonemizer`
+// English phonemes come from Tellry's one eSpeak NG (src/espeak-phonemizer.js), so the `phonemizer`
 // package, which compiles in an eSpeak NG of unrecorded revision, is replaced wherever it's imported
 // (kokoro-js imports it). kokoro-js rewrites eSpeak's US "Kokoro", kəkˈoːɹoʊ, as kˈoʊkəɹoʊ; since
 // eSpeak NG merged the vowels of "hoarse" and "horse" it reads kəkˈɔːɹoʊ, so both are rewritten.
@@ -84,7 +84,7 @@ cpSync('src/models.json', `${out}/models.json`);
 // eSpeak NG (GPL-3.0, Echogarden's build, compiled to JavaScript): the local worker imports
 // espeak-ng.js when a voice needs a language other than English, and it reads espeak-ng.data (the
 // voices and dictionaries) from beside itself. Shipped as its own files, with its license, and with
-// only the dictionaries of the languages Narro speaks (scripts/trim-espeak.mjs).
+// only the dictionaries of the languages Tellry speaks (scripts/trim-espeak.mjs).
 trimEspeak('node_modules/@echogarden/espeak-ng-emscripten', `${out}/espeak`);
 cpSync('node_modules/@echogarden/espeak-ng-emscripten/COPYING', `${out}/espeak/COPYING`);
 // Kitten TTS 2's Japanese reads UniDic and misaki's word list, shipped in japanese/ with their

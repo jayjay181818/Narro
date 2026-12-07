@@ -1,12 +1,12 @@
-# Usage, spending, backups and sync: the API for Narro's pages
+# Usage, spending, backups and sync: the API for Tellry's pages
 
-This is the contract for the parts of Narro that keep data about how it's used and move preferences
+This is the contract for the parts of Tellry that keep data about how it's used and move preferences
 between computers. The settings page shows them in two sections of their own, Usage & spend
 (`#usage`, `src/usage-section.js`) and Backups & sync (`#backups`, `src/backup-section.js`). Each
 is mounted into a panel the page makes for it (`src/settings-sections.js`), and `src/options.js`
 registers both (`EXTRA_SECTIONS.push(usageSection, backupsSection)`), so they're on the full
 settings page only: the popup reads `settings-sections.js` too and never loads them. Every module
-named here is in `src/`, runs in any of Narro's extension pages and in the service worker, and is
+named here is in `src/`, runs in any of Tellry's extension pages and in the service worker, and is
 covered by tests that use fake storage (`test/helpers/fake-storage.js`), so nothing in the tests
 touches a browser.
 
@@ -31,7 +31,7 @@ What is kept, and where:
 | Where the player sits on each site | `chrome.storage.local`, items `playerPlacements` (by site) and `playerPosition` (before 1.7) | Never: the sites are browsing history |
 | How long passphrase-protected keys stay unlocked | `chrome.storage.local`, item `secretPolicy` | Never: it's part of how this computer keeps its keys |
 | What the reader, the key vault and engine choice keep while Chrome runs | `chrome.storage.session` | Never |
-| When Narro last asked GitHub for the latest release, the version of Narro that asked, the release found (its version and tag), and the version put off with Not now (`src/update-check.js`) | `chrome.storage.local`, item `updateCheck` | Never; the request itself carries none of it, and is sent from a sandboxed page (`src/update-frame.js`), so not even the extension's ID |
+| When Tellry last asked GitHub for the latest release, the version of Tellry that asked, the release found (its version and tag), and the version put off with Not now (`src/update-check.js`) | `chrome.storage.local`, item `updateCheck` | Never; the request itself carries none of it, and is sent from a sandboxed page (`src/update-frame.js`), so not even the extension's ID |
 
 Every setting in `settings` is either on the list in `src/preferences.js` (which says whether it
 syncs), a saved server's (only when chosen, without keys), or never a key; a test fails for a
@@ -108,7 +108,7 @@ be heard several times (going back replays it from the cache). Heard time:
 A heard record is `{ kind: 'heard', id, engine, model, startedAt, heardMs }`, sent and applied the
 same way as a made record; a made record has `kind: 'made'` (or none).
 - Not counted: the settings page's **Test server** button, voice lists, and anything a provider
-  charged for that Narro never heard about (an answer whose request reached the provider but whose
+  charged for that Tellry never heard about (an answer whose request reached the provider but whose
   connection failed before any response arrived). Usage can therefore read low, never high.
 
 ### What a record holds
@@ -164,7 +164,7 @@ counts are kept.
 
 - The id check and the counts are one item, so a record is applied exactly once.
 - Days older than 400 (13 months) are dropped on the next write.
-- A store with a higher `format` (written by a newer Narro) is read, but never written:
+- A store with a higher `format` (written by a newer Tellry) is read, but never written:
   `recordUsage` answers `{ rejected: 'read-only' }`.
 - Everything read from storage is checked: unknown days, engines, models and fields are skipped.
 
@@ -390,7 +390,7 @@ the server by id, and the id alone could name another server on the computer it'
    Values that fail their check, settings not on the list, and any key are left out (`skipped`).
 2. The page shows what the file holds, and lets the person choose preferences and/or servers.
    `looserInBackup(preview, settings, { preferences, servers })` lists what the restore would let
-   Narro spend without asking here (preferences.js `looserPreferences`); the page shows those, if
+   Tellry spend without asking here (preferences.js `looserPreferences`); the page shows those, if
    any, behind an unticked box, lists them anew when the settings change meanwhile, and unticks it
    when the list changes.
 3. `restoreBackup(preview, { preferences, servers, hasAccess, chooseEngine, allowLooser })`, with
@@ -468,7 +468,7 @@ Each reconcile compares this computer's values and the synced ones with `base`, 
 last agreed on, setting by setting (the server list is one setting): changed here only → sent;
 changed elsewhere only → taken; changed in both → the synced value wins, so all computers settle on
 it. A value missing from the synced copy keeps this computer's. Synced values are checked like a
-backup's; one that fails is never taken. Fields and preferences a newer Narro added, and values this
+backup's; one that fails is never taken. Fields and preferences a newer Tellry added, and values this
 version can't read (for settings not changed here), are written back as they were. A copy with a
 newer `v` is never written (`error: 'newer-version'`).
 
@@ -494,7 +494,7 @@ agreed values don't move on. If the synced values can't be saved on this compute
 'settings'` is kept, nothing is sent and nothing taken. Either way the state counts the failures in a
 row (`failures`), and the service worker tries again with the alarm `SYNC_RETRY_ALARM` after
 `retryAfter(state)` minutes: 1, 2, 5, 15, 30, then every 60, so a change made here doesn't wait for
-the next one. A copy from a newer Narro isn't retried; it waits for an update here.
+the next one. A copy from a newer Tellry isn't retried; it waits for an update here.
 
 ### Functions
 

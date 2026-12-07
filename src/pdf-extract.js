@@ -1,8 +1,8 @@
-// Reads the text of a PDF with PDF.js, packaged with Narro (dist/pdf/): no page is drawn, no font
+// Reads the text of a PDF with PDF.js, packaged with Tellry (dist/pdf/): no page is drawn, no font
 // is loaded into the page and no script in the PDF runs. Built as its own module and loaded only
 // when a PDF is read (see offscreen.js).
 //
-// PDF.js's legacy build, since Narro supports Chrome 116 and the current build needs newer
+// PDF.js's legacy build, since Tellry supports Chrome 116 and the current build needs newer
 // features; even the legacy build needs one polyfill there, loaded first.
 import './pdf-polyfills.js';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -89,8 +89,8 @@ export async function extractPdfText(data, { pages: range = '', by = 'index', la
 }
 
 /**
- * Fetches a PDF's bytes: an http(s) address Narro has access to, a file:// one when Chrome allows
- * Narro file access, or a blob: address made by one of Narro's own pages (a file someone chose).
+ * Fetches a PDF's bytes: an http(s) address Tellry has access to, a file:// one when Chrome allows
+ * Tellry file access, or a blob: address made by one of Tellry's own pages (a file someone chose).
  * At most `maxBytes` are taken in: the body is read as it arrives and the download stopped as soon
  * as it passes that, whatever Content-Length said or whether it said anything (a compressed or
  * chunked answer has none, or one that counts the compressed bytes).
@@ -113,7 +113,7 @@ export async function fetchPdf(url, { signal, maxBytes = MAX_PDF_BYTES } = {}) {
       break;
     } catch (error) {
       if (signal?.aborted) throw pdfError('cancelled', 'Reading the PDF was cancelled.');
-      if (credentials !== 'include') throw pdfError('fetch', `The PDF couldn't be downloaded (${error.message}). Narro may need access to its site.`);
+      if (credentials !== 'include') throw pdfError('fetch', `The PDF couldn't be downloaded (${error.message}). Tellry may need access to its site.`);
     }
   }
   const tooLarge = () => pdfError('too-large', `The PDF is over ${Math.round(maxBytes / 1024 / 1024)} MB.`);
