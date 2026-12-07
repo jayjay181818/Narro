@@ -19,7 +19,7 @@ spoken. Use a cloud voice with your own API key, or a voice that runs entirely i
 with no account and no server. It also supports Kindle Online Reader.
 
 <p align="center">
-  <a href="https://jayjay181818.github.io/Tellry/"><img src="docs/demo-readme.jpg" width="720" alt="Watch the demo: Tellry reads a short story aloud and highlights each sentence"></a>
+  <a href="https://jayjay181818.github.io/Tellry/"><img src="docs/demo-readme.jpg" width="720" alt="Watch the demo (silent, with captions on screen): Tellry reads an article aloud and highlights each sentence"></a>
   <br>
   <sub>Watch a demo</sub>
 </p>
