@@ -4,12 +4,13 @@ What changed in each version of this fork of [Narro](https://github.com/swrdfish
 to 1.3.1 are the original project's; see its releases for those. [FORK_CHANGES.md](FORK_CHANGES.md)
 explains the fork's changes in more depth.
 
-## Unreleased
+## 2.1.0 (7 December 2026, experimental)
 
 - Local servers: a name in square brackets or double quotes keeps its commas in the Voices list, so a blend for LocalAI and other servers built on the Kokoro library, such as `[af_heart,bf_emma]`, is one voice. `+` blends for Kokoro-FastAPI work as before.
 - Each saved server has a **Voice blends** setting, shown once a blend is listed: send blends as written, joined with `+`, or joined with commas. Narro rewrites a blend written the other way and keeps its proportions.
 - If a server turns a blend down, **Test server** offers to try the other way in one click, and sets **Voice blends** only if that works. The player says the server may write blends the other way and opens Voices in Settings. After an error 500, which a failing server gives too, a backup voice still reads on, and its card says what to check.
 - Narro tells you when a new version is out. A copy loaded from a release zip or a build asks GitHub for the newest version number about once a day, when you open the popup or the settings page, though never on the day it's installed or updated. The popup shows a line and the settings page a notice, with what's new and how to update. **Not now** hides it until a newer version comes out. GitHub sees your IP address and browser, as any website does; Narro sends nothing else, not even its extension ID. Turn it off, or check at once, under **Updates** in **Shortcuts & help**. A copy installed from a store updates itself and never asks. Experimental releases aren't announced.
+- **Send feedback or report an issue**, in **Shortcuts & help**, opens forms for a bug report or an idea, which ask for the details that help.
 
 ## 2.0.1 (5 December 2026)
 
