@@ -30,7 +30,7 @@ import {
   syncedKeys, sendKeysToSync, takeKeysFromSync, removeKeysFromSync, isKeysSyncChange, SYNC_PASSPHRASE_MIN_LENGTH,
 } from './key-sync.js';
 import {
-  usageSyncStatus, setUsageSync, thisComputer, SHARE_STATE_KEY,
+  usageSyncStatus, setUsageSync, removeAllUsageFromSync, thisComputer, SHARE_STATE_KEY,
 } from './usage-share.js';
 import {
   h, idPrefix, addSectionStyles, downloadFile, say, secretField, forget, busy, plural, and, listeners,
@@ -196,7 +196,7 @@ export function mountBackups(panel, context, deps = {}) {
       keep('offPanel', x('div', { class: 'ds-panel', role: 'group', 'aria-labelledby': id('off-title'), hidden: true },
         x('p', { class: 'ds-panel-title', id: id('off-title') }, 'Turn off sync on this computer?'),
         x('p', { class: 'note' }, 'Your preferences stay as they are here. This computer\'s usage counts leave Chrome sync.'),
-        check('forget', 'Also delete the synced copy from Chrome', 'The preferences, and any API keys put there. Other computers that still sync will send their preferences again.'),
+        check('forget', 'Also delete the synced copy from Chrome', 'The preferences, every computer\'s usage counts, and any API keys put there. Other computers that still sync will send their preferences and usage again.'),
         x('div', { class: 'ds-buttons' },
           keep('offConfirm', x('button', { type: 'button', class: 'primary', 'data-action': 'sync-off' }, 'Turn off sync')),
           keep('offCancel', x('button', { type: 'button', class: 'secondary' }, 'Cancel'))))),
@@ -428,6 +428,8 @@ export function mountBackups(panel, context, deps = {}) {
     el.syncUsageHelp.hidden = !state.enabled;
     el.syncUsage.checked = usage.enabled;
     el.keysSync.hidden = !state.enabled;
+    // Sync turned off elsewhere (another tab) while the "Turn off sync?" panel was open: it's closed.
+    if (!state.enabled) el.offPanel.hidden = true;
     renderUsageSync(usage);
     if (state.enabled) renderSyncedKeys().catch(() => {});
     const lines = [];
@@ -455,8 +457,9 @@ export function mountBackups(panel, context, deps = {}) {
       }[usage.error] ?? 'Chrome sync isn\'t available right now. Tellry tries again later.');
     }
     if (usage.left.length) lines.push(`Left out, as too large to sync: ${plural(usage.left.length, 'month')} of the oldest usage.`);
+    if (usage.pendingRemoval) lines.push('This computer\'s usage is still in Chrome sync: Chrome didn\'t delete it when usage sync was turned off. Tellry tries again shortly.');
     el.syncUsageStatus.hidden = !lines.length;
-    say(el.syncUsageStatus, lines.join(' '), Boolean(usage.error));
+    say(el.syncUsageStatus, lines.join(' '), Boolean(usage.error || usage.pendingRemoval));
   }
 
   async function turnOn({ servers, prefer }) {
@@ -508,18 +511,33 @@ export function mountBackups(panel, context, deps = {}) {
     el.syncOn.focus();
   });
   on(el.offConfirm, 'click', () => busy(el.offConfirm, async () => {
-    try {
-      // This computer's usage leaves Chrome sync first, while sync is still on for it.
-      await setUsageSync({ local, sync, enabled: false, now: now(), ...withLocks }).catch(() => {});
-      if (el.forget.checked) await removeKeysFromSync({ sync });
-      await disableSync({ local, sync, forget: el.forget.checked, ...withLocks });
+    const forgetting = el.forget.checked;
+    // Turned off already, in another tab: nothing to do, and Chrome sync isn't touched.
+    if (!(await syncStatus(local)).enabled) {
       el.offPanel.hidden = true;
       await renderSync();
-      say(el.syncStatus, el.forget.checked ? 'Sync is off, and the synced copy is deleted.' : 'Sync is off on this computer.');
-      el.syncOn.focus();
-    } catch {
-      say(el.syncStatus, "Tellry couldn't turn off sync. Try again.", true);
+      return;
     }
+    // This computer's usage leaves Chrome sync first, while sync is still on for it. If Chrome
+    // refuses, the rest goes ahead, and the page says the usage is still there (Tellry tries again).
+    const usageGone = await setUsageSync({ local, sync, enabled: false, now: now(), ...withLocks }).then(() => true, () => false);
+    try {
+      await disableSync({ local, sync, forget: forgetting, ...withLocks });
+      // After sync is off, so a send of keys or usage under way can't put them back afterwards.
+      if (forgetting) {
+        await removeKeysFromSync({ sync, ...withLocks });
+        await removeAllUsageFromSync({ sync, ...withLocks });
+      }
+    } catch {
+      await renderSync().catch(() => {});
+      say(el.syncStatus, "Tellry couldn't turn off sync, or delete everything synced. Try again.", true);
+      return;
+    }
+    el.offPanel.hidden = true;
+    await renderSync();
+    const done = forgetting ? 'Sync is off, and the synced copy is deleted.' : 'Sync is off on this computer.';
+    say(el.syncStatus, usageGone ? done : `${done} This computer's usage is still in Chrome sync; Tellry tries again shortly.`, !usageGone);
+    el.syncOn.focus();
   }));
   on(el.syncServers, 'change', () => {
     const servers = el.syncServers.checked;
@@ -539,7 +557,10 @@ export function mountBackups(panel, context, deps = {}) {
         const result = await setUsageSync({ local, sync, enabled, now: now(), ...withLocks });
         await renderSync();
         // A first send that failed says why (renderSync); otherwise, what changed.
-        if (!result?.error) {
+        if (enabled && result?.off) {
+          say(el.syncUsageStatus, 'Chrome sync was turned off meanwhile, so usage doesn\'t sync.', true);
+          el.syncUsageStatus.hidden = false;
+        } else if (!result?.error) {
           say(el.syncUsageStatus, enabled ? 'Usage syncs from this computer. Other computers\' usage shows under Usage & spend.' : 'Usage no longer syncs from this computer, and its counts left Chrome sync.');
           el.syncUsageStatus.hidden = false;
         }

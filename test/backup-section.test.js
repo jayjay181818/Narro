@@ -498,3 +498,44 @@ test('sync: usage and encrypted keys go to Chrome sync only when chosen, and lea
   assert.deepEqual(usageItems(), []);
   assert.equal(env.local.data.get(SHARE_STATE_KEY).enabled, false);
 });
+
+test('sync: turning it off when Chrome won\'t delete this computer\'s usage says so; a stale "Turn off" panel changes nothing', async () => {
+  const { SYNC_PREFIX, SHARE_STATE_KEY } = await import('../src/usage-share.js');
+  const { byId, click } = await fixture();
+  byId('sync-on').checked = true;
+  fire(byId('sync-on'));
+  await wait(80);
+  byId('sync-usage').checked = true;
+  fire(byId('sync-usage'));
+  await wait(150);
+  const usageItems = () => [...env.sync.data.keys()].filter((key) => key.startsWith(SYNC_PREFIX));
+  assert.ok(usageItems().length);
+  const realRemove = env.sync.remove;
+  env.sync.remove = async (keys) => {
+    if ([].concat(keys).some((key) => key.startsWith(SYNC_PREFIX))) throw new Error('MAX_WRITE_OPERATIONS_PER_MINUTE quota exceeded');
+    return realRemove.call(env.sync, keys);
+  };
+  try {
+    byId('sync-on').checked = false;
+    fire(byId('sync-on'));
+    await click('[data-action="sync-off"]');
+    assert.equal(byId('sync-on').checked, false, 'sync is off');
+    assert.match(byId('syncStatus').textContent, /usage is still in Chrome sync; Tellry tries again/);
+    assert.ok(usageItems().length, 'not claimed gone');
+    assert.equal(env.local.data.get(SHARE_STATE_KEY).pendingRemoval, true);
+  } finally {
+    env.sync.remove = realRemove;
+  }
+  // The panel opened, then sync turned off elsewhere: confirming touches nothing.
+  byId('sync-on').checked = true;
+  fire(byId('sync-on'));
+  await wait(80);
+  byId('sync-on').checked = false;
+  fire(byId('sync-on'));
+  await env.local.set({ [SYNC_STATE_KEY]: { enabled: false } });
+  await wait(80);
+  const before = JSON.stringify([...env.sync.data.entries()]);
+  byId('forget').checked = true;
+  await click('[data-action="sync-off"]');
+  assert.equal(JSON.stringify([...env.sync.data.entries()]), before, 'nothing deleted after sync was already off');
+});

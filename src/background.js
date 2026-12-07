@@ -1187,8 +1187,10 @@ syncSoon();
 // chrome.storage.sync isn't touched for usage.
 const shareSoon = reconciler(() => shareUsage({ local: chrome.storage.local, sync: chrome.storage.sync }), { delay: 2000 });
 const collectSoon = reconciler(() => collectUsage({ local: chrome.storage.local, sync: chrome.storage.sync }), { delay: 3000 });
+// Also while a copy is still owed a deletion from Chrome sync (usage sync turned off, Chrome refused).
+const sharing = (state) => state?.enabled === true || state?.pendingRemoval === true;
 function followShareState(state) {
-  if (state?.enabled === true) {
+  if (sharing(state)) {
     // Kept if already set, so the time to the next send isn't put back by every send.
     Promise.resolve().then(() => chrome.alarms?.get(SHARE_ALARM)).then((alarm) => {
       if (!alarm) chrome.alarms?.create(SHARE_ALARM, { periodInMinutes: SHARE_MINUTES });
@@ -1206,5 +1208,5 @@ chrome.alarms?.onAlarm.addListener((alarm) => {
 });
 chrome.storage.local.get(SHARE_STATE_KEY).then((items) => {
   followShareState(items?.[SHARE_STATE_KEY]);
-  if (items?.[SHARE_STATE_KEY]?.enabled === true) shareSoon();
+  if (sharing(items?.[SHARE_STATE_KEY])) shareSoon();
 }).catch(() => {});
