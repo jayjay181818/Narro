@@ -35,3 +35,28 @@ export async function launch(executablePath, extensionDir, { map = {}, args: ext
   await new Promise((r) => setTimeout(r, 1500));
   return { browser, id, options, major };
 }
+
+/**
+ * Evaluates `expression` in the service worker and resolves with its value. `wake` is one of
+ * Tellry's pages: a message from it starts a worker that has gone idle. Over the protocol directly:
+ * Puppeteer's own worker evaluate never answers in Chrome 116.
+ */
+export async function evaluateInWorker(browser, expression, { wake } = {}) {
+  if (wake) await wake.evaluate(() => chrome.runtime.sendMessage({ type: 'export-status', exportId: '' }).catch(() => {}));
+  const target = await browser.waitForTarget((t) => t.type() === 'service_worker' && t.url().endsWith('/background.js'), { timeout: 10_000 });
+  const session = await target.createCDPSession();
+  try {
+    const { result, exceptionDetails } = await session.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
+    return result.value;
+  } finally {
+    await session.detach().catch(() => {});
+  }
+}
+
+/**
+ * Sends `message` with chrome.runtime.sendMessage from the service worker, as background.js does.
+ * The offscreen document takes its commands from nowhere else: one of Tellry's pages sending
+ * { target: 'offscreen', … } is ignored.
+ */
+export const sendAsWorker = (browser, message, options) => evaluateInWorker(browser, `chrome.runtime.sendMessage(${JSON.stringify(message)})`, options);

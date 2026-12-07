@@ -13,7 +13,7 @@ body:
     attributes:
       label: Tellry version
       description: On `chrome://extensions` (or your browser's extensions page), on Tellry's card.
-      placeholder: "2.1.0"
+      placeholder: "2.2.0"
     validations:
       required: true
 

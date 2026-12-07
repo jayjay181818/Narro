@@ -1,13 +1,14 @@
 // Real-Chrome check of the theme colour, through its normal entrypoints: a colour is clicked on the
 // settings page's Display tab, and what the settings page, the popup, the reader view and the player
 // on a web page then show is read from their styles and measured in screenshots. The toolbar icon
-// can't be photographed, so what the service worker hands Chrome for it is looked at instead (on a
-// Chrome whose worker can be reached; on Chrome 116 the same drawing is tried from a page).
+// can't be photographed, so what the service worker hands Chrome for it is looked at instead: the
+// pixels it drew, or the packaged files it named.
 // Runs on Chrome 116 (Tellry's minimum) and a current Chrome.
 //   node build.mjs && node scripts/smoke-theme.mjs [dist]
 // CHROME_FOR_TESTING names the browser (see smoke-kit.mjs).
 import assert from 'node:assert/strict';
 import { ACCENTS, accentCss } from '../src/accent-colours.js';
+import { evaluateInWorker } from './smoke-browser.mjs';
 import { launchWithExtension, openSettings, pixels, startServer, tabIdOf, until, wait } from './smoke-kit.mjs';
 
 const ARTICLE = `<!doctype html><html lang="en"><head><title>Theme check</title>
@@ -36,6 +37,19 @@ const logo = (page, selector) => page.$eval(selector, (img) => ({ src: img.getAt
 const tabIcon = (page) => page.evaluate(() => document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? null);
 const choice = (name) => `label.swatch:has(input[name="display-accent"][value="${name}"])`;
 const scheme = (page, value) => page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value }]);
+// Run in the service worker: what it gave Chrome for the toolbar, each as { path } or, per size, a
+// few of the pixels it drew (RGBA).
+function iconsGiven() {
+  return globalThis.__icons.map((details) => (details.path ? { path: details.path } : Object.fromEntries(
+    Object.entries(details.imageData).map(([size, image]) => {
+      const at = (x, y) => {
+        const i = (Math.floor(y * image.height) * image.width + Math.floor(x * image.width)) * 4;
+        return [...image.data.slice(i, i + 4)];
+      };
+      return [size, { width: image.width, height: image.height, corner: at(0, 0), tile: at(0.5, 0.04), sheet: at(0.75, 0.2) }];
+    }),
+  )));
+}
 const savedAccent = (page) => page.evaluate(async () => (await chrome.storage.local.get('settings')).settings.display?.accent);
 
 const server = await startServer({ '/article.html': { body: ARTICLE } });
@@ -60,28 +74,17 @@ try {
   const popup = await open('popup.html', 'popup');
   const reader = await open('reader.html', 'reader');
 
-  // The service worker's calls to chrome.action.setIcon, where its console can be reached (not on 116).
-  const target = await browser.waitForTarget((t) => t.type() === 'service_worker' && t.url().endsWith('/background.js'));
-  const reach = async () => {
-    const worker = await target.worker();
-    await worker.evaluate(() => {
-      globalThis.__icons = [];
-      const setIcon = chrome.action.setIcon.bind(chrome.action);
-      chrome.action.setIcon = (details) => {
-        globalThis.__icons.push(details);
-        return setIcon(details);
-      };
-    });
-    return worker;
-  };
-  const worker = await Promise.race([reach(), wait(5000).then(() => null)]).catch(() => null);
-  // What the worker gave Chrome, each as { path } or, per size, a few of its pixels (RGBA).
-  const icons = () => worker.evaluate(() => globalThis.__icons.map((details) => (details.path ? { path: details.path } : Object.fromEntries(
-    Object.entries(details.imageData).map(([size, image]) => {
-      const at = (x, y) => [...image.data.slice((Math.floor(y * image.height) * image.width + Math.floor(x * image.width)) * 4, (Math.floor(y * image.height) * image.width + Math.floor(x * image.width)) * 4 + 4)];
-      return [size, { width: image.width, height: image.height, corner: at(0, 0), tile: at(0.5, 0.04), sheet: at(0.75, 0.2) }];
-    }),
-  ))));
+  // The service worker's calls to chrome.action.setIcon are kept, to see what it hands Chrome.
+  const inWorker = (expression) => evaluateInWorker(browser, expression, { wake: settings });
+  await inWorker(`(() => {
+    globalThis.__icons = [];
+    const setIcon = chrome.action.setIcon.bind(chrome.action);
+    chrome.action.setIcon = (details) => {
+      globalThis.__icons.push(details);
+      return setIcon(details);
+    };
+  })()`);
+  const icons = () => inWorker(`(${iconsGiven})()`);
 
   // Reading on a web page, paused, so the player is there to look at.
   const article = await browser.newPage();
@@ -156,17 +159,15 @@ try {
     assert.ok(!(await article.evaluate(() => [...document.querySelectorAll('style')].some((style) => style.textContent.includes('--green')))), "nothing of it in the page's own styles");
 
     // The toolbar icon the worker drew.
-    if (worker) {
-      const drawn = (await until(async () => ((await icons()).length ? icons() : null), 'the worker drawing the icon')).at(-1);
-      assert.deepEqual(Object.keys(drawn), ['16', '32']);
-      for (const [size, image] of Object.entries(drawn)) {
-        assert.deepEqual([image.width, image.height], [Number(size), Number(size)]);
-        assert.equal(image.corner[3], 0, 'the corner is clear (a rounded tile)');
-        assert.ok(near(image.tile.slice(0, 3), [0x1a, 0x19, 0x17]) && image.tile[3] === 255, `the tile is ink at ${size} px (${image.tile})`);
-        assert.ok(near(image.sheet.slice(0, 3), colour) && image.sheet[3] === 255, `the page is ${name} at ${size} px (${image.sheet})`);
-      }
+    const drawn = (await until(async () => ((await icons()).length ? icons() : null), 'the worker drawing the icon')).at(-1);
+    assert.deepEqual(Object.keys(drawn), ['16', '32']);
+    for (const [size, image] of Object.entries(drawn)) {
+      assert.deepEqual([image.width, image.height], [Number(size), Number(size)]);
+      assert.equal(image.corner[3], 0, 'the corner is clear (a rounded tile)');
+      assert.ok(near(image.tile.slice(0, 3), [0x1a, 0x19, 0x17]) && image.tile[3] === 255, `the tile is ink at ${size} px (${image.tile})`);
+      assert.ok(near(image.sheet.slice(0, 3), colour) && image.sheet[3] === 255, `the page is ${name} at ${size} px (${image.sheet})`);
     }
-    console.log(`${name}: settings, popup, reader view, logo${worker ? ', player and toolbar icon' : ' and player'} follow`);
+    console.log(`${name}: settings, popup, reader view, logo, player and toolbar icon follow`);
   }
 
   // A settings page opened afresh starts in the colour (remembered by the page, then the settings).
@@ -186,25 +187,8 @@ try {
   assert.equal(await settings.evaluate(() => localStorage.getItem('tellry.accent')), null);
   const shot = await player();
   assert.ok(count(shot, GREEN) > 200 && count(shot, rgb(ACCENTS.graphite.base)) === 0, 'the player is green again');
-  if (worker) assert.deepEqual((await icons()).at(-1), { path: { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' } }, 'the packaged toolbar icon again');
-  console.log(`Green again: the pages${worker ? ', the player and the toolbar icon' : ' and the player'} are as packaged`);
-
-  // Where the worker can't be reached (Chrome 116): what it uses to draw is there, and Chrome takes
-  // an icon drawn that way.
-  if (!worker) {
-    const drawn = await settings.evaluate(async () => {
-      const canvas = new OffscreenCanvas(32, 32);
-      const ctx = canvas.getContext('2d');
-      ctx.beginPath();
-      ctx.roundRect(0, 0, 32, 32, 8);
-      ctx.fill();
-      await chrome.action.setIcon({ imageData: { 32: ctx.getImageData(0, 0, 32, 32) } });
-      await chrome.action.setIcon({ path: { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' } });
-      return true;
-    });
-    assert.equal(drawn, true);
-    console.log("The worker's console can't be reached on this Chrome: a drawn icon is accepted (OffscreenCanvas, roundRect, setIcon)");
-  }
+  assert.deepEqual((await icons()).at(-1), { path: { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' } }, 'the packaged toolbar icon again');
+  console.log('Green again: the pages, the player and the toolbar icon are as packaged');
 
   assert.deepEqual(problems, [], 'no page errors');
   console.log('OK');
