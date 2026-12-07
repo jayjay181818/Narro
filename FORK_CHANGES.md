@@ -36,6 +36,21 @@ API keys can go to Chrome sync, but only as a keys file: encrypted on the comput
 passphrase of at least 12 characters (longer than a file needs, since the copy sits in Google's
 servers), written when asked and taken when asked. The key vault itself is unchanged.
 
+### Theme colour (unreleased)
+
+**Display** has a theme colour: green (the default), teal, blue, purple, pink or graphite. It
+colours what is on or active in the popup, the settings, the reader view and the player on the
+page, and the logo. The setting holds only the name of a choice (`display.accent`); the colours
+come from one table (`src/accent-colours.js`), each checked for contrast in the tests, so nothing
+stored reaches a style sheet as it was stored. With green nothing is added anywhere: the pages,
+the player and the icons are the packaged ones.
+
+The toolbar icon is drawn in the colour by the service worker (`chrome.action.setIcon`), each time
+it starts and whenever the colour changes, because Chrome forgets a drawn icon when the browser
+restarts or the extension updates. The icon on the extensions page and in the store is the
+packaged file and stays green. The highlight colours, the usage chart and the site keep their own
+colours.
+
 ### Reader view, PDFs, word following, queue and MP3s in 2.0
 
 The reader view extracts article or PDF text and displays it with adjustable type and spacing. On supported pages the player can mark the current word, tint the paragraph and show a reading ruler. The queue stores pages in reading order on this device and identifies pages that need site access.

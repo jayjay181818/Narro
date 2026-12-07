@@ -8,6 +8,7 @@ import { displayOf, readerOf, readerStyle, READER_LETTERS, READER_SIZE, READER_S
 import { READER_DOC_PREFIX, isReaderDocId, readerDocId, readerDocOf, renderDoc } from './reader-doc.js';
 import { setUpPdf } from './reader-pdf.js';
 import { READER_STATE_KEY } from './reader-state.js';
+import { followAccent } from './accent.js';
 
 const $ = (selector) => document.querySelector(selector);
 const article = $('#reader-article');
@@ -86,6 +87,8 @@ $('#reader-options').addEventListener('keydown', (event) => {
 
 showReader(reader);
 getSettings().then((settings) => showReader(settings.display.reader), () => {});
+// The reader view in Tellry's theme colour (its player follows it by itself, as on any page).
+followAccent({ surface: 'reader', getSettings });
 
 // Changed in another reader tab (or on the settings page): followed, unless a choice here is
 // still to be saved.

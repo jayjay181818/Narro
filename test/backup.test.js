@@ -192,13 +192,14 @@ test('every preference on the list has a check that refuses a wrong type', () =>
 test('how the page looks while it is read travels as Tellry\'s own choices; what was read or made never does', () => {
   const settings = structuredClone(DEFAULT_SETTINGS);
   settings.highlightWords = true;
-  settings.display = { ...settings.display, sentence: 'green', word: 'orange', dim: true, reader: { ...settings.display.reader, font: 'dyslexic', size: 150, spacing: 1.8, letters: 0.06, tint: 'dark' } };
+  settings.display = { ...settings.display, sentence: 'green', word: 'orange', dim: true, accent: 'purple', reader: { ...settings.display.reader, font: 'dyslexic', size: 150, spacing: 1.8, letters: 0.06, tint: 'dark' } };
   const synced = readPreferences(settings, 'sync');
   assert.deepEqual(
     Object.fromEntries(Object.entries(synced).filter(([path]) => path === 'highlightWords' || path.startsWith('display.'))),
     {
       highlightWords: true, 'display.sentence': 'green', 'display.paragraph': 'match', 'display.word': 'orange', 'display.dim': true, 'display.ruler': false,
       'display.reader.font': 'dyslexic', 'display.reader.size': 150, 'display.reader.spacing': 1.8, 'display.reader.letters': 0.06, 'display.reader.width': 'medium', 'display.reader.tint': 'dark',
+      'display.accent': 'purple',
     },
   );
   // Back on another computer: only a choice Tellry has, on one of its steps.

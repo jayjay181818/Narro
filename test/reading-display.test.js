@@ -46,7 +46,11 @@ test('display settings: the defaults for anything missing or not understood', ()
   assert.deepEqual(DISPLAY_DEFAULTS, {
     sentence: 'yellow', paragraph: 'match', word: 'underline', dim: false, ruler: false,
     reader: { font: 'hyperlegible', size: 120, spacing: 1.6, letters: 0, width: 'medium', tint: 'none' },
+    accent: 'green',
   });
+  assert.equal(displayOf({ accent: 'blue' }).accent, 'blue');
+  assert.equal(displayOf({ accent: '#ff0000' }).accent, 'green', 'a theme colour is one of Tellry\'s names, never a colour as typed');
+  assert.equal(displayOf({ accent: 'constructor' }).accent, 'green');
   assert.deepEqual(displayOf(), DISPLAY_DEFAULTS);
   assert.deepEqual(displayOf(null), DISPLAY_DEFAULTS);
   assert.deepEqual(displayOf('words'), DISPLAY_DEFAULTS);

@@ -37,6 +37,13 @@
 .sw-w-green { background: #5ecf80; }
 .sw-w-blue { background: #7ab2ff; }
 .sw-w-pink { background: #ff8cba; }
+/* Tellry's theme colours (accent-colours.js ACCENTS, each one's base). */
+.sw-a-green { background: #4fb56e; }
+.sw-a-teal { background: #2fb8ac; }
+.sw-a-blue { background: #5b9ff0; }
+.sw-a-purple { background: #a18bf5; }
+.sw-a-pink { background: #f07ab0; }
+.sw-a-graphite { background: #9aa3ad; }
 @media (forced-colors: active) {
   .swatch:has(input:checked) { border: 2px solid Highlight; }
   .sw { forced-color-adjust: none; }
