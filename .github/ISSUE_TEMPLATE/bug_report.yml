@@ -13,7 +13,7 @@ body:
     attributes:
       label: Narro version
       description: On `chrome://extensions` (or your browser's extensions page), on Narro's card.
-      placeholder: "2.0.1"
+      placeholder: "2.1.0"
     validations:
       required: true
 
