@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { synthesize, cacheKey, serverMessage, hideKey } from '../src/engines.js';
+import { failureReason } from '../src/fallback.js';
 
 // Records requests and answers with a fixed response.
 function fakeFetch(respond) {
@@ -472,7 +473,7 @@ test("errors carry Narro's code, the HTTP status and a time-out flag; never a co
   await assert.rejects(withClock(t, () => synthesize(openai, 'Hello.')), (error) => error.code === 'network');
 
   fakeFetch(() => new Response(JSON.stringify({ detail: "Voice 'af_nobody' not found" }), { status: 400 }));
-  await assert.rejects(synthesize(localServer(), 'Hello.'), (error) => error.status === 400 && error.code === undefined);
+  await assert.rejects(synthesize(localServer({ voice: 'af_nobody' }), 'Hello.'), (error) => error.status === 400 && error.code === undefined);
 });
 
 test('OpenAI Realtime: the error event becomes one of Narro’s codes', async () => {
@@ -592,4 +593,81 @@ test('Usage: a Realtime session that drops after sending audio reports the audio
   } finally {
     ws.restore();
   }
+});
+
+// --- Local server: voice blends -------------------------------------------------------------------
+
+test('Local server: a blend goes written as the saved server joins voices; anything else as it is', async () => {
+  for (const [voice, blend, sent] of [
+    ['af_bella+af_sky', 'comma', 'af_bella,af_sky'],
+    ['af_bella,af_sky', 'plus', 'af_bella+af_sky'],
+    ['af_bella+af_sky', '', 'af_bella+af_sky'],
+    ['af_bella+af_sky', undefined, 'af_bella+af_sky'],
+    ['af_heart', 'comma', 'af_heart'],
+  ]) {
+    const calls = fakeFetch(() => mp3());
+    await synthesize(localServer({ voice, blend }), 'Hello.');
+    assert.equal(calls[0].body.voice, sent, `${voice} (${blend})`);
+  }
+});
+
+test("Local server: a blend it turns down is 'voice-blend', so the player can say what to change; nothing else is", async (t) => {
+  // Servers no test here has had speech from: a blend another test read with isn't one it turns down.
+  const localai = (overrides) => localServer({ baseUrl: 'http://localai.test:8080/v1', ...overrides });
+  // LocalAI, given a + blend: a 500, tried again as any 500 is.
+  fakeFetch(() => new Response(JSON.stringify({ error: { code: 500, message: 'Entry Not Found' } }), { status: 500 }));
+  await assert.rejects(withClock(t, () => synthesize(localai(), 'Hello.')), (error) => error.status === 500 && error.code === 'voice-blend');
+  // Kokoro-FastAPI, given a comma blend: a 400.
+  fakeFetch(() => new Response(JSON.stringify({ detail: "Voice 'af_bella,af_sky' not found" }), { status: 400 }));
+  await assert.rejects(synthesize(localServer({ baseUrl: 'http://fastapi.test:8880/v1', voice: 'af_bella,af_sky' }), 'Hello.'), (error) => error.code === 'voice-blend');
+  // Not about a blend: a single voice, a key turned down.
+  fakeFetch(() => new Response(JSON.stringify({ detail: 'Internal error' }), { status: 500 }));
+  await assert.rejects(withClock(t, () => synthesize(localai({ voice: 'af_heart' }), 'Hello.')), (error) => error.status === 500 && error.code === undefined);
+  fakeFetch(() => new Response(JSON.stringify({ detail: 'Invalid API key' }), { status: 401 }));
+  await assert.rejects(synthesize(localai(), 'Hello.'), (error) => error.status === 401 && error.code === undefined);
+});
+
+test('Local server: the voice on the wire is the blend written as the server writes blends', async () => {
+  const sent = async (overrides) => {
+    const calls = fakeFetch(() => mp3());
+    await synthesize(localServer({ baseUrl: 'http://wire.test:8880/v1', ...overrides }), 'Hello.');
+    return calls[0].body.voice;
+  };
+  assert.equal(await sent({}), 'af_bella+af_sky', 'none chosen: as written');
+  assert.equal(await sent({ blend: 'comma' }), 'af_bella,af_sky');
+  assert.equal(await sent({ blend: 'comma', voice: 'af_bella(2)+af_sky(1)' }), 'af_bella,af_bella,af_sky');
+  assert.equal(await sent({ blend: 'plus', voice: 'af_heart,af_heart,bf_emma' }), 'af_heart(2)+bf_emma(1)');
+  assert.equal(await sent({ blend: 'comma', voice: 'af_heart' }), 'af_heart', 'one voice is never changed');
+  assert.equal(await sent({ blend: 'nonsense', voice: 'a+b' }), 'a+b', "a way that isn't known: as written");
+});
+
+test("Local server: a blend Narro wouldn't write another way isn't blamed", async () => {
+  fakeFetch(() => new Response(JSON.stringify({ detail: 'Bad voice' }), { status: 400 }));
+  for (const voice of ['af_bella(0)+af_sky', 'af_bella+af_sky,am_adam']) {
+    await assert.rejects(synthesize(localServer({ baseUrl: 'http://odd.test:8880/v1', voice }), 'Hello.'), (error) => error.status === 400 && error.code === undefined, voice);
+  }
+});
+
+test('Local server: a blend that has already been read with is not blamed when the server fails later', async (t) => {
+  const server = localServer({ baseUrl: 'http://flaky.test:8880/v1', voice: 'af_bella(2)+af_sky' });
+  fakeFetch(() => mp3());
+  await synthesize(server, 'Hello.');
+  fakeFetch(() => new Response(JSON.stringify({ detail: 'CUDA out of memory' }), { status: 500 }));
+  await assert.rejects(withClock(t, () => synthesize(server, 'Hello.')), (error) => {
+    assert.equal(error.status, 500);
+    assert.equal(error.code, undefined, 'a problem on its side, so a backup voice may read on');
+    assert.equal(failureReason({ code: error.code, status: error.status }, { engine: 'localServer' }), 'server');
+    return true;
+  });
+  // The same blend on another model, or written another way, hasn't been read with.
+  fakeFetch(() => new Response(JSON.stringify({ detail: 'Not found' }), { status: 404 }));
+  await assert.rejects(synthesize({ ...server, localServer: { ...server.localServer, model: 'kokoro-v1.1' } }, 'Hello.'), (error) => error.code === 'voice-blend');
+  await assert.rejects(synthesize({ ...server, localServer: { ...server.localServer, blend: 'comma' } }, 'Hello.'), (error) => error.code === 'voice-blend');
+});
+
+test('the clip cache key follows the blend style; a server without one keeps the keys it had', () => {
+  const key = cacheKey(localServer());
+  assert.equal(key, `localServer|${JSON.stringify({ baseUrl: 'http://localhost:8880/v1/', model: 'kokoro', voice: 'af_bella+af_sky' })}`);
+  assert.equal(cacheKey(localServer({ blend: '' })), key);
+  assert.notEqual(cacheKey(localServer({ blend: 'comma' })), key);
 });

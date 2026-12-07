@@ -284,7 +284,9 @@ export function looserPreferences(settings, values, { agreed = [] } = {}) {
 export const MAX_SERVERS = 50;
 
 /**
- * A saved server, checked, without its key: { id, name, baseUrl, model, voice, voices }, or null.
+ * A saved server, checked, without its key: { id, name, baseUrl, model, voice, voices, blend? }, or
+ * null. `blend` only when set; an unknown style (from a newer Narro, say) is left out, so blends go
+ * as written.
  * The address is as serverAddress gives it (local-profiles.js): no user name, password, query or
  * fragment. `changed` (the second value) says the address lost some of those on the way.
  */
@@ -300,6 +302,7 @@ export function checkServer(raw) {
     model: field(raw.model, name()),
     voice: field(raw.voice, name()),
     voices: field(raw.voices, text(4000)),
+    ...(raw.blend === 'plus' || raw.blend === 'comma' ? { blend: raw.blend } : {}),
   };
   if (Object.values(server).some((value) => value === undefined)) return [null, false];
   return [server, address !== '' && hasSecretParts(raw.baseUrl)];
@@ -391,6 +394,12 @@ export function applyServers(settings, { profiles, active }, { replace = false }
   const chosen = merged.find((p) => p.id === active) ?? merged.find((p) => p.id === settings.activeLocalProfile) ?? merged[0];
   settings.localServerProfiles = merged;
   settings.activeLocalProfile = chosen.id;
-  settings.localServer = { baseUrl: chosen.baseUrl, model: chosen.model, voices: chosen.voices, voice: chosen.voice };
+  // Voice blends only when set, or when the server in use already had one: settings saved before it
+  // existed, restored as they were, are unchanged.
+  const hadBlend = Object.hasOwn(settings.localServer ?? {}, 'blend');
+  settings.localServer = {
+    baseUrl: chosen.baseUrl, model: chosen.model, voices: chosen.voices, voice: chosen.voice,
+    ...(chosen.blend || hadBlend ? { blend: chosen.blend || '' } : {}),
+  };
   return JSON.stringify([settings.localServerProfiles, settings.activeLocalProfile, settings.localServer]) !== before;
 }

@@ -60,7 +60,11 @@ export function normaliseFallbacks(list) {
  * facts about the failure only, as the player gets them (diagnostics.js): `code`, `status`,
  * `timedOut`, and `cancelled` for a stop. Never a server's wording. `engine`: the voice that failed;
  * `online`: navigator.onLine. Reasons: 'offline', 'unreachable', 'no-key', 'auth', 'credit',
- * 'rate-limit', 'server', 'unavailable'. Locked keys: null here; the background decides.
+ * 'rate-limit', 'server', 'unavailable', 'blend'. Locked keys: null here; the background decides.
+ *
+ * A voice blend a local server turned down ('voice-blend', engines.js) is put right by a setting, so
+ * the player's card says how, rather than a backup hiding it; but after a 500, which a server that is
+ * failing gives too, a backup may read on ('blend'), and its card says what to check.
  *
  * The spending limit (spending.js): a paid voice held back at the limit ('budget'), or because the
  * limit couldn't be checked ('budget-unchecked'), goes to a backup only when the reader chose that
@@ -68,6 +72,7 @@ export function normaliseFallbacks(list) {
  */
 export function failureReason({ code, status, timedOut, cancelled } = {}, { engine, online = true, whenReached } = {}) {
   if (cancelled) return null; // stopped or moved on: never a backup
+  if (code === 'voice-blend') return status === 500 ? 'blend' : null;
   if (code === 'budget-reached' || code === 'budget-unavailable') {
     if (whenReached !== 'fallback') return null;
     return code === 'budget-reached' ? 'budget' : 'budget-unchecked';
@@ -82,7 +87,8 @@ const freeOnly = (canUse) => (voice) => (costTier(voice) === 'free' ? canUse(voi
 const usableFor = (reason, canUse) => (BUDGET_REASONS.has(reason) ? freeOnly(canUse) : canUse);
 
 // The problem categories (diagnostics.js) a backup voice can get past. Not a request the voice
-// turned down, audio that won't play, keys locked or unreadable, or what isn't known.
+// turned down (a setting to change; for a voice blend, see failureReason), audio that won't play,
+// keys locked or unreadable, or what isn't known.
 const REASONS = {
   offline: 'offline',
   unreachable: 'unreachable',
@@ -123,6 +129,7 @@ const WHY = {
   'rate-limit': (name) => `${name} is limiting requests`,
   server: (name) => `${name} is having problems`,
   unavailable: (name) => `${name} couldn't start`,
+  blend: (name) => `${name} may not take this voice blend`,
   locked: () => 'keys are locked',
   budget: () => "this month's spending limit is reached",
   'budget-unchecked': () => "Narro couldn't check the spending limit",
@@ -175,11 +182,16 @@ export function fallbackCard({ from, to, main, reason, goBack, mainCost }) {
     };
   }
   const body = `Reading carries on with ${to}, and ${(UNTIL[goBack] || UNTIL.page)(main || 'your voice')}.`;
-  const actions = [
-    { action: 'ok', label: 'OK' },
-    goBack === 'manual' ? { action: 'main-voice', label: `Back to ${main || 'your voice'}` } : { action: 'fallback-stay', label: `Stay with ${to}` },
-    { action: 'fallback-settings', label: 'Fallback settings' },
-  ];
+  const back = goBack === 'manual' ? { action: 'main-voice', label: `Back to ${main || 'your voice'}` } : { action: 'fallback-stay', label: `Stay with ${to}` };
+  if (reason === 'blend') {
+    // A 500 for a blend: the server may be failing, or may write blends the other way (engines.js).
+    return {
+      title,
+      body: `${body} ${main || 'Your server'} may be having problems of its own, or may join the voices in a blend another way: check Voice blends under Voices in Settings, then press Test server.`,
+      actions: [{ action: 'ok', label: 'OK' }, { action: 'voice-settings', label: 'Check voice blends in settings' }, back],
+    };
+  }
+  const actions = [{ action: 'ok', label: 'OK' }, back, { action: 'fallback-settings', label: 'Fallback settings' }];
   return { title, body, actions };
 }
 

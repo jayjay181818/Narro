@@ -285,6 +285,27 @@ the same server with different models, can be saved and switched between with th
 the settings page, checks the server and plays a sample. To try the settings without a real server,
 run `node scripts/mock-speech-server.mjs` and use `http://127.0.0.1:8880/v1`.
 
+### Blends of voices on a local server
+
+A blend of voices is one name in the Voices list, and servers write blends in one of two ways:
+
+- [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI) joins the voices with `+` and takes
+  weights: `af_bella+af_sky`, or `af_bella(2)+af_sky` for twice as much of the first.
+- Servers built on the Kokoro library, such as [LocalAI](https://localai.io), join them with commas
+  and mix them evenly, so a voice named twice counts twice. Commas also separate the names in the
+  Voices list, so put such a blend in square brackets or double quotes: `[af_bella,af_sky]` or
+  `"af_bella,af_sky"`. The brackets or quotes aren't sent.
+
+Once a blend is listed or chosen, **Voice blends** appears under Voice. Set it to how the server
+joins voices, and Narro rewrites a blend written the other way before sending it, keeping its
+proportions (with commas, as closely as whole numbers allow): `af_bella(2)+af_sky` goes to LocalAI
+as `af_bella,af_bella,af_sky`. Each saved server keeps its own setting. If a server turns a blend
+down, **Test server** offers to try the other way and test again, and sets **Voice blends** only if
+that works. The player's card says the server may write blends the other way and opens Voices in
+Settings. A server's error 500 can also mean it's failing, so after one a backup voice still reads
+on if you've set one, and its card says what to check. To try both kinds of server, run the mock
+with `--blends comma` for LocalAI's way.
+
 ## Development
 
 ```sh

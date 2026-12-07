@@ -193,7 +193,23 @@ The Local server engine had a free-text Voice box with suggestions only from ser
 as an error after reading started, and a model the server didn't list couldn't be chosen.
 
 - **Voices**: a new field for the server's voice names, separated by commas. A blend such as
-  `af_bella+af_sky` is one name.
+  `af_bella+af_sky` is one name, and so is a name in square brackets or double quotes, commas and
+  all: `[af_bella,af_sky]`, as servers built on the Kokoro library (LocalAI, say) write a blend
+  ([issue #1](https://github.com/swrdfish/Narro/issues/1)).
+- **Voice blends** (2.1): each saved server can say how it joins the voices in a blend, with `+`
+  (Kokoro-FastAPI) or with commas (the Kokoro library), and a blend written the other way is
+  rewritten on the way out (`local-server.js` `serverVoice`): weights become repeats for commas (at
+  most 10 of a voice), and repeats become exact weights for `+`. A weight that isn't a number above
+  nothing leaves the voice as written. It shows once a blend is listed or chosen, and is kept with
+  the server only when set, as its cost is. A server that answers a blend Narro could write the
+  other way with HTTP 400, 404, 422 or 500 gives the error Narro's own code `voice-blend`, decided
+  from the voice sent and the status, never the server's words, unless that server has already
+  spoken with that blend since Narro started. Test server then offers the other way in one click,
+  trying it without saving it, and sets it only if the server reads with it; a test still under way
+  when another server is shown is dropped. The player's card opens Voices in Settings. After a 400,
+  404 or 422 no backup voice takes over for what is a setting to change; after a 500, which a
+  failing server gives too, a backup reads on (fallback reason `blend`) and its card says what to
+  check.
 - **Voice** is now a dropdown: the saved voice (if neither list has it, so it's never changed
   unasked), then your names, then any the server reports that you didn't type.
 - **Model** is a text box that suggests the server's models, so any name can be entered.
@@ -295,6 +311,9 @@ keys in the tests (`sk-test`, `sk-or-test`) are not real.
   against a mock server. The popup and the extension's permission prompt weren't exercised. What
   Kokoro-FastAPI's `/v1/audio/voices` returns, and the status and text it gives for an unknown
   voice, are assumed, not observed.
+- **Voice blends against LocalAI.** LocalAI's answer to a `+` blend (an HTTP 500 that it couldn't
+  download a voice file of that name) is taken from a user's report, and comma blends were checked
+  only against a stand-in that answers that way (`mock-speech-server.mjs --blends comma`).
 
 ## Adding a model or changing a price
 

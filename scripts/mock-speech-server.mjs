@@ -4,8 +4,11 @@
 //   GET  /v1/audio/voices  { voices: [...] }   (404 with --no-voices)
 //   POST /v1/audio/speech  a short WAV tone, or a FastAPI-style 400 for a voice it doesn't have, or
 //                          a 500 for an input `fail` picks (tests only)
+// A voice may be a blend of its voices, joined with + and weighted as Kokoro-FastAPI takes them
+// (af_heart(2)+af_sky). With --blends comma it takes blends as the Kokoro library does (LocalAI):
+// joined with commas; any other voice, a + blend included, is a 500 like LocalAI's.
 //
-//   node scripts/mock-speech-server.mjs [--port 8880] [--delay ms] [--key secret] [--no-voices]
+//   node scripts/mock-speech-server.mjs [--port 8880] [--delay ms] [--key secret] [--no-voices] [--blends comma]
 // --delay holds each speech request that long; --key makes every request need `Bearer secret`.
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
@@ -33,14 +36,24 @@ export function tone(seconds = 0.5, rate = 24000) {
   return buf;
 }
 
+// Whether `voice` is one of the mock's voices, or a blend of them written as `blends` says.
+function knownVoice(voice, blends) {
+  if (MOCK_VOICES.includes(voice)) return true;
+  const parts = blends === 'comma'
+    ? voice.split(',')
+    : voice.split('+').map((part) => part.replace(/\(\s*\d+(?:\.\d+)?\s*\)$/, ''));
+  return parts.length > 1 && parts.every((part) => MOCK_VOICES.includes(part.trim()));
+}
+
 /**
- * Starts the server and resolves with { url, requests, setFail, close }. `url` is its base URL
+ * Starts the server and resolves with { url, requests, blends, setFail, close }. `url` is its base URL
  * (…/v1), and `requests` records each request's method, path and Authorization header, and for
  * speech its input. `fail`: a status to answer speech requests with, after reading them (for
  * backup voices' tests), or a function of the text to be said that returns one (0 or false: answer
- * as usual; true: a 500); setFail changes it. `seconds`: how long each clip is.
+ * as usual; true: a 500); setFail changes it. `seconds`: how long each clip is. `blends`: 'plus'
+ * (Kokoro-FastAPI) or 'comma' (LocalAI), how a blend of voices is written.
  */
-export function startMockServer({ port = 0, delay = 0, key = '', voices = true, cors = true, fail = 0, seconds = 0.5 } = {}) {
+export function startMockServer({ port = 0, delay = 0, key = '', voices = true, cors = true, fail = 0, seconds = 0.5, blends = 'plus' } = {}) {
   const requests = [];
   const audio = tone(seconds);
   const server = http.createServer((req, res) => {
@@ -75,7 +88,11 @@ export function startMockServer({ port = 0, delay = 0, key = '', voices = true, 
         entry.input = typeof parsed?.input === 'string' ? parsed.input : undefined; // what was to be said
         entry.voice = typeof parsed?.voice === 'string' ? parsed.voice : undefined; // and in which voice
         if (!MOCK_MODELS.includes(parsed.model)) return json(400, { detail: `Model '${String(parsed.model)}' not found` });
-        if (!MOCK_VOICES.includes(parsed.voice)) return json(400, { detail: `Voice '${String(parsed.voice)}' not found` });
+        if (!knownVoice(String(parsed.voice), blends)) {
+          // LocalAI looks for a voice file of that name, and fails to download it.
+          if (blends === 'comma') return json(500, { error: { code: 500, message: `Entry Not Found for url: https://huggingface.co/hexgrad/Kokoro-82M/resolve/main/voices/${encodeURIComponent(String(parsed.voice))}.pt.`, type: '' } });
+          return json(400, { detail: `Voice '${String(parsed.voice)}' not found` });
+        }
         const failWith = typeof fail === 'function' ? fail(entry.input) : fail;
         if (failWith === true) return json(500, { detail: 'Internal Server Error' });
         if (failWith) return json(failWith, { detail: `Failing on purpose with ${failWith}` });
@@ -94,6 +111,7 @@ export function startMockServer({ port = 0, delay = 0, key = '', voices = true, 
       resolve({
         url: `http://127.0.0.1:${server.address().port}/v1`,
         requests,
+        blends,
         setFail: (f) => { fail = f; },
         close: () => new Promise((done) => { server.closeAllConnections(); server.close(done); }),
       });
@@ -112,6 +130,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     delay: Number(option('--delay', 0)),
     key: option('--key', ''),
     voices: !args.includes('--no-voices'),
+    blends: option('--blends', 'plus'),
   });
-  console.log(`Mock speech server at ${mock.url}  (models: ${MOCK_MODELS.join(', ')}; voices: ${MOCK_VOICES.join(', ')})`);
+  console.log(`Mock speech server at ${mock.url}  (models: ${MOCK_MODELS.join(', ')}; voices: ${MOCK_VOICES.join(', ')}; blends joined with ${mock.blends === 'comma' ? 'commas' : '+'})`);
 }

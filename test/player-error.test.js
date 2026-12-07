@@ -414,3 +414,22 @@ test("the server's words sit under a heading naming the voice", async () => {
     context.dom.window.close();
   }
 });
+
+test('a voice blend turned down: its card opens the Voices settings, where Voice blends is', async () => {
+  const context = fixture({ settings: { engine: 'localServer', localServer: { baseUrl: 'http://localhost:8880/v1', voice: 'af_heart+bf_emma' } } });
+  try {
+    await failWith(context, { message: 'Local server 500: error during TTS: …', code: 'voice-blend', status: 500 });
+    const root = context.root();
+    const button = root.querySelector('.actions [data-action="voice-settings"]');
+    assert.ok(button, 'the first action');
+    assert.equal(root.querySelector('.actions button'), button);
+    assert.equal(button.textContent, 'Check voice blends in settings');
+    assert.match(root.querySelector('.card').textContent, /couldn't read this voice blend/);
+    context.click(button);
+    assert.deepEqual(JSON.parse(JSON.stringify(context.messages.filter((m) => m.type === 'open-options'))), [{ type: 'open-options', section: 'voices' }]);
+    assert.ok(root.querySelector('.actions [data-action="free-voice"]'));
+  } finally {
+    context.message({ type: 'control', action: 'stop' });
+    context.dom.window.close();
+  }
+});

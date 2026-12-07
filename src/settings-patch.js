@@ -27,10 +27,12 @@
 
 import { settleServerCost } from './local-profiles.js';
 
-const SERVER_FIELDS = ['baseUrl', 'model', 'voices', 'voice'];
+const SERVER_FIELDS = ['baseUrl', 'model', 'voices', 'voice', 'blend'];
 const PROFILE_FIELDS = ['name', ...SERVER_FIELDS];
-// Kept only when set: a server never said to cost anything has neither.
 const COST_FIELDS = ['cost', 'costAt'];
+// A saved server's fields kept only when set: a server never said to cost anything has neither, and
+// one that sends blends as written has no blend style.
+const SPARSE_FIELDS = new Set(['blend', ...COST_FIELDS]);
 const SERVERS = new Set(['localServer', 'localServerProfiles', 'activeLocalProfile']);
 const UNSAFE = new Set(['__proto__', 'constructor', 'prototype', 'apiKey']);
 
@@ -93,8 +95,8 @@ export function settingsPatch(base, current) {
   for (const server of servers) {
     const was = baseServers.get(server.id);
     if (!was) {
-      const cost = Object.fromEntries(COST_FIELDS.filter((f) => text(server[f])).map((f) => [f, text(server[f])]));
-      adds.push({ op: 'add-server', server: { id: server.id, ...Object.fromEntries(PROFILE_FIELDS.map((f) => [f, text(server[f])])), ...cost } });
+      const fields = [...PROFILE_FIELDS, ...COST_FIELDS].filter((f) => !SPARSE_FIELDS.has(f) || text(server[f]));
+      adds.push({ op: 'add-server', server: { id: server.id, ...Object.fromEntries(fields.map((f) => [f, text(server[f])])) } });
       continue;
     }
     for (const field of [...PROFILE_FIELDS, ...COST_FIELDS]) {
@@ -154,8 +156,8 @@ export function applySettingsPatch(settings, patch) {
     if (!isObject(settings.localServer)) settings.localServer = {};
     for (const field of SERVER_FIELDS) settings.localServer[field] = text(server[field]);
   };
-  const setCost = (saved, field, value) => {
-    if (text(value)) saved[field] = text(value);
+  const setField = (saved, field, value) => {
+    if (text(value) || !SPARSE_FIELDS.has(field)) saved[field] = text(value);
     else delete saved[field];
   };
   for (const op of Array.isArray(patch) ? patch : []) {
@@ -165,7 +167,7 @@ export function applySettingsPatch(settings, patch) {
         // Settings from before saved servers, applied to settings with them: the saved server in use follows.
         if (op.path.length === 2 && op.path[0] === 'localServer' && SERVER_FIELDS.includes(op.path[1])) {
           const active = find(settings.activeLocalProfile);
-          if (active) active[op.path[1]] = text(op.value);
+          if (active) setField(active, op.path[1], op.value);
         }
         break;
       case 'unset':
@@ -179,17 +181,15 @@ export function applySettingsPatch(settings, patch) {
           saved = { id: server.id };
           servers().push(saved);
         }
-        for (const field of PROFILE_FIELDS) saved[field] = text(server[field]);
-        for (const field of COST_FIELDS) setCost(saved, field, server[field]);
+        for (const field of [...PROFILE_FIELDS, ...COST_FIELDS]) setField(saved, field, server[field]);
         if (saved.id === settings.activeLocalProfile) inUse(saved);
         break;
       }
       case 'edit-server': {
         const saved = find(op.id);
         if (!saved) break; // deleted elsewhere: stays deleted
-        if (COST_FIELDS.includes(op.field)) setCost(saved, op.field, op.value);
-        else if (!PROFILE_FIELDS.includes(op.field)) break;
-        else saved[op.field] = text(op.value);
+        if (!PROFILE_FIELDS.includes(op.field) && !COST_FIELDS.includes(op.field)) break;
+        setField(saved, op.field, op.value);
         if (op.id === settings.activeLocalProfile && SERVER_FIELDS.includes(op.field)) inUse(saved);
         break;
       }

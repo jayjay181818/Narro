@@ -6,7 +6,7 @@
 // While off, chrome.storage.sync is never read or written. When on, the synced copy is one item,
 // SYNC_ITEM, in chrome.storage.sync:
 //   { v: 1, rev: 12, at: 1796300000000, prefs: { 'path': value, … },
-//     servers?: { profiles: [{ id, name, baseUrl, model, voice, voices }] } }
+//     servers?: { profiles: [{ id, name, baseUrl, model, voice, voices, blend? }] } }
 // and this computer keeps, in chrome.storage.local under SYNC_STATE_KEY, whether sync is on (and for
 // servers), and the preferences and servers as last agreed (`base`, `baseServers`). Each reconcile
 // compares this computer's preferences and the synced ones with that base, setting by setting (the

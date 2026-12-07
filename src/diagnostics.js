@@ -16,7 +16,7 @@ import { ENGINES } from './settings.js';
 /** Every category a problem can fall into. */
 export const ERROR_CATEGORIES = [
   'keys-locked', 'keys-unreadable', 'key-missing', 'key-rejected', 'out-of-credit', 'rate-limited',
-  'offline', 'unreachable', 'timed-out', 'service-error', 'bad-request', 'voice-unavailable',
+  'offline', 'unreachable', 'timed-out', 'service-error', 'bad-request', 'voice-blend', 'voice-unavailable',
   'playback', 'no-text', 'kindle', 'disconnected', 'budget-reached', 'budget-unavailable', 'unknown',
 ];
 
@@ -35,6 +35,7 @@ const CODES = {
   timeout: 'timed-out',
   'bad-response': 'service-error',
   'bad-request': 'bad-request',
+  'voice-blend': 'voice-blend', // engines.js: a local server turned down a blend of voices
   'local-voice': 'voice-unavailable',
   playback: 'playback',
   'no-text': 'no-text',
@@ -100,7 +101,7 @@ export function freeVoiceFor(engine) {
 // Categories where another voice would help: the trouble is with this voice, not the page.
 const VOICE_TROUBLE = new Set([
   'keys-locked', 'keys-unreadable', 'key-missing', 'key-rejected', 'out-of-credit', 'rate-limited',
-  'offline', 'unreachable', 'timed-out', 'service-error', 'bad-request', 'voice-unavailable', 'unknown',
+  'offline', 'unreachable', 'timed-out', 'service-error', 'bad-request', 'voice-blend', 'voice-unavailable', 'unknown',
   'budget-reached', 'budget-unavailable',
 ]);
 
@@ -109,7 +110,8 @@ const FREE_VOICE_NAMES = { kokoro: 'Kokoro', system: 'the system voice' };
 /**
  * What the player shows for a problem: { tone, title, body, actions }. `tone` is 'error', 'lock'
  * or 'info'; `actions` lists { action, label } in order of usefulness, the first being the main
- * one. An action is 'retry', 'settings', 'usage-settings' (Usage & spend) or 'free-voice'. `name` is the voice's name for people, as
+ * one. An action is 'retry', 'settings', 'voice-settings' (the Voices section), 'usage-settings'
+ * (Usage & spend) or 'free-voice'. `name` is the voice's name for people, as
  * it reads mid-sentence ("OpenAI", "your server"). A free voice is offered only when one is (freeVoiceFor) and the voice
  * is at fault.
  */
@@ -119,6 +121,7 @@ export function recoveryFor(category, { engine, name = 'the voice', serverCost }
   const retry = { action: 'retry', label: 'Try again' };
   const settings = (label = 'Open settings') => ({ action: 'settings', label });
   const usage = { action: 'usage-settings', label: 'Open Usage & spend' };
+  const voiceSettings = (label) => ({ action: 'voice-settings', label });
   const switchFree = free ? { action: 'free-voice', label: `Switch to ${FREE_VOICE_NAMES[free]} (free)`, voice: free } : null;
   const advice = {
     'keys-locked': ['lock', 'Your API keys are locked', `Unlock them in Narro's settings, then press Try again to carry on from this sentence.`, [settings('Unlock in settings'), retry, switchFree]],
@@ -132,6 +135,8 @@ export function recoveryFor(category, { engine, name = 'the voice', serverCost }
     'timed-out': ['error', `${Name} didn't answer in time`, 'Narro waited and tried again. It may be busy or still loading; try again in a moment.', [retry, switchFree, settings()]],
     'service-error': ['error', `${Name} had a problem on its side`, 'This usually passes. Try again in a moment.', [retry, switchFree]],
     'bad-request': ['error', `${Name} couldn't read with these settings`, "It may not offer the chosen voice or model. Check them in Narro's settings.", [settings('Check voice settings'), switchFree, retry]],
+    // engines.js: a status that a blend written the other way gets, from a server that hasn't read with it.
+    'voice-blend': ['error', `${Name} couldn't read this voice blend`, 'It may join the voices in a blend another way: LocalAI and others built on the Kokoro library use commas, Kokoro-FastAPI uses +. Set Voice blends under Voices in Settings, then press Test server, or choose a single voice.', [voiceSettings('Check voice blends in settings'), retry, switchFree]],
     'voice-unavailable': ['error', `${Name} couldn't start`, "Its model may not have finished downloading, or this computer can't run it. Try again, or switch voice.", [retry, switchFree, settings()]],
     playback: ['error', "The audio couldn't play", 'Try again. If it keeps happening, restart the browser.', [retry]],
     'no-text': ['info', 'Nothing to read here', '', []],

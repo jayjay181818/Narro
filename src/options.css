@@ -104,6 +104,8 @@ body { background: var(--canvas); }
 .specs dd { margin: 0; }
 .server-test { display: grid; gap: 6px; }
 .server-test-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.test-hint { display: grid; gap: 8px; justify-items: start; padding: 9px 11px; font-size: 12.5px; background: var(--field); border: 1px solid var(--border); border-radius: 8px; }
+.test-hint p { margin: 0; }
 .model-idle { display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--border); }
 
 /* --- Reading --- */

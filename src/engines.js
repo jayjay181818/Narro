@@ -3,6 +3,7 @@ import { KITTEN_VOICES, isRealtimeModel, speechFields, OPENAI_REALTIME_VOICES, G
 import { alignWordTimings } from './word-timing.js';
 import { createLocalHost } from './local-host.js';
 import { kittenUpToDate } from './kitten2.js';
+import { isBlend, otherBlendStyle, serverVoice } from './local-server.js';
 
 // Cloud requests occasionally stall: no response, or audio that stops arriving partway. Without a
 // limit the sentence would wait forever (and stay cached as a pending request), so give up after
@@ -213,6 +214,42 @@ async function openaiSpeech(fields, text, label, options) { // options: { onStat
   return request(url, init, label, options);
 }
 
+// A local server that turns down a blend of voices may write blends the other way (local-server.js
+// serverVoice), so the error says so with a code of Narro's own, 'voice-blend', and the player and
+// Test server suggest the other form. Only Narro's own facts decide it, as diagnostics.js requires:
+// the voice it sent (a blend Narro could write the other way), the HTTP status, and whether that
+// server has already spoken with that blend since Narro started (then the error is about something
+// else, such as a server that is briefly failing), never the server's words. A 500 may still be an
+// outage, so a backup voice may read on after one (fallback.js 'blend').
+const BLEND_STATUSES = new Set([400, 404, 422, 500]);
+const SPOKEN_BLENDS = new Set(); // `${baseUrl}|${model}|${voice}` that made speech
+const MAX_SPOKEN_BLENDS = 100;
+const blendKey = ({ baseUrl, model }, voice) => `${baseUrl}|${model}|${voice}`;
+
+function blendSpoken(server, voice) {
+  if (!isBlend(voice)) return;
+  if (SPOKEN_BLENDS.size >= MAX_SPOKEN_BLENDS) SPOKEN_BLENDS.clear();
+  SPOKEN_BLENDS.add(blendKey(server, voice));
+}
+
+function blendTrouble(error, server, voice) {
+  if (error && typeof error === 'object' && !error.code && BLEND_STATUSES.has(error.status) && otherBlendStyle(voice)
+    && !SPOKEN_BLENDS.has(blendKey(server, voice))) error.code = 'voice-blend';
+  return error;
+}
+
+// Speech from a local server: its voice as the server writes a blend (its `blend` setting).
+async function localServerSpeech(server, text, options) {
+  const voice = serverVoice(server.voice, server.blend);
+  try {
+    const audio = await openaiSpeech({ ...server, voice, instructions: '' }, text, 'Local server', { ...options, timeouts: LOCAL_SERVER_TIMEOUTS });
+    blendSpoken(server, voice);
+    return audio;
+  } catch (error) {
+    throw blendTrouble(error, server, voice);
+  }
+}
+
 // --- Testing a local server (the settings page's Test button) -------------------------------------
 
 export const TEST_SENTENCE = 'This is a test of your speech server.';
@@ -250,9 +287,16 @@ export async function testSpeech(fields, { signal, onStage, timeouts = LOCAL_SER
   }
 
   onStage?.('speaking');
-  const [speechUrl, init] = speechRequest({ ...fields, baseUrl: base, instructions: '' }, TEST_SENTENCE);
-  const audio = await requestOnce(speechUrl, init, label, 'blob', timeouts, signal);
+  const voice = serverVoice(fields.voice, fields.blend);
+  const [speechUrl, init] = speechRequest({ ...fields, voice, baseUrl: base, instructions: '' }, TEST_SENTENCE);
+  let audio;
+  try {
+    audio = await requestOnce(speechUrl, init, label, 'blob', timeouts, signal);
+  } catch (error) {
+    throw blendTrouble(error, fields, voice);
+  }
   if (!audio.size) throw new Error(`${label}: the server answered, but sent no audio.`);
+  blendSpoken(fields, voice);
   return audio;
 }
 
@@ -585,9 +629,8 @@ export async function synthesize(settings, text, { onStatus, signal, onAttemptFa
       if (isRealtimeModel(s.model)) return openaiRealtimeSpeech(s, text, 'OpenAI', options);
       return openaiSpeech({ ...s, baseUrl: OPENAI_API }, text, 'OpenAI', options);
     }
-    case 'localServer': {
-      return openaiSpeech({ ...settings.localServer, instructions: '' }, text, 'Local server', { ...options, timeouts: LOCAL_SERVER_TIMEOUTS });
-    }
+    case 'localServer':
+      return localServerSpeech(settings.localServer, text, options);
     case 'elevenlabs':
       return elevenlabsSpeech(settings.elevenlabs, text, { ...options, alignment, lang });
     case 'openrouter': {
