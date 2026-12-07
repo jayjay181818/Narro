@@ -13,7 +13,7 @@ describes which behaviours still need a real account.
 
 ## Summary
 
-### A name of its own: Tellry (unreleased)
+### A name of its own: Tellry, in 2.2
 
 The fork had kept the original's name, Narro, and the original is listed on the Chrome Web Store
 under it. To be listed too without the two being mistaken for each other, the fork is now Tellry.
@@ -22,7 +22,7 @@ the release files (`tellry-<version>.zip`). Everything kept in the browser keeps
 (`narroPrefs`, `narro-secrets` and so on), so an update keeps settings, keys, usage and reading
 positions, and the credit to Narro and its author stays in the licence, the README and the site.
 
-### Usage and API keys across computers (unreleased)
+### Usage and API keys across computers in 2.2
 
 Each computer still counts only its own speech. Other computers' counts arrive whole, as a copy
 of one computer's counts at one moment, from a usage file or from Chrome sync. They're kept apart
@@ -36,7 +36,7 @@ API keys can go to Chrome sync, but only as a keys file: encrypted on the comput
 passphrase of at least 12 characters (longer than a file needs, since the copy sits in Google's
 servers), written when asked and taken when asked. The key vault itself is unchanged.
 
-### Theme colour (unreleased)
+### Theme colour in 2.2
 
 **Display** has a theme colour: green (the default), teal, blue, purple, pink or graphite. It
 colours what is on or active in the popup, the settings, the reader view and the player on the

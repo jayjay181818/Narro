@@ -32,15 +32,23 @@ No account, no API key, and the text never leaves your computer. Each model down
 • Supertonic 2: 10 voices in English, Spanish, French, Portuguese and Korean (263 MB).
 • Piper: voices in many languages, including German, French, Spanish, Italian, Portuguese and Hindi (63–121 MB per voice).
 • Kitten TTS 2: small, quick voices in several languages.
-They use about 700 MB to 1 GB of memory while reading. Kokoro and Supertonic use your graphics card through WebGPU when it's available. The settings show the exact download and memory for your choice.
+They use about 500 MB to 1 GB of memory while reading. Kokoro and Supertonic use your graphics card through WebGPU when it's available. The settings show the exact download and memory for your choice.
 
 CLOUD VOICES, WITH YOUR OWN KEY
-• OpenAI, including gpt-4o-mini-tts with style instructions such as "calm audiobook narration".
+• OpenAI's speech models, with style instructions such as "calm audiobook narration".
 • ElevenLabs, with the voices in your own library.
 • Google Gemini text-to-speech voices.
 • OpenRouter: one key for speech models from many providers.
 • Or any OpenAI-compatible speech server on your own computer, such as Kokoro-FastAPI.
 • Your computer's built-in system voices work too (some are online voices, marked as such).
+
+MORE WAYS TO READ
+• Reader view: open an article or a text-based PDF as clean text, and set the typeface, size, spacing and line length. Atkinson Hyperlegible and OpenDyslexic are included.
+• Reading queue: add pages and links, then hear them in order. Chrome asks for access to each site the first time.
+• Follow each word as it's spoken, dim the rest of the page or add a reading ruler, and choose the highlight colours.
+• Save as audio: make an MP3 of an article with the voice you chose, after seeing what it will cost.
+• Usage and a monthly spending limit for paid voices, kept on your computer.
+• A theme colour for Tellry's own controls, player and toolbar icon.
 
 KINDLE CLOUD READER
 Tellry can read the book page you have open in Kindle Cloud Reader: it recognises the text on your computer, reads it with your chosen voice and turns to the next page. It never saves, copies or exports book text. English only for now. Tellry is not affiliated with or endorsed by Amazon.

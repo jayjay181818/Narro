@@ -4,7 +4,7 @@ What changed in each version of Tellry, a fork of [Narro](https://github.com/swr
 to 1.3.1 are the original project's; see its releases for those. [FORK_CHANGES.md](FORK_CHANGES.md)
 explains the fork's changes in more depth.
 
-## Unreleased
+## 2.2.0 (7 December 2026)
 
 - This fork is now **Tellry**, so it can be listed on the Chrome Web Store without being mistaken for the original Narro, which is listed there already. Updating a copy you already have keeps your settings, keys, usage and reading positions. A copy installed from the Chrome Web Store is a separate extension and starts empty: bring your data across with a backup and an API keys file (**Backups & sync**) and a usage file (**Usage & spend**). Release files are now `tellry-<version>.zip`.
 - **Theme colour**: under **Display**, choose green, teal, blue, purple, pink or graphite for Tellry's buttons and switches, the player on the page, the reader view and the logo. The toolbar icon changes with it. Green is the default. The highlight colours for the sentence, paragraph and word are separate and stay as you set them. The colour is part of backups and of Chrome sync.

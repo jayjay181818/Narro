@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Tellry",
   "short_name": "Tellry",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Read the current webpage aloud with natural AI or on-device voices, with sentence highlighting and resume.",
   "homepage_url": "https://github.com/jayjay181818/Tellry",
   "minimum_chrome_version": "116",
