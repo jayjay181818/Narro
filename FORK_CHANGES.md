@@ -202,7 +202,9 @@ as an error after reading started, and a model the server didn't list couldn't b
   and repeats become weights for `+`. It shows once a blend is listed or chosen, and is kept with
   the server only when set, as its cost is. A server that answers a blend with HTTP 400, 404, 422
   or 500 gives the error Narro's own code `voice-blend`, decided from the voice sent and the status,
-  never the server's words: Test server then offers the other way in one click, the player's card
+  never the server's words, unless that server has already spoken with that blend since Narro
+  started (a server failing for a moment then gets a backup voice as before). Test server then
+  offers the other way in one click, and puts the setting back if that fails too; the player's card
   points to the setting, and no backup voice takes over for what is a setting to change.
 - **Voice** is now a dropdown: the saved voice (if neither list has it, so it's never changed
   unasked), then your names, then any the server reports that you didn't type.
@@ -305,6 +307,9 @@ keys in the tests (`sk-test`, `sk-or-test`) are not real.
   against a mock server. The popup and the extension's permission prompt weren't exercised. What
   Kokoro-FastAPI's `/v1/audio/voices` returns, and the status and text it gives for an unknown
   voice, are assumed, not observed.
+- **Voice blends against LocalAI.** LocalAI's answer to a `+` blend (an HTTP 500 that it couldn't
+  download a voice file of that name) is taken from a user's report, and comma blends were checked
+  only against a stand-in that answers that way (`mock-speech-server.mjs --blends comma`).
 
 ## Adding a model or changing a price
 

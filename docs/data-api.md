@@ -20,6 +20,7 @@ What is kept, and where:
 | Backup voices | `settings.fallbacks` | In backups (one on a saved server only with the servers); never synced |
 | Agreements to spend: previews of paid and unknown-cost voices by themselves, paid backups without a question | `settings.previews.autoPaid`, `.autoUnknown`, `settings.fallbackPrefs.askPaid` | In backups (loosened by a restore only with a yes); never synced |
 | Saved local servers, without keys | `settings.localServerProfiles` | In backups and Chrome sync, each only when chosen |
+| How a saved server writes a blend of voices | `blend` on a saved server (`'plus'` or `'comma'`, kept only when set) | With the saved server |
 | Whether a saved server costs money | `cost` on a saved server (`'free'` or `'paid'`) | Never |
 | Sync state (on or off, last agreed values) | `chrome.storage.local`, item `prefSync` | Never |
 | API keys | the key vault (`src/secrets.js`), never in `settings` | Never in backups, sync or usage; only in a keys file encrypted with a passphrase, when asked for |
@@ -358,7 +359,8 @@ Server addresses (`src/local-profiles.js`):
 }
 ```
 
-`servers` is there only when chosen (off by default: addresses describe a network). There is no
+`servers` is there only when chosen (off by default: addresses describe a network). A server whose
+Voice blends is set also has `"blend": "plus"` or `"comma"`; an unknown style is left out. There is no
 `apiKey` anywhere, and no reading positions or usage.
 
 ### Making one

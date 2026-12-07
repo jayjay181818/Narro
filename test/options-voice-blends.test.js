@@ -93,3 +93,27 @@ test('the hint is only for a blend: a single voice turned down shows the server\
   page.input(page.$('[data-key="localServer.model"]'), 'kokoro-v1');
   assert.equal(page.shown('#local-test-blend-box'), false);
 });
+
+test('when the other way fails too, the blend was not the trouble: Voice blends goes back as it was', async () => {
+  // A server at the wrong path: every voice is "not found", however it's written.
+  const sent = [];
+  const fetch = async (url, init = {}) => {
+    if (url.endsWith('/audio/speech')) {
+      sent.push(JSON.parse(init.body).voice);
+      return json({ detail: 'Not Found' }, 404);
+    }
+    return json({ data: [{ id: 'kokoro' }] });
+  };
+  const page = await open({ voice: 'af_heart+bf_emma' }, { fetch, sent });
+  page.$('#local-test').click();
+  await until(() => page.shown('#local-test-blend-box'), 'the hint');
+  assert.match(page.$('#local-test-status .sr-only').textContent, /commas, as LocalAI .* Join with commas and test again is below\./, 'the hint is announced with the status');
+  page.$('#local-test-blend').click();
+  await until(() => /didn't help/.test(page.status()), 'the second test to fail');
+  assert.deepEqual(sent, ['af_heart+bf_emma', 'af_heart,bf_emma']);
+  assert.match(page.status(), /^Local server 404: Not Found.* Writing the blend the other way didn't help, so Voice blends is back to Send as written\.$/);
+  assert.equal(page.$('#local-blend').value, '');
+  assert.equal(page.shown('#local-test-blend-box'), false, 'no offer to flip back');
+  await wait(SAVE_DELAY);
+  assert.equal(Object.hasOwn((await page.stored()).localServerProfiles[0], 'blend'), false, 'nothing saved');
+});

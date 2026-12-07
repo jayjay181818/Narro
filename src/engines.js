@@ -217,10 +217,23 @@ async function openaiSpeech(fields, text, label, options) { // options: { onStat
 // A local server that turns down a blend of voices may write blends the other way (local-server.js
 // serverVoice), so the error says so with a code of Narro's own, 'voice-blend', and the player and
 // Test server suggest the other form. Only Narro's own facts decide it, as diagnostics.js requires:
-// the voice it sent and the HTTP status, never the server's words.
+// the voice it sent, the HTTP status, and whether that server has already spoken with that blend
+// since Narro started (then the error is about something else, such as a server that is briefly
+// failing, and a backup voice may read on), never the server's words.
 const BLEND_STATUSES = new Set([400, 404, 422, 500]);
-function blendTrouble(error, voice) {
-  if (error && typeof error === 'object' && !error.code && BLEND_STATUSES.has(error.status) && isBlend(voice)) error.code = 'voice-blend';
+const SPOKEN_BLENDS = new Set(); // `${baseUrl}|${model}|${voice}` that made speech
+const MAX_SPOKEN_BLENDS = 100;
+const blendKey = ({ baseUrl, model }, voice) => `${baseUrl}|${model}|${voice}`;
+
+function blendSpoken(server, voice) {
+  if (!isBlend(voice)) return;
+  if (SPOKEN_BLENDS.size >= MAX_SPOKEN_BLENDS) SPOKEN_BLENDS.clear();
+  SPOKEN_BLENDS.add(blendKey(server, voice));
+}
+
+function blendTrouble(error, server, voice) {
+  if (error && typeof error === 'object' && !error.code && BLEND_STATUSES.has(error.status) && isBlend(voice)
+    && !SPOKEN_BLENDS.has(blendKey(server, voice))) error.code = 'voice-blend';
   return error;
 }
 
@@ -228,9 +241,11 @@ function blendTrouble(error, voice) {
 async function localServerSpeech(server, text, options) {
   const voice = serverVoice(server.voice, server.blend);
   try {
-    return await openaiSpeech({ ...server, voice, instructions: '' }, text, 'Local server', { ...options, timeouts: LOCAL_SERVER_TIMEOUTS });
+    const audio = await openaiSpeech({ ...server, voice, instructions: '' }, text, 'Local server', { ...options, timeouts: LOCAL_SERVER_TIMEOUTS });
+    blendSpoken(server, voice);
+    return audio;
   } catch (error) {
-    throw blendTrouble(error, voice);
+    throw blendTrouble(error, server, voice);
   }
 }
 
@@ -277,9 +292,10 @@ export async function testSpeech(fields, { signal, onStage, timeouts = LOCAL_SER
   try {
     audio = await requestOnce(speechUrl, init, label, 'blob', timeouts, signal);
   } catch (error) {
-    throw blendTrouble(error, voice);
+    throw blendTrouble(error, fields, voice);
   }
   if (!audio.size) throw new Error(`${label}: the server answered, but sent no audio.`);
+  blendSpoken(fields, voice);
   return audio;
 }
 

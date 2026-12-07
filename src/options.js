@@ -949,30 +949,47 @@ function setTestStatus(text, isError = false) {
 
 // A blend the server turned down (engines.js 'voice-blend'): offers to send it written the other
 // way and test again. Servers don't agree on how a blend is written, and their errors don't say.
-function showBlendHint(error) {
-  const server = settings.localServer;
-  const style = error?.code === 'voice-blend' ? otherBlendStyle(serverVoice(server.voice, server.blend)) : null;
+// The hint is added to the test's status too, unseen, so a screen reader announces it.
+function showBlendHint(error, sent) {
+  const style = error?.code === 'voice-blend' ? otherBlendStyle(sent) : null;
   $('#local-test-blend-box').hidden = !style;
   if (!style) return;
-  $('#local-test-blend-hint').textContent = style === 'comma'
+  const hint = style === 'comma'
     ? 'This server may join voices with commas, as LocalAI and other servers built on the Kokoro library do.'
     : 'This server may join voices with +, as Kokoro-FastAPI does.';
+  $('#local-test-blend-hint').textContent = hint;
   const button = $('#local-test-blend');
   button.textContent = style === 'comma' ? 'Join with commas and test again' : 'Join with + and test again';
   button.dataset.style = style;
+  const unseen = document.createElement('span');
+  unseen.className = 'sr-only';
+  unseen.textContent = ` ${hint} ${button.textContent} is below.`;
+  $('#local-test-status').append(unseen);
 }
 
-function retryWithOtherBlend() {
+function setBlendStyle(style) {
   const select = $('#local-blend');
-  select.value = $('#local-test-blend').dataset.style;
+  select.value = style;
   select.dispatchEvent(new Event('input', { bubbles: true })); // saved as if chosen (bindFields)
   updateBlendField();
+}
+
+// Tests again with the other way of writing blends. If that fails too, the blend wasn't the trouble:
+// the style goes back to what it was, and the status says so.
+async function retryWithOtherBlend() {
+  const before = settings.localServer.blend || '';
+  setBlendStyle($('#local-test-blend').dataset.style);
   $('#local-test').focus(); // the hint goes; the test button shows the new test's progress
-  testLocalServer();
+  if (await testLocalServer() !== 'failed') return;
+  setBlendStyle(before);
+  const label = $(`#local-blend option[value="${before}"]`)?.textContent ?? 'Send as written';
+  setTestStatus(`${$('#local-test-status').textContent} Writing the blend the other way didn't help, so Voice blends is back to ${label}.`, true);
+  $('#local-test-blend-box').hidden = true;
 }
 
 // Saves, gets access to the server, checks it answers, then has it speak a sentence and plays it.
-// Pressing the button again while it runs cancels it.
+// Pressing the button again while it runs cancels it. Resolves to 'passed', 'failed' or 'cancelled',
+// or nothing when no test was made.
 async function testLocalServer() {
   if (testRun) {
     testRun.abort();
@@ -1004,6 +1021,7 @@ async function testLocalServer() {
   show();
   const clock = setInterval(show, 1000);
   let audio;
+  const sent = serverVoice(settings.localServer.voice, settings.localServer.blend);
   try {
     audio = await testSpeech(settings.localServer, {
       signal: run.signal,
@@ -1011,13 +1029,13 @@ async function testLocalServer() {
     });
   } catch (error) {
     setTestStatus(error.cancelled ? 'Test cancelled.' : hideKey(error.message, { engine: 'localServer', localServer: settings.localServer }), !error.cancelled);
-    if (!error.cancelled) showBlendHint(error);
+    if (!error.cancelled) showBlendHint(error, sent);
+    return error.cancelled ? 'cancelled' : 'failed';
   } finally {
     clearInterval(clock);
     if (testRun === run) testRun = null;
     button.textContent = 'Test server';
   }
-  if (!audio) return;
   if (sampleUrl) URL.revokeObjectURL(sampleUrl);
   sampleUrl = URL.createObjectURL(audio);
   setTestStatus('The server works. Playing the sample.');
@@ -1027,6 +1045,7 @@ async function testLocalServer() {
     setTestStatus('The server works.');
     $('#local-test-play').hidden = false;
   });
+  return 'passed';
 }
 
 // --- Keyboard shortcuts, in the platform's notation ---
@@ -1302,7 +1321,7 @@ async function init() {
   }, { onStatus: followKeyStatus });
   renderSavedKeys();
 
-  $('#local-test').onclick = testLocalServer;
+  $('#local-test').onclick = () => { testLocalServer(); };
   $('#local-test-blend').onclick = retryWithOtherBlend;
   $('#local-test-play').onclick = () => sampleUrl && new Audio(sampleUrl).play().catch(() => {});
   $('#local-profile').onchange = () => useProfile($('#local-profile').value);

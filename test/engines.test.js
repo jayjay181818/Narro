@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { synthesize, cacheKey, serverMessage, hideKey } from '../src/engines.js';
+import { failureReason } from '../src/fallback.js';
 
 // Records requests and answers with a fixed response.
 function fakeFetch(respond) {
@@ -611,17 +612,36 @@ test('Local server: a blend goes written as the saved server joins voices; anyth
 });
 
 test("Local server: a blend it turns down is 'voice-blend', so the player can say what to change; nothing else is", async (t) => {
+  // Servers no test here has had speech from: a blend another test read with isn't one it turns down.
+  const localai = (overrides) => localServer({ baseUrl: 'http://localai.test:8080/v1', ...overrides });
   // LocalAI, given a + blend: a 500, tried again as any 500 is.
   fakeFetch(() => new Response(JSON.stringify({ error: { code: 500, message: 'Entry Not Found' } }), { status: 500 }));
-  await assert.rejects(withClock(t, () => synthesize(localServer(), 'Hello.')), (error) => error.status === 500 && error.code === 'voice-blend');
+  await assert.rejects(withClock(t, () => synthesize(localai(), 'Hello.')), (error) => error.status === 500 && error.code === 'voice-blend');
   // Kokoro-FastAPI, given a comma blend: a 400.
   fakeFetch(() => new Response(JSON.stringify({ detail: "Voice 'af_bella,af_sky' not found" }), { status: 400 }));
-  await assert.rejects(synthesize(localServer({ voice: 'af_bella,af_sky' }), 'Hello.'), (error) => error.code === 'voice-blend');
+  await assert.rejects(synthesize(localServer({ baseUrl: 'http://fastapi.test:8880/v1', voice: 'af_bella,af_sky' }), 'Hello.'), (error) => error.code === 'voice-blend');
   // Not about a blend: a single voice, a key turned down.
   fakeFetch(() => new Response(JSON.stringify({ detail: 'Internal error' }), { status: 500 }));
-  await assert.rejects(withClock(t, () => synthesize(localServer({ voice: 'af_heart' }), 'Hello.')), (error) => error.status === 500 && error.code === undefined);
+  await assert.rejects(withClock(t, () => synthesize(localai({ voice: 'af_heart' }), 'Hello.')), (error) => error.status === 500 && error.code === undefined);
   fakeFetch(() => new Response(JSON.stringify({ detail: 'Invalid API key' }), { status: 401 }));
-  await assert.rejects(synthesize(localServer(), 'Hello.'), (error) => error.status === 401 && error.code === undefined);
+  await assert.rejects(synthesize(localai(), 'Hello.'), (error) => error.status === 401 && error.code === undefined);
+});
+
+test('Local server: a blend that has already been read with is not blamed when the server fails later', async (t) => {
+  const server = localServer({ baseUrl: 'http://flaky.test:8880/v1', voice: 'af_bella(2)+af_sky' });
+  fakeFetch(() => mp3());
+  await synthesize(server, 'Hello.');
+  fakeFetch(() => new Response(JSON.stringify({ detail: 'CUDA out of memory' }), { status: 500 }));
+  await assert.rejects(withClock(t, () => synthesize(server, 'Hello.')), (error) => {
+    assert.equal(error.status, 500);
+    assert.equal(error.code, undefined, 'a problem on its side, so a backup voice may read on');
+    assert.equal(failureReason({ code: error.code, status: error.status }, { engine: 'localServer' }), 'server');
+    return true;
+  });
+  // The same blend on another model, or written another way, hasn't been read with.
+  fakeFetch(() => new Response(JSON.stringify({ detail: 'Not found' }), { status: 404 }));
+  await assert.rejects(synthesize({ ...server, localServer: { ...server.localServer, model: 'kokoro-v1.1' } }, 'Hello.'), (error) => error.code === 'voice-blend');
+  await assert.rejects(synthesize({ ...server, localServer: { ...server.localServer, blend: 'comma' } }, 'Hello.'), (error) => error.code === 'voice-blend');
 });
 
 test('the clip cache key follows the blend style; a server without one keeps the keys it had', () => {
