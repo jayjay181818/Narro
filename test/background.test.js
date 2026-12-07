@@ -261,3 +261,43 @@ test('Sync: a reconcile that fails is tried again by an alarm, later after each 
   assert.equal(alarms.scheduled.has('narro-sync-retry'), false, 'nothing left to try again');
   await local.set({ prefSync: { enabled: false } });
 });
+
+test('Stop: a Stop while the offscreen document is being made means the sentence is never sent', async (t) => {
+  const { runtime, offscreen } = fake.chrome;
+  const realContexts = runtime.getContexts;
+  const realCreate = offscreen.createDocument;
+  let finish;
+  runtime.getContexts = async () => [];
+  offscreen.createDocument = () => new Promise((resolve) => { finish = resolve; });
+  t.after(() => {
+    runtime.getContexts = realContexts;
+    offscreen.createDocument = realCreate;
+  });
+  await local.set({ settings: { ...(local.peek('settings') ?? {}), engine: 'kokoro' } });
+  const sentBefore = fake.runtimeMessages.length;
+  const speaking = send({ type: 'speak', seq: 1, text: 'The river bent twice.' }, senders.tab(7));
+  for (let i = 0; i < 200 && !finish; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.ok(finish, 'the document is being made');
+  assert.deepEqual(await send({ type: 'stop' }, senders.tab(7)), { ok: true });
+  finish();
+  assert.deepEqual(await speaking, { ok: true });
+  const speaks = fake.runtimeMessages.slice(sentBefore).filter((m) => m.cmd === 'speak' || m.cmd === 'prefetch');
+  assert.deepEqual(speaks, [], 'nothing sent to be spoken after Stop');
+});
+
+test('Callers: a page\'s content script can\'t send player events to a tab, or start reading in another tab', async () => {
+  const before = fake.sentToTabs.length;
+  await send({ target: 'background', type: 'tts-event', tabId: 9, seq: 1, event: 'end' }, senders.tab(3));
+  assert.equal(fake.sentToTabs.length, before, 'nothing relayed from a tab');
+  await send({ target: 'background', type: 'tts-event', tabId: 9, seq: 1, event: 'end' }, senders.offscreen);
+  assert.equal(fake.sentToTabs.length, before + 1, 'the offscreen document\'s events are relayed');
+  const injected = [];
+  const realExecute = fake.chrome.scripting.executeScript;
+  fake.chrome.scripting.executeScript = async (details) => { injected.push(details); };
+  try {
+    await send({ type: 'start-reading', tabId: 11, mode: 'toggle' }, senders.tab(3));
+    assert.deepEqual(injected, [], 'a content script can\'t start reading anywhere');
+  } finally {
+    fake.chrome.scripting.executeScript = realExecute;
+  }
+});

@@ -506,3 +506,25 @@ test('a PDF is read in reader view, whether it was known to be one or turns out 
   assert.deepEqual(await statuses(queue), ['done', 'done']);
   assert.equal(b.log.filter(([what]) => what === 'open').length, 3, 'one page opened twice, once');
 });
+
+test('Stop while a page is still opening: it never starts reading when it loads, or when the worker restarts; Play reads it', async () => {
+  const b = browser();
+  const queue = newQueue(b);
+  await queue.recover(); // the first start of the session
+  await queue.add({ url: 'https://news.example/slow' });
+  await queue.play();
+  const slow = b.tab('https://news.example/slow');
+  await queue.stop();
+  b.load(slow.id);
+  await queue.tabUpdated(slow.id, { status: 'complete' });
+  assert.equal(slow.reading, 0, 'loading after Stop starts nothing');
+  // The service worker starting again in the same session doesn't start it either.
+  const again = newQueue(b);
+  await again.recover();
+  assert.equal(slow.reading, 0, 'nor does the worker restarting');
+  assert.equal((await again.get()).active, false);
+  // Play reads it, in the same tab.
+  await again.play();
+  assert.equal(slow.reading, 1);
+  assert.equal(b.tabs.size, 1, 'no second tab');
+});

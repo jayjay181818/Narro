@@ -1305,9 +1305,25 @@ export const secrets = Object.freeze(Object.fromEntries(METHODS.map((name) => [n
  * and using it starts the idle lock's time again. Throws SecretsLockedError while passphrase-protected
  * keys are locked, unless the engine's key isn't one of them (a local server without a key).
  */
-export async function withEngineKey(settings, keys = secrets) {
+export async function withEngineKey(settings, keys = secrets, { stored = storedSettings } = {}) {
   const id = secretIdFor(settings);
   if (!id) return settings;
   const engine = settings.engine;
-  return { ...settings, [engine]: { ...settings[engine], apiKey: await keys.use(id) } };
+  const apiKey = await keys.use(id);
+  // A saved server's key goes only to the address it's kept for now. `settings` may have been read
+  // a moment before: if the server was moved meanwhile (another tab, a restore, Chrome sync), the
+  // key that's now under its name belongs to the new address, not this one.
+  if (engine === 'localServer' && apiKey) {
+    const now = await stored();
+    if (now && serverEndpoints(now).get(id) !== serverEndpoint(settings.localServer?.baseUrl)) {
+      throw Object.assign(new Error('This server was changed while Tellry was reading. Try again.'), { code: 'server-moved' });
+    }
+  }
+  return { ...settings, [engine]: { ...settings[engine], apiKey } };
+}
+
+// The settings as stored now, where there's a chrome.storage to read them from (not in tests).
+async function storedSettings() {
+  const area = globalThis.chrome?.storage?.local;
+  return area ? (await area.get('settings')).settings ?? null : null;
 }

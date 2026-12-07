@@ -357,6 +357,8 @@ export function createReadingQueue({ store, env, lock = chainLock(), now = () =>
       const { current } = state;
       if (current?.tabId !== tabId || change.status !== 'complete') return;
       if (current.phase === 'opening') {
+        // Stopped while the page opened: it waits, first in the queue, for Play.
+        if (!state.active) return;
         const item = itemOf(state, current.id);
         if (!(await begin(state, item)) && state.active) await advance(state, save, await placementAfter(tabId));
       } else if (!(await env.pageAlive(tabId, current.documentId))) {
@@ -397,7 +399,8 @@ export function createReadingQueue({ store, env, lock = chainLock(), now = () =>
         else state.active = false;
         return;
       }
-      if (current.phase === 'starting' || (current.phase === 'opening' && tab.status === 'complete')) {
+      // Only a queue that's playing starts its page: a stopped one waits for Play.
+      if (state.active && (current.phase === 'starting' || (current.phase === 'opening' && tab.status === 'complete'))) {
         if (!(await begin(state, itemOf(state, current.id))) && state.active) await advance(state, save, await placementAfter(tab.id));
       }
     }),

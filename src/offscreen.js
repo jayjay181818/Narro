@@ -637,6 +637,10 @@ async function readPdf({ requestId, url, pages, by, lang }) {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.target !== 'offscreen') return;
+  // Only the service worker drives this document: it checks who asked (a tab's content script, or
+  // one of Tellry's pages) before it passes anything on. A content script could otherwise send these
+  // itself, and have a PDF fetched with the user's cookies, or a server called with its own settings.
+  if (!fromServiceWorker(sender)) return;
   switch (msg.cmd) {
     case 'preview':
       playPreview(msg).then(sendResponse, (error) => sendResponse({ error: error.message }));
