@@ -1,6 +1,7 @@
 // Text-to-speech engines. Each synthesize() returns a playable audio Blob.
 import { KITTEN_VOICES, isRealtimeModel, speechFields, OPENAI_REALTIME_VOICES, GEMINI_VOICES } from './settings.js';
 import { alignWordTimings } from './word-timing.js';
+import { anySignal } from './any-signal.js';
 import { createLocalHost } from './local-host.js';
 import { kittenUpToDate } from './kitten2.js';
 import { isBlend, otherBlendStyle, serverVoice } from './local-server.js';
@@ -108,7 +109,7 @@ async function requestOnce(url, init, label, as, timeouts, signal) {
   try {
     let res;
     try {
-      res = await fetch(url, { ...init, signal: signal ? AbortSignal.any([controller.signal, signal]) : controller.signal });
+      res = await fetch(url, { ...init, signal: anySignal([controller.signal, signal]) });
     } catch (e) {
       if (signal?.aborted) throw cancelled();
       if (timedOut) throw timeoutError();
@@ -278,7 +279,7 @@ export async function testSpeech(fields, { signal, onStage, timeouts = LOCAL_SER
   const headers = fields.apiKey ? { Authorization: `Bearer ${fields.apiKey}` } : {};
   const reach = AbortSignal.timeout(REACH_TIMEOUT);
   try {
-    const res = await fetch(`${base}/models`, { headers, signal: signal ? AbortSignal.any([signal, reach]) : reach });
+    const res = await fetch(`${base}/models`, { headers, signal: anySignal([signal, reach]) });
     res.body?.cancel().catch(() => {});
   } catch (error) {
     if (signal?.aborted) throw Object.assign(new Error(`${label}: cancelled.`), { cancelled: true });
