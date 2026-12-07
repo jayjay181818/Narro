@@ -203,7 +203,7 @@ export function mountBackups(panel, context, deps = {}) {
       status('syncStatus'),
       keep('syncAccess', x('button', { type: 'button', class: 'secondary ds-access', hidden: true }))),
 
-    keep('keysSync', x('details', { class: 'group ds-group ds-keys', hidden: true },
+    keep('keysSync', x('details', { class: 'group ds-group ds-fold ds-keys-sync', hidden: true },
       x('summary', {}, x('h3', {}, 'API keys in Chrome sync')),
       x('p', { class: 'note' }, `Your API keys, encrypted on this computer with a passphrase you choose, kept in Chrome sync for your other computers to take. Chrome and Google only ever hold the encrypted copy, but they hold it for as long as it's there, so the passphrase must be long: at least ${SYNC_PASSPHRASE_MIN_LENGTH} characters. Nothing goes automatically: a key changed later is sent when you put the keys in sync again. Tellry can't recover a forgotten passphrase.`),
       x('div', { class: 'ds-sub-group', role: 'group', 'aria-labelledby': id('sync-keys-title') },
@@ -225,7 +225,7 @@ export function mountBackups(panel, context, deps = {}) {
             keep('removeKeysButton', x('button', { type: 'button', class: 'secondary', 'data-action': 'keys-sync-remove' }, 'Remove from Chrome sync'))))),
         status('takeKeysStatus', { class: 'note' })))),
 
-    keep('keysFile', x('details', { class: 'group ds-group ds-keys' },
+    keep('keysFile', x('details', { class: 'group ds-group ds-fold ds-keys' },
       x('summary', {}, x('h3', {}, 'API keys file')),
       x('p', { class: 'note' }, 'Your API keys in a file of their own, encrypted with a passphrase you choose, for moving them to another computer. Anyone with the file and the passphrase can use your keys. Tellry can\'t recover a forgotten passphrase.'),
       x('div', { class: 'ds-sub-group', role: 'group', 'aria-labelledby': id('export-title') },
