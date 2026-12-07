@@ -47,7 +47,7 @@ MORE WAYS TO READ
 • Reading queue: add pages and links, then hear them in order. Chrome asks for access to each site the first time.
 • Follow each word as it's spoken, dim the rest of the page or add a reading ruler, and choose the highlight colours.
 • Save as audio: make an MP3 of an article with the voice you chose, after seeing what it will cost.
-• Usage and a monthly spending limit for paid voices, kept on your computer.
+• Usage counts and a monthly spending limit for paid voices. They stay on your computer unless you choose to sync the usage counts.
 • A theme colour for Tellry's own controls, player and toolbar icon.
 
 KINDLE CLOUD READER
@@ -110,6 +110,6 @@ Declare **Website content** (the text Tellry sends to a user-selected cloud spee
 
 ## Release checklist
 
-- Run `npm run package` and upload `../tellry-<version>.zip` (the version in `manifest.json`). Upload it as built, with no `key` in its manifest.
+- Upload `tellry-<version>.zip` from that version's GitHub release (https://github.com/jayjay181818/Tellry/releases), the file the release's checksum and attestation cover: check it with `gh attestation verify tellry-<version>.zip --repo jayjay181818/Tellry`. Upload it as it is, with no `key` in its manifest. (`npm run package` makes the same package from a checkout, but that copy isn't the one checked.)
 - Publish the `site/` changes to GitHub Pages before submission so the privacy URL (https://jayjay181818.github.io/Tellry/privacy.html) is live.
 - Confirm the package version and every listing claim match the uploaded ZIP.
