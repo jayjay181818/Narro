@@ -297,17 +297,23 @@ test('the service worker shows the icon when it starts, if a colour is chosen, a
   const start = async (settings) => {
     const shown = [];
     const listeners = [];
+    const startups = [];
     const storage = { local: { get: async (key) => (settings === undefined ? {} : { [key]: settings }) }, onChanged: { addListener: (listener) => listeners.push(listener) } };
-    const result = await followActionIcon({ storage, show: (accent) => { shown.push(accent); return true; } });
-    return { shown, result, change: (...args) => listeners[0](...args) };
+    const runtime = { onStartup: { addListener: (listener) => startups.push(listener) } };
+    const result = await followActionIcon({ storage, runtime, show: (accent) => { shown.push(accent); return true; } });
+    return { shown, result, startups, change: (...args) => listeners[0](...args) };
   };
   for (const settings of [undefined, {}, { display: {} }, { display: { accent: 'green' } }, { display: { accent: 'orange' } }]) {
     const { shown, result } = await start(settings);
     assert.deepEqual([shown, result], [[], false], `${JSON.stringify(settings)}: the packaged icon is already there`);
   }
   // Chrome forgets a drawn icon when the browser restarts or Tellry is updated: drawn again each start.
-  const { shown, result, change } = await start({ display: { accent: 'teal' } });
+  const { shown, result, startups, change } = await start({ display: { accent: 'teal' } });
   assert.deepEqual([shown, result], [['teal'], true]);
+  // …and the worker listens for the browser opening, so Chrome starts it then (the start draws).
+  assert.equal(startups.length, 1);
+  startups[0]();
+  assert.deepEqual(shown, ['teal'], 'the listener itself draws nothing more');
 
   const settings = (accent, more = {}) => ({ display: { accent }, ...more });
   change({ settings: { oldValue: settings('teal'), newValue: settings('teal', { rate: 2 }) } }, 'local');
@@ -322,5 +328,5 @@ test('the service worker shows the icon when it starts, if a colour is chosen, a
 
   const unreadable = { local: { get: async () => { throw new Error('storage is unavailable'); } }, onChanged: { addListener() {} } };
   assert.equal(await followActionIcon({ storage: unreadable, show: () => assert.fail('nothing to show') }), false);
-  assert.equal(await followActionIcon({ storage: undefined }), false);
+  assert.equal(await followActionIcon({ storage: undefined, runtime: undefined }), false);
 });

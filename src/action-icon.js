@@ -4,6 +4,8 @@
 //
 // A drawn icon lasts until the browser closes or Tellry is updated or reloaded, so the service
 // worker shows it again each time it starts (background.js), and whenever the setting changes.
+// Chrome starts the worker as the browser opens only for an event it listens for, so it listens for
+// that one too: the icon is in the colour from the start, not from the first time Tellry is used.
 
 import { LOGO, logoColours, accentOf, DEFAULT_ACCENT } from './accent-colours.js';
 
@@ -71,10 +73,12 @@ export async function showActionIcon(accent, { action = globalThis.chrome?.actio
 /**
  * Follows the theme colour with the toolbar icon, for the service worker: shown when the worker
  * starts if a colour is chosen (the default needs nothing: the packaged icon is already there),
- * and whenever the saved colour changes, back to the default included.
+ * and whenever the saved colour changes, back to the default included. Listening for the browser
+ * opening (`runtime.onStartup`) is what has the worker started then; its start does the drawing.
  */
-export function followActionIcon({ storage = globalThis.chrome?.storage, show = showActionIcon } = {}) {
+export function followActionIcon({ storage = globalThis.chrome?.storage, runtime = globalThis.chrome?.runtime, show = showActionIcon } = {}) {
   const accentIn = (settings) => accentOf(settings?.display?.accent);
+  runtime?.onStartup?.addListener(() => {});
   storage?.onChanged?.addListener((changes, area) => {
     if (area !== 'local' || !changes.settings) return;
     const [before, after] = [accentIn(changes.settings.oldValue), accentIn(changes.settings.newValue)];

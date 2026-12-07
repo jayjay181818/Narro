@@ -317,6 +317,7 @@ class FakeCanvas {
 test('Theme colour: the toolbar icon is drawn when a colour is chosen, and the packaged one comes back with green', async (t) => {
   const { icons } = fake.chrome.action;
   assert.equal(icons.length, 0, 'started with green: the packaged icon is left alone');
+  assert.ok(fake.chrome.runtime.onStartup.listeners.length >= 1, 'Chrome starts the worker as the browser opens, to draw the icon');
   globalThis.OffscreenCanvas = FakeCanvas;
   t.after(() => { globalThis.OffscreenCanvas = undefined; });
   const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
