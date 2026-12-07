@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="icons/narro.svg" width="88" height="88" alt="">
+<img src="icons/tellry.svg" width="88" height="88" alt="">
 
 # Tellry
 
