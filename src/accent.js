@@ -5,7 +5,10 @@
 import { accentCss, accentOf, logoSvg, DEFAULT_ACCENT } from './accent-colours.js';
 
 const STYLE_ID = 'tellry-accent';
+const ICON_ID = 'tellry-accent-icon';
 const LOGO_FILE = 'icons/tellry.svg';
+// What Chrome shows on a tab of Tellry's when the page names no icon: the packaged one.
+const TAB_ICON_FILE = 'icons/icon-32.png';
 // The colour last shown, kept by the page's own storage so the next page opens in it at once,
 // before the settings are read. Only a name: it's checked like any other (accentOf).
 const CACHE_KEY = 'tellry.accent';
@@ -25,10 +28,24 @@ export function showAccent(doc, accent, surface = 'page') {
     if (style.textContent !== css) style.textContent = css;
   }
   // The logo images: the packaged file for green, the same drawing in the colour otherwise.
+  const drawn = name === DEFAULT_ACCENT ? null : `data:image/svg+xml,${encodeURIComponent(logoSvg(name))}`;
   for (const img of doc.querySelectorAll(`img[data-logo], img[src$="${LOGO_FILE}"]`)) {
     img.dataset.logo = '';
-    const src = name === DEFAULT_ACCENT ? LOGO_FILE : `data:image/svg+xml,${encodeURIComponent(logoSvg(name))}`;
+    const src = drawn ?? LOGO_FILE;
     if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+  }
+  // The tab's icon (the settings and the reader view open in tabs). Made only for a colour; back at
+  // green it names the packaged icon, since a tab keeps the last icon it was given.
+  let icon = doc.getElementById(ICON_ID);
+  if (drawn && !icon) {
+    icon = doc.createElement('link');
+    icon.id = ICON_ID;
+    icon.rel = 'icon';
+    doc.head.append(icon);
+  }
+  if (icon) {
+    const href = drawn ?? TAB_ICON_FILE;
+    if (icon.getAttribute('href') !== href) icon.setAttribute('href', href);
   }
   return name;
 }

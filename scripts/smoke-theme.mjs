@@ -33,6 +33,7 @@ const box = (page, selector) => page.$eval(selector, (el) => {
 const token = (page, name) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
 const themeStyle = (page) => page.evaluate(() => document.getElementById('tellry-accent')?.textContent ?? null);
 const logo = (page, selector) => page.$eval(selector, (img) => ({ src: img.getAttribute('src'), drawn: img.complete && img.naturalWidth > 0 }));
+const tabIcon = (page) => page.evaluate(() => document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? null);
 const choice = (name) => `label.swatch:has(input[name="display-accent"][value="${name}"])`;
 const scheme = (page, value) => page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value }]);
 const savedAccent = (page) => page.evaluate(async () => (await chrome.storage.local.get('settings')).settings.display?.accent);
@@ -108,7 +109,7 @@ try {
   await settings.click('input[data-key="display.ruler"]'); // a switch turned on, to see its colour
   await until(async () => (await settings.evaluate(async () => (await chrome.storage.local.get('settings')).settings.display.ruler)) === true, 'the switch saved');
   await wait(400);
-  for (const page of [settings, popup, reader]) assert.equal(await themeStyle(page), null);
+  for (const page of [settings, popup, reader]) assert.deepEqual([await themeStyle(page), await tabIcon(page)], [null, null]);
   assert.equal(await token(settings, '--green'), ACCENTS.green.base);
   const greenSwitch = await pixels(settings, await box(settings, 'input[data-key="display.ruler"]'));
   const greenPlayer = await player();
@@ -139,6 +140,7 @@ try {
     for (const [page, selector] of [[settings, '.wordmark img.logo'], [popup, '.wordmark img.logo'], [reader, '.reader-brand img']]) {
       const image = await logo(page, selector);
       assert.ok(image.src.startsWith('data:image/svg+xml,') && image.drawn, `the logo is drawn in ${name}`);
+      assert.equal(await tabIcon(page), image.src, "the tab's icon is the same drawing");
       const shot = await pixels(page, await box(page, selector));
       assert.ok(count(shot, colour) > 60 && count(shot, GREEN) === 0, `the logo's page is ${name}`);
     }
@@ -180,6 +182,7 @@ try {
   for (const page of [settings, popup, reader]) assert.equal(await themeStyle(page), null);
   assert.deepEqual([await token(settings, '--green'), await token(reader, '--quote')], [ACCENTS.green.base, ACCENTS.green.base]);
   assert.equal((await logo(popup, '.wordmark img.logo')).src, 'icons/tellry.svg');
+  assert.equal(await tabIcon(settings), 'icons/icon-32.png', "the settings tab's icon is the packaged one again");
   assert.equal(await settings.evaluate(() => localStorage.getItem('tellry.accent')), null);
   const shot = await player();
   assert.ok(count(shot, GREEN) > 200 && count(shot, rgb(ACCENTS.graphite.base)) === 0, 'the player is green again');

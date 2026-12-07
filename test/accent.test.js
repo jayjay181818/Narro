@@ -134,25 +134,32 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 test('a page shows a colour with one style of its own and the logo redrawn; green takes both away again', () => {
   const doc = page();
   const logo = doc.querySelector('img.logo');
+  const tabIcon = () => doc.querySelector('link[rel="icon"]')?.getAttribute('href') ?? null;
   assert.equal(showAccent(doc, 'green'), 'green');
   assert.equal(doc.getElementById('tellry-accent'), null, 'green: nothing added');
   assert.equal(logo.getAttribute('src'), 'icons/tellry.svg');
+  assert.equal(tabIcon(), null, "green: the tab's icon is Chrome's choice, the packaged one");
 
   assert.equal(showAccent(doc, 'purple'), 'purple');
   const style = doc.getElementById('tellry-accent');
   assert.equal(style.textContent, accentCss('purple'));
-  assert.equal(style, doc.head.lastElementChild, 'after the page\'s style sheets, so it wins');
+  const inHead = [...doc.head.children];
+  assert.ok(inHead.indexOf(style) > inHead.indexOf(doc.querySelector('link[rel="stylesheet"]')), "after the page's style sheets, so it wins");
   assert.equal(logo.getAttribute('src'), `data:image/svg+xml,${encodeURIComponent(logoSvg('purple'))}`);
   assert.equal(doc.querySelector('img[src="icons/other.svg"]').getAttribute('src'), 'icons/other.svg', 'other images are left alone');
+  assert.equal(tabIcon(), logo.getAttribute('src'), "the tab's icon is the logo in the colour");
 
   showAccent(doc, 'teal'); // from one colour to another: the same style, the logo found again
   assert.equal(doc.querySelectorAll('#tellry-accent').length, 1);
   assert.equal(style.textContent, accentCss('teal'));
   assert.ok(logo.getAttribute('src').includes(encodeURIComponent(ACCENTS.teal.base)));
+  assert.equal(doc.querySelectorAll('link[rel="icon"]').length, 1);
+  assert.equal(tabIcon(), logo.getAttribute('src'));
 
   assert.equal(showAccent(doc, 'nonsense'), 'green');
   assert.equal(doc.getElementById('tellry-accent'), null);
   assert.equal(logo.getAttribute('src'), 'icons/tellry.svg');
+  assert.equal(tabIcon(), 'icons/icon-32.png', 'a tab that was coloured is given the packaged icon back');
 
   const reader = page();
   showAccent(reader, 'blue', 'reader');
