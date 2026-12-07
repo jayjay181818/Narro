@@ -14,6 +14,8 @@
 //   whether it's there as the popup opens or comes with an answer after.
 // - "Not now" hides it on both pages, and it stays hidden on opening them again, the same day.
 // - With the switch off (and the day's check due) nothing is asked at all; switched on, it asks.
+// - The popup opened alone makes the day's check from its frame, and a slow answer's line moves
+//   nothing.
 // - A store install (a manifest with update_url) asks nothing and has no switch.
 //
 //   node build.mjs && node scripts/smoke-update-notice.mjs [dist] [screenshots-dir]
@@ -37,6 +39,7 @@ const releaseUrl = `https://github.com/jayjay181818/Narro/releases/tag/v${newer}
 
 const asked = []; // every request for RELEASES.api, from any page or frame: { url, method, headers, frame }
 const problems = [];
+let answerAfter = 0; // ms the faked GitHub takes to answer
 
 /** A page of Narro's at `path`, with GitHub's API answered here (and every request for it counted). */
 async function openFaked(browser, id, path, { width = 1100, height = 900, scheme = 'light' } = {}) {
@@ -45,9 +48,10 @@ async function openFaked(browser, id, path, { width = 1100, height = 900, scheme
   await page.setViewport({ width, height });
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }]);
   await page.setRequestInterception(true);
-  page.on('request', (request) => {
+  page.on('request', async (request) => {
     if (request.url() !== RELEASES.api) return request.continue();
     asked.push({ url: request.url(), method: request.method(), headers: request.headers(), frame: request.frame()?.url() });
+    if (answerAfter) await wait(answerAfter);
     return request.respond({
       status: 200,
       contentType: 'application/json',
@@ -212,7 +216,25 @@ try {
   assert.equal(await offPopup.$eval('#update-said', (el) => el.textContent), `Narro ${newer} is out.`, 'found while open: said');
   assert.deepEqual(await controlBoxes(offPopup), beforeAnswer, 'a line that comes later moves no control');
   await offPopup.close();
+  await store(offSettings, due());
   await offSettings.close();
+
+  step('the popup alone makes the day\'s check: from its frame, and the line comes without moving a control');
+  answerAfter = 1500;
+  const alone = await openFaked(browser, id, 'popup.html', { width: 420, height: 900 });
+  await until(() => asked.length === 4, 'the popup to ask');
+  assert.equal(asked[3].frame, `chrome-extension://${id}/update-frame.html`, 'from the frame');
+  assert.equal(asked[3].headers.origin, 'null');
+  for (const [name, value] of Object.entries(asked[3].headers)) assert.ok(!value.includes(id), `${name} doesn't carry the extension's ID`);
+  assert.equal(await alone.$eval('#update-line', (el) => el.hidden), true, 'nothing shown before the answer');
+  await wait(300);
+  const waitingBoxes = await controlBoxes(alone);
+  await whenShown(alone, '#update-line');
+  assert.equal(await alone.$eval('#update-said', (el) => el.textContent), `Narro ${newer} is out.`, 'said as it comes');
+  assert.deepEqual(await controlBoxes(alone), waitingBoxes, 'no control moved');
+  await until(() => alone.evaluate(() => !document.querySelector('iframe')), 'the frame to go');
+  answerAfter = 0;
+  await alone.close();
 } finally {
   await unpacked.close();
 }
