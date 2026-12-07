@@ -1,7 +1,9 @@
 // The settings page's usage and spending section, as a section a settings page mounts (see
 // usageSection below): what was generated and heard, what it cost, by day or month and by voice, and
-// the optional monthly spending limit. Everything here is counted on this computer only (usage.js);
-// this section reads it, downloads it as CSV, or deletes it.
+// the optional monthly spending limit. Counts are made on each computer (usage.js); this section
+// reads them, downloads them as CSV, or deletes them. Other computers' counts, from a usage file or
+// Chrome sync (usage-share.js), can be shown with this one's ("All computers"); they're added up
+// only for showing, and the spending limit counts this computer alone.
 //
 // The section builds its own markup inside the empty panel it's given and touches nothing else on
 // the page. It reads settings with context.getSettings and saves the limit with
@@ -10,18 +12,24 @@
 
 import { loadUsage, clearUsage, USAGE_KEY } from './usage.js';
 import {
+  thisComputer, renameComputer, otherComputers, combineUsage, forgetComputer, usageFile, usageFileName, mergeUsageFile,
+  UsageFileError, COMPUTER_KEY, ELSEWHERE_KEY,
+} from './usage-share.js';
+import {
   periodChoices, voiceChoices, usageView, limitView, limitFields, durationText, moneyText, dollarsText,
   usageCsv, csvFileName, ALL_VOICES, LAST_12_MONTHS,
 } from './usage-view.js';
 import { enhanceSelects } from './select.js';
 import { hasFreeFallback } from './fallback.js';
 import {
-  h, idPrefix, addSectionStyles, downloadFile, listeners,
+  h, idPrefix, addSectionStyles, downloadFile, listeners, say, busy, plural, and,
 } from './section-kit.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const MAX_LIMIT = 100_000;
 const BUDGET_FIELDS = ['monthlyLimit', 'warnAt', 'whenReached'];
+const MAX_USAGE_FILE_BYTES = 4 * 1024 * 1024;
+const timeText = (time) => new Date(time).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /**
  * Builds the section in `panel` and keeps it up to date as Narro counts.
@@ -29,18 +37,19 @@ const BUDGET_FIELDS = ['monthlyLimit', 'warnAt', 'whenReached'];
  * @param {HTMLElement} panel  An empty element the settings page made for the section.
  * @param {{ getSettings: () => Promise<object>, updateSettings: (change: (settings: object) => void) => Promise<void>,
  *   setStatus?: (text: string, isError?: boolean) => void }} context  From the settings page.
- * @param {object} [deps]  Chrome's parts, for tests: { local, onChanged, download, now, locks, styled }.
+ * @param {object} [deps]  Chrome's parts, for tests: { local, sync, onChanged, download, now, locks, styled, nav }.
  * @returns {{ ready: Promise<void>, refresh: () => Promise<void>, destroy: () => void }}
  */
 export function mountUsage(panel, context, deps = {}) {
   const chrome = globalThis.chrome;
   const doc = panel.ownerDocument;
   const {
-    local = chrome?.storage?.local, onChanged = chrome?.storage?.onChanged,
+    local = chrome?.storage?.local, sync = chrome?.storage?.sync, onChanged = chrome?.storage?.onChanged,
     download = (name, text, type) => downloadFile(doc, name, text, type), now = Date.now, locks,
-    styled = true,
+    styled = true, nav,
   } = deps;
   const usageLocks = locks ? { locks } : {};
+  const shareOptions = { ...usageLocks, ...(nav ? { nav } : {}) };
   const { Option } = doc.defaultView;
   const p = idPrefix(panel);
   const id = (name) => `${p}-${name}`;
@@ -61,10 +70,12 @@ export function mountUsage(panel, context, deps = {}) {
   panel.replaceChildren(
     x('header', { class: 'panel-head ds-head' },
       x('h2', { id: id('title') }, 'Usage and spending'),
-      x('p', { class: 'lead note' }, 'Counted on this computer only, never synced or put in backups. Spending is estimated from each provider\'s published prices; their bill is the final word.')),
+      x('p', { class: 'lead note' }, 'Counted on each computer, never put in backups. Other computers\' counts can be added from a usage file, or by Chrome sync if you choose it. Spending is estimated from each provider\'s published prices; their bill is the final word.')),
 
     x('div', { class: 'group ds-group' },
       x('div', { class: 'ds-filters' },
+        keep('computersField', field('Computers', keep('computers', x('select', { id: id('computers') },
+          x('option', { value: 'all' }, 'All computers'), x('option', { value: 'here' }, 'This computer'))))),
         field('Period', keep('period', x('select', { id: id('period') }))),
         field('Voice', keep('voice', x('select', { id: id('voice') })))),
       keep('empty', x('p', { class: 'ds-empty', hidden: true }, 'Nothing counted for this period yet. Usage appears here once Narro has read aloud.')),
@@ -100,7 +111,7 @@ export function mountUsage(panel, context, deps = {}) {
         keep('reset', x('button', { type: 'button', class: 'secondary', 'data-action': 'reset', 'aria-expanded': 'false', 'aria-controls': id('reset-panel') }, 'Reset usage…'))),
       keep('resetPanel', x('div', { class: 'ds-panel', id: id('reset-panel'), role: 'group', 'aria-labelledby': id('reset-title'), hidden: true },
         x('p', { class: 'ds-panel-title', id: id('reset-title') }, 'Delete all usage counts?'),
-        x('p', { class: 'note' }, 'Every count and estimated cost Narro has kept on this computer is deleted, for every month. Your spending limit stays. This can\'t be undone.'),
+        x('p', { class: 'note' }, 'Every count and estimated cost Narro has kept on this computer is deleted, for every month. Your spending limit, and other computers\' counts, stay. This can\'t be undone.'),
         x('div', { class: 'ds-buttons' },
           keep('resetConfirm', x('button', { type: 'button', class: 'danger', 'data-action': 'reset-confirm' }, 'Delete usage counts')),
           keep('resetCancel', x('button', { type: 'button', class: 'secondary' }, 'Cancel'))))),
@@ -127,13 +138,31 @@ export function mountUsage(panel, context, deps = {}) {
       keep('limitText', x('p', { class: 'ds-status', 'data-limit-text': '' })),
       keep('limitError', x('p', { class: 'ds-error', id: id('limit-error'), role: 'alert' }))),
 
+    x('div', { class: 'group ds-group', role: 'group', 'aria-labelledby': id('computers-title') },
+      x('h3', { id: id('computers-title') }, 'Other computers'),
+      x('p', { class: 'note' }, 'To see what you use everywhere, download a usage file here and merge it on your other computers (it carries the computers it knows, so it can be passed on), or turn on "Also sync usage" under Backups and sync. Only counts travel: never what was read.'),
+      x('div', { class: 'ds-name-row' },
+        field('This computer\'s name', keep('name', x('input', { id: id('name'), type: 'text', maxlength: '40', autocomplete: 'off', 'aria-describedby': id('name-status') }))),
+        x('div', { class: 'ds-buttons' }, keep('nameSave', x('button', { type: 'button', class: 'secondary', 'data-action': 'rename' }, 'Rename')))),
+      keep('nameStatus', x('p', { class: 'ds-status', id: id('name-status'), 'aria-live': 'polite' })),
+      keep('noComputers', x('p', { class: 'note' }, 'No other computers yet.')),
+      keep('computerList', x('ul', { class: 'ds-computers', 'aria-label': 'Other computers' })),
+      x('div', { class: 'ds-buttons' },
+        keep('fileDownload', x('button', { type: 'button', class: 'secondary', 'data-action': 'usage-file' }, 'Download usage file'))),
+      x('div', { class: 'field' }, x('label', { for: id('merge-file') }, 'Merge a usage file from another computer'),
+        keep('mergeFile', x('input', { type: 'file', id: id('merge-file'), accept: '.json,application/json', 'aria-describedby': id('merge-status') }))),
+      keep('mergeStatus', x('p', { class: 'ds-status', id: id('merge-status'), 'aria-live': 'polite' }))),
+
     keep('status', x('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite' })),
   );
   if (styled) enhanceSelects(panel);
 
   // --- Data ------------------------------------------------------------------------------------
 
-  let store = { days: {} };
+  let store = { days: {} }; // what's shown: this computer's counts, with the others' when chosen
+  let here = { days: {} }; // this computer's counts alone: the spending limit's
+  let others = [];
+  let computer = null;
   let settings = {};
   let view = null;
   let active = -1; // the chart column shown in the readout
@@ -142,8 +171,12 @@ export function mountUsage(panel, context, deps = {}) {
   const events = listeners();
 
   async function refresh() {
-    const [usage, current] = await Promise.all([loadUsage(local), context.getSettings()]);
-    store = usage;
+    const [usage, current, elsewhere, me] = await Promise.all([
+      loadUsage(local), context.getSettings(), otherComputers(local), thisComputer(local, shareOptions),
+    ]);
+    here = usage;
+    others = elsewhere;
+    computer = me;
     settings = current ?? {};
     if (!destroyed) render();
   }
@@ -165,6 +198,8 @@ export function mountUsage(panel, context, deps = {}) {
 
   function render() {
     const at = now();
+    el.computersField.hidden = !others.length;
+    store = others.length && el.computers.value !== 'here' ? combineUsage(here, others) : here;
     const period = setOptions(el.period, periodChoices(store, at), el.period.value);
     const voice = setOptions(el.voice, voiceChoices(store), el.voice.value || ALL_VOICES);
     view = usageView(store, { period, voice, now: at });
@@ -175,6 +210,18 @@ export function mountUsage(panel, context, deps = {}) {
     renderChart(period);
     renderVoices();
     renderLimit(at);
+    renderComputers();
+  }
+
+  function renderComputers() {
+    if (computer && doc.activeElement !== el.name) el.name.value = computer.name;
+    el.noComputers.hidden = others.length > 0;
+    el.computerList.replaceChildren(...others.map((other) => x('li', { class: 'ds-computer' },
+      x('span', {}, x('strong', {}, other.name),
+        x('span', { class: 'ds-sub' }, `Counts as of ${timeText(other.at)}, ${other.via === 'sync' ? 'by Chrome sync' : 'from a usage file'}`)),
+      x('button', {
+        type: 'button', class: 'secondary', 'data-action': 'forget-computer', 'data-id': other.id, 'aria-label': `Forget ${other.name}'s counts`,
+      }, 'Forget'))));
   }
 
   function renderFigures() {
@@ -379,7 +426,7 @@ export function mountUsage(panel, context, deps = {}) {
     }
     if (el.warn.value !== warn) el.warn.value = warn;
 
-    const status = limitView(store, settings, at);
+    const status = limitView(here, settings, at); // this computer only
     el.meter.hidden = !status;
     if (!status) {
       el.limitText.textContent = 'No limit set.';
@@ -452,6 +499,7 @@ export function mountUsage(panel, context, deps = {}) {
   // --- Events ----------------------------------------------------------------------------------
 
   const { on } = events;
+  on(el.computers, 'change', () => render());
   on(el.period, 'change', () => render());
   on(el.voice, 'change', () => render());
   on(el.tableToggle, 'click', () => {
@@ -491,6 +539,70 @@ export function mountUsage(panel, context, deps = {}) {
       el.resetConfirm.disabled = false;
     }
   });
+  // --- Other computers -----------------------------------------------------------------------------
+
+  const rename = () => busy(el.nameSave, async () => {
+    try {
+      computer = await renameComputer(local, el.name.value, shareOptions);
+      el.name.value = computer.name;
+      say(el.nameStatus, `This computer is now called ${computer.name}.`);
+    } catch (error) {
+      say(el.nameStatus, error instanceof RangeError ? error.message : 'Couldn\'t rename this computer.', true);
+    }
+  });
+  on(el.nameSave, 'click', rename);
+  on(el.name, 'keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      rename();
+    }
+  });
+  on(el.computerList, 'click', async (event) => {
+    const button = event.target.closest?.('button[data-action="forget-computer"]');
+    if (!button) return;
+    const name = others.find((other) => other.id === button.dataset.id)?.name ?? 'That computer';
+    try {
+      const { unsynced } = await forgetComputer(local, button.dataset.id, { sync, ...usageLocks });
+      await refresh();
+      announce(unsynced ? `${name}'s counts are forgotten here, and deleted from Chrome sync.` : `${name}'s counts are forgotten here.`);
+      el.fileDownload.focus();
+    } catch (error) {
+      failed('Couldn\'t forget that computer')(error);
+    }
+  });
+  on(el.fileDownload, 'click', () => busy(el.fileDownload, async () => {
+    try {
+      const at = now();
+      const { file, counts } = await usageFile({ local, now: at, ...shareOptions });
+      download(usageFileName(at), `${JSON.stringify(file)}\n`, 'application/json');
+      say(el.mergeStatus, `Downloaded the counts of ${plural(counts.computers, 'computer')}. Merge the file on another computer under Usage & spend.`);
+    } catch (error) {
+      say(el.mergeStatus, `Couldn't make a usage file (${error?.message ?? error}).`, true);
+    }
+  }));
+  on(el.mergeFile, 'change', async () => {
+    const file = el.mergeFile.files?.[0];
+    if (!file) return;
+    say(el.mergeStatus, '');
+    try {
+      if (file.size > MAX_USAGE_FILE_BYTES) throw new UsageFileError('not-usage', 'This file isn\'t a Narro usage file.');
+      const result = await mergeUsageFile(await file.text(), { local, now: now(), ...shareOptions });
+      await refresh();
+      const parts = [];
+      if (result.added) parts.push(`added ${plural(result.added, 'computer')}`);
+      if (result.updated) parts.push(`updated ${plural(result.updated, 'computer')}`);
+      const notes = [];
+      if (result.older) notes.push(`${plural(result.older, 'computer')} already had newer counts here`);
+      if (result.own) notes.push('this computer\'s own counts in the file were left out');
+      const merged = parts.length ? `Merged: ${and(parts)}.` : 'Nothing new to merge.';
+      say(el.mergeStatus, `${merged}${notes.length ? ` (${and(notes)}.)` : ''}`);
+    } catch (error) {
+      say(el.mergeStatus, error instanceof UsageFileError ? error.message : 'Couldn\'t merge that file. Nothing was changed.', true);
+    } finally {
+      el.mergeFile.value = '';
+    }
+  });
+
   const saveAmountShown = () => saveAmount().catch(failed('Couldn\'t save the spending limit'));
   on(el.amount, 'change', saveAmountShown);
   on(el.amount, 'keydown', (event) => {
@@ -522,7 +634,7 @@ export function mountUsage(panel, context, deps = {}) {
 
   // New counts arrive as Narro reads; settings change from other pages, a restore or sync.
   events.watch(onChanged, (changes, area) => {
-    if (area !== 'local' || !(USAGE_KEY in changes || 'settings' in changes)) return;
+    if (area !== 'local' || ![USAGE_KEY, 'settings', ELSEWHERE_KEY, COMPUTER_KEY].some((key) => key in changes)) return;
     clearTimeout(timer);
     timer = setTimeout(() => refresh().catch(() => {}), 150);
   });

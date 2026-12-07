@@ -322,3 +322,50 @@ test('a failure to save shows on the page\'s status line', async () => {
   assert.deepEqual(statuses, [{ text: "Couldn't save the spending limit: storage is full", isError: true }]);
   section.destroy();
 });
+
+test('other computers: shown with this one only when chosen, never in the limit, renamed, forgotten, and merged from a file', async () => {
+  const { ELSEWHERE_KEY, COMPUTER_KEY, USAGE_FILE_FORMAT } = await import('../src/usage-share.js');
+  const { dayKey } = await import('../src/usage.js');
+  const other = 'f'.repeat(32);
+  env.local.data.set(ELSEWHERE_KEY, {
+    format: 1,
+    computers: { [other]: { name: 'Windows PC', at: NOW - 60_000, via: 'sync', days: { [dayKey(NOW)]: { 'openai|gpt-4o-mini-tts': { clips: 1000, attempts: 1000, ms: 3_600_000, micros: 99_000_000 } } } } },
+  });
+  const { window, $, byId, choose, figure, texts, downloads } = await fixture({ settings: { engine: 'openai', budget: { monthlyLimit: 5 } } });
+  assert.equal(byId('computers').closest('label').hidden, false);
+  assert.equal(byId('computers').value, 'all');
+  const all = Number(figure('clips').textContent.replace(/,/g, ''));
+  const limitAll = $('[data-limit-text]').textContent;
+  await choose(byId('computers'), 'here');
+  const here = Number(figure('clips').textContent.replace(/,/g, ''));
+  assert.equal(all - here, 1000, 'the other computer\'s clips are added only when all are shown');
+  assert.equal($('[data-limit-text]').textContent, limitAll, 'the limit counts this computer alone either way');
+  assert.doesNotMatch(limitAll, /\$99/);
+  assert.equal(env.local.data.get(USAGE_KEY).days[dayKey(NOW)]?.['openai|gpt-4o-mini-tts']?.clips !== 1000, true, 'this computer\'s counts are untouched');
+
+  assert.deepEqual(texts('.ds-computer strong'), ['Windows PC']);
+  byId('name').value = 'Study Mac';
+  $('[data-action="rename"]').click();
+  await wait(60);
+  assert.equal(env.local.data.get(COMPUTER_KEY).name, 'Study Mac');
+
+  $('[data-action="usage-file"]').click();
+  await wait(60);
+  const file = JSON.parse(downloads.at(-1).text);
+  assert.equal(file.format, USAGE_FILE_FORMAT);
+  assert.deepEqual(file.computers.map((c) => c.name), ['Study Mac', 'Windows PC']);
+  assert.match(downloads.at(-1).name, /^narro-usage-\d{4}-\d{2}-\d{2}\.json$/);
+
+  $('[data-action="forget-computer"]').click();
+  await wait(60);
+  assert.deepEqual(texts('.ds-computer strong'), []);
+  assert.equal(byId('computers').closest('label').hidden, true, 'no choice to make with no other computers');
+
+  // The file brings the forgotten computer back (its own entry for this computer is left out).
+  const input = byId('merge-file');
+  Object.defineProperty(input, 'files', { configurable: true, value: [new window.File([JSON.stringify(file)], 'usage.json', { type: 'application/json' })] });
+  input.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await wait(120);
+  assert.deepEqual(texts('.ds-computer strong'), ['Windows PC']);
+  assert.match(byId('merge-status').textContent, /Merged: added 1 computer\. \(this computer's own counts in the file were left out\.\)/);
+});
