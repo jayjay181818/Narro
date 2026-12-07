@@ -22,15 +22,15 @@
 
     <main class="content" id="content" tabindex="-1">
       <!-- A newer release than this copy, for a copy loaded from a zip (update-check.js): over every
-           section until it's dismissed. Filled by options.js; the region stays so it's announced. -->
+           section until it's dismissed. Filled by options.js, addresses and all (update-check.js RELEASES). -->
       <div class="update-region" role="status" aria-live="polite">
         <div class="banner info update-notice" id="update-notice" hidden>
           <span class="banner-icon" id="update-icon"></span>
           <div class="b-body">
             <p id="update-text"></p>
             <div class="b-actions">
-              <a class="btn small primary" id="update-whats-new" href="https://github.com/jayjay181818/Narro/releases/" target="_blank" rel="noopener">What's new</a>
-              <a class="btn small" href="https://github.com/jayjay181818/Narro#updating" target="_blank" rel="noopener">How to update</a>
+              <a class="btn small primary" id="update-whats-new" target="_blank" rel="noopener">What's new</a>
+              <a class="btn small" data-link="how-to-update" target="_blank" rel="noopener">How to update</a>
               <button type="button" class="btn small ghost" id="update-later">Not now</button>
             </div>
           </div>
@@ -450,7 +450,7 @@
           <!-- Only for a copy loaded from a zip or a build; a store install updates itself (update-check.js). -->
           <label class="switch-row" id="update-switch"><span>Tell me when a new version is out<span class="sub">Once a day, when you open Narro, it asks GitHub for the latest version number. Nothing about you or what you read is sent.</span></span><input type="checkbox" role="switch" data-key="notifyUpdates"></label>
           <p class="note" id="update-store-note" hidden>Your browser keeps this copy up to date by itself, so Narro never checks for new versions.</p>
-          <p id="update-how"><a href="https://github.com/jayjay181818/Narro#updating" target="_blank" rel="noopener">How to update Narro</a></p>
+          <p id="update-how"><a data-link="how-to-update" target="_blank" rel="noopener">How to update Narro</a></p>
         </div>
         <div class="group">
           <h3>Help</h3>

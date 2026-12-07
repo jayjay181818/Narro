@@ -40,7 +40,7 @@ import { backupsSection } from './backup-section.js';
 import { icon, addRevealButtons, fillChoices, updateRangeFill, rateText } from './ui.js';
 import { openVoicePicker } from './voice-picker.js';
 import { followVoicePickerRequests } from './voice-picker-request.js';
-import { followUpdateNotice } from './update-check.js';
+import { followUpdateNotice, RELEASES } from './update-check.js';
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -1301,6 +1301,7 @@ function setUpUpdateNotice() {
     },
   });
   $('#update-icon').innerHTML = icon('download');
+  for (const link of $$('[data-link=how-to-update]')) link.href = RELEASES.howToUpdate;
   let version = '';
   try {
     version = chrome.runtime.getManifest().version;

@@ -237,7 +237,9 @@ test('the settings page says a newer version is out, with what\'s new, how to up
   assert.equal(page.$('#update-whats-new').getAttribute('href'), PAGE('v2.1.0'));
   assert.equal(page.$('#update-whats-new').target, '_blank');
   const how = page.$$('#update-notice a').find((a) => a.textContent === 'How to update');
-  assert.equal(how.getAttribute('href'), 'https://github.com/jayjay181818/Narro#updating');
+  assert.equal(how.getAttribute('href'), RELEASES.howToUpdate);
+  assert.equal(RELEASES.howToUpdate, 'https://github.com/jayjay181818/Narro#updating');
+  assert.equal(page.$('#update-how a').getAttribute('href'), RELEASES.howToUpdate);
   assert.equal(page.$('.update-region').getAttribute('role'), 'status', 'announced when it appears');
   assert.equal(page.$('#update-notice img'), null, 'nothing from the answer but its version and page');
 

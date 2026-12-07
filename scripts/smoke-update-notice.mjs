@@ -5,14 +5,15 @@
 // What it covers:
 // - A copy loaded unpacked asks GitHub once, with no cookies, and the settings page shows the notice
 //   ("Narro X is out. You have Y.", What's new, How to update, Not now), in light and dark.
-// - The popup shows its line under the footer, and the line moves none of the popup's controls.
+// - The popup shows its line under the footer, and the line moves none of the popup's controls,
+//   whether it's there as the popup opens or comes with an answer after.
 // - "Not now" hides it on both pages, and it stays hidden on opening them again.
 // - Opening the pages again the same day asks nothing.
 // - With the setting off (and the day's check due) nothing is asked at all; switched on, it asks.
 // - A store install (a manifest with update_url) asks nothing and has no switch.
 //
 //   node build.mjs && node scripts/smoke-update-notice.mjs [dist] [screenshots-dir]
-// CHROME_FOR_TESTING names the browser (see smoke-kit.mjs). Runs on Chrome 116 and a current Chrome.
+// CHROME_FOR_TESTING names the browser (see smoke-kit.mjs).
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -78,6 +79,9 @@ try {
   assert.equal(asked[0].method, 'GET');
   assert.equal(asked[0].headers.cookie, undefined, 'no cookies');
   assert.equal(asked[0].headers.authorization, undefined, 'no key');
+  assert.ok(!asked[0].headers.referer, 'no page address');
+  assert.equal(asked[0].headers.origin, `chrome-extension://${id}`, 'the browser names the extension, as on any request from its pages');
+  console.log(`  sent: GET ${asked[0].url} with ${Object.keys(asked[0].headers).sort().join(', ')}; origin ${asked[0].headers.origin}, referer ${asked[0].headers.referer}`);
   assert.equal(await settings.$eval('#update-text', (el) => el.textContent), `Narro ${newer} is out. You have ${current}.`);
   assert.equal(await settings.$eval('#update-whats-new', (el) => el.href), releaseUrl);
   assert.deepEqual(await settings.$$eval('#update-notice a, #update-notice button', (els) => els.map((el) => el.textContent.trim())), ["What's new", 'How to update', 'Not now']);
@@ -144,6 +148,8 @@ try {
   assert.equal(await stored(offSettings), undefined, 'nothing stored either');
 
   step('switched on in settings: the day\'s check is made, and the popup follows');
+  await offPopup.bringToFront();
+  const beforeAnswer = await controlBoxes(offPopup);
   await offSettings.bringToFront();
   await offSettings.click('[data-key=notifyUpdates]');
   await until(() => asked.length === 2, 'the check once it is on');
@@ -151,6 +157,7 @@ try {
   await whenShown(offSettings, '#update-notice');
   await offPopup.bringToFront();
   await whenShown(offPopup, '#update-line');
+  assert.deepEqual(await controlBoxes(offPopup), beforeAnswer, 'a line that comes later moves no control');
   await offPopup.close();
   await offSettings.close();
 } finally {

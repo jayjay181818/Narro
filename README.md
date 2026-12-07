@@ -234,8 +234,9 @@ to keep Narro loaded: it only works while developer mode is on.
 - **Error reports.** **Copy details** copies the report shown in the player. It includes the extension and browser versions, platform, engine and error category. Custom voice names, page content, URLs, keys and the server's response stay out of the copied report.
 - **New versions.** A copy loaded unpacked (from a release zip or a build) asks GitHub for the
   latest release's version number once a day, when you open the popup or the settings page. The
-  request carries no key, cookies or anything about you or what you read; like any web request,
-  GitHub sees your IP address. Narro keeps only when it last asked and the latest version and its
+  request carries no key, cookies or anything about you or what you read. Like any web request,
+  GitHub sees your IP address and browser, and Chrome adds Narro's extension ID as the request's
+  origin (for an unpacked copy, the ID comes from the folder it's loaded from). Narro keeps only when it last asked and the latest version and its
   release page, on this computer, never in a backup or in sync. Turn it off with **Tell me when a
   new version is out** in **Shortcuts & help**, and nothing is asked at all. A copy installed from
   a store updates itself and never asks.

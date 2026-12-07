@@ -45,6 +45,7 @@ the service worker and any number of settings tabs take turns. The lock names ar
 | `narro-usage` | the `usage` item |
 | `narro-secrets` | the settings and the API keys (`src/secrets.js`): every settings write |
 | `narro-sync` | the synced copy and the `prefSync` state (taken before `narro-secrets`, never inside it) |
+| `narro-update-check` | the `updateCheck` item (`src/update-check.js`): the day's check is stamped under it before GitHub is asked |
 
 Settings are written only through `settings.js`: `updateSettings(change)` and
 `updateSettingsAndKeys(change, { bindServerKeys })` read the settings as stored, apply `change`,
