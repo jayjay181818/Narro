@@ -369,7 +369,7 @@ async function dueProfile(options = {}, state = {}) {
   await profile.local.set({ [UPDATE_KEY]: { ...YESTERDAY, checkedAt: Date.now() - DAY, ...state } });
   return profile;
 }
-const fromPages = (...pages) => pages.flatMap((page) => page.record.fetched).filter((url) => url.includes('api.github.com'));
+const fromPages = (...pages) => pages.flatMap((page) => page.record.fetched).filter((url) => URL.canParse(url) && new URL(url).hostname === 'api.github.com');
 const fromFrames = (...pages) => pages.flatMap((page) => page.record.frameRequests);
 
 test('a new install opens without asking: its day starts then', async () => {
