@@ -11,14 +11,21 @@
 // here, a copy included, starts Unknown.
 
 const text = (value) => (typeof value === 'string' ? value : '');
+// How a server writes a blend of voices (local-server.js BLEND_STYLES); anything else is ''.
+const blendStyle = (value) => (value === 'plus' || value === 'comma' ? value : '');
 
-/** A server's fields, copied by name: nothing else from `source` comes along. */
+/**
+ * A server's fields, copied by name: nothing else from `source` comes along. Its blend style is kept
+ * only when set, as its cost is.
+ */
 export function serverFields(source) {
+  const blend = blendStyle(source?.blend);
   return {
     baseUrl: text(source?.baseUrl),
     model: text(source?.model),
     voices: text(source?.voices),
     voice: text(source?.voice),
+    ...(blend ? { blend } : {}),
   };
 }
 
@@ -28,12 +35,14 @@ function setServerFields(target, source) {
   target.model = fields.model;
   target.voices = fields.voices;
   target.voice = fields.voice;
+  if (fields.blend) target.blend = fields.blend;
+  else delete target.blend;
 }
 
 const sameServer = (a, b) => {
   const x = serverFields(a);
   const y = serverFields(b);
-  return x.baseUrl === y.baseUrl && x.model === y.model && x.voices === y.voices && x.voice === y.voice;
+  return x.baseUrl === y.baseUrl && x.model === y.model && x.voices === y.voices && x.voice === y.voice && (x.blend || '') === (y.blend || '');
 };
 
 /**

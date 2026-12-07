@@ -4,6 +4,12 @@ What changed in each version of this fork of [Narro](https://github.com/swrdfish
 to 1.3.1 are the original project's; see its releases for those. [FORK_CHANGES.md](FORK_CHANGES.md)
 explains the fork's changes in more depth.
 
+## Unreleased
+
+- Local servers: a name in square brackets or double quotes keeps its commas in the Voices list, so a blend for LocalAI and other servers built on the Kokoro library, such as `[af_heart,bf_emma]`, is one voice. `+` blends for Kokoro-FastAPI work as before.
+- Each saved server has a **Voice blends** setting, shown once a blend is listed: send blends as written, joined with `+`, or joined with commas. Narro rewrites a blend written the other way and keeps its proportions.
+- If a server turns a blend down, **Test server** offers to try the other way in one click, and the player suggests changing **Voice blends** instead of reporting a problem on the server's side.
+
 ## 2.0.1 (5 December 2026)
 
 - On Discord, ChatGPT, Claude and Gemini, automatic reading follows message text and skips unsent drafts, hidden copies and chat controls. Select text explicitly to read part of a draft.

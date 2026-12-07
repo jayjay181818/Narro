@@ -25,7 +25,7 @@
 //   {
 //     "format": "narro-backup", "version": 1, "createdAt": "2026-12-03T12:00:00.000Z", "narro": "1.9.0",
 //     "preferences": { "rate": 1.2, "openai.voice": "marin", … },
-//     "servers": { "profiles": [{ "id", "name", "baseUrl", "model", "voice", "voices" }], "active": "id" }
+//     "servers": { "profiles": [{ "id", "name", "baseUrl", "model", "voice", "voices", "blend" (when set) }], "active": "id" }
 //   }
 
 import {

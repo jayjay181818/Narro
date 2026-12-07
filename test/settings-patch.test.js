@@ -334,3 +334,27 @@ test('cost: a server added on a page arrives with what it was said to cost; paid
   applySettingsPatch(stored, [{ op: 'edit-server', id: 'desk', field: 'cost', value: 'free' }]);
   assert.deepEqual(costOf(stored, 'desk'), [undefined, undefined], 'free without the endpoint it was said for');
 });
+
+test('a blend style set on a page reaches its saved server; back to "as written", nothing is kept', () => {
+  const stored = settings();
+  const page = structuredClone(stored);
+  page.localServer.blend = 'comma'; // the page edits the server in use only
+  applySettingsPatch(stored, settingsPatch(settings(), page));
+  assert.equal(stored.localServer.blend, 'comma');
+  assert.equal(stored.localServerProfiles[1].blend, 'comma', 'the saved server in use follows');
+  assert.equal(Object.hasOwn(stored.localServerProfiles[0], 'blend'), false, 'the others are untouched');
+  const base = structuredClone(stored);
+  const again = structuredClone(stored);
+  again.localServer.blend = '';
+  delete again.localServerProfiles[1].blend;
+  applySettingsPatch(stored, settingsPatch(base, again));
+  assert.equal(stored.localServer.blend, '');
+  assert.equal(Object.hasOwn(stored.localServerProfiles[1], 'blend'), false);
+  // A server added on a page arrives with its style, or none.
+  const adding = structuredClone(stored);
+  adding.localServerProfiles.push({ id: 'ai', name: 'LocalAI', baseUrl: 'http://ai.lan:8080/v1', model: 'kokoro', voices: '', voice: 'af_heart', blend: 'comma' });
+  adding.localServerProfiles.push({ id: 'plain', name: 'Plain', baseUrl: 'http://plain.lan:8880/v1', model: 'kokoro', voices: '', voice: 'af_heart' });
+  applySettingsPatch(stored, settingsPatch(structuredClone(stored), adding));
+  assert.equal(stored.localServerProfiles.find((p) => p.id === 'ai').blend, 'comma');
+  assert.equal(Object.hasOwn(stored.localServerProfiles.find((p) => p.id === 'plain'), 'blend'), false);
+});

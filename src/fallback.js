@@ -82,7 +82,8 @@ const freeOnly = (canUse) => (voice) => (costTier(voice) === 'free' ? canUse(voi
 const usableFor = (reason, canUse) => (BUDGET_REASONS.has(reason) ? freeOnly(canUse) : canUse);
 
 // The problem categories (diagnostics.js) a backup voice can get past. Not a request the voice
-// turned down, audio that won't play, keys locked or unreadable, or what isn't known.
+// turned down or a voice blend it didn't take (both mean changing a setting), audio that won't play,
+// keys locked or unreadable, or what isn't known.
 const REASONS = {
   offline: 'offline',
   unreachable: 'unreachable',

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBackup, backupText, backupFileName, parseBackup, restoreBackup, BackupError, MAX_BACKUP_BYTES } from '../src/backup.js';
-import { readPreferences, preferencePaths, PREFERENCES, checkPreferences, applyPreferences } from '../src/preferences.js';
+import { readPreferences, preferencePaths, PREFERENCES, checkPreferences, applyPreferences, checkServer } from '../src/preferences.js';
 import { serverAddress, serverEndpoint, serverCost, setServerCost } from '../src/local-profiles.js';
 import { DEFAULT_SETTINGS, ENGINE_ORIGINS, getSettings, updateSettings, saveSettingsChanges } from '../src/settings.js';
 import { createEngineAccess } from '../src/engine-choice.js';
@@ -161,8 +161,8 @@ test('every setting is decided: on the list, a saved server\'s (only if chosen),
     }
   };
   walk(DEFAULT_SETTINGS);
-  // A saved server's address, model and voices go only with "saved servers" (readServers), keyless.
-  const SERVERS = ['localServer.baseUrl', 'localServer.model', 'localServer.voice', 'localServer.voices', 'localServerProfiles', 'activeLocalProfile'];
+  // A saved server's address, model, voices and blend style go only with "saved servers" (readServers), keyless.
+  const SERVERS = ['localServer.baseUrl', 'localServer.model', 'localServer.voice', 'localServer.voices', 'localServer.blend', 'localServerProfiles', 'activeLocalProfile'];
   const undecided = leaves.filter((path) => !Object.hasOwn(PREFERENCES, path) && !SERVERS.includes(path));
   assert.deepEqual(undecided, [], 'a new setting needs a place in preferences.js (and whether it syncs), or a reason here to stay out');
   for (const path of Object.keys(PREFERENCES)) {
@@ -322,7 +322,7 @@ test('restored servers keep the keys saved for them; new ones have none; others 
   assert.equal(await keys.get(profileSecretId('work')), '', 'a server new here has no key, not even one left under its id');
   assert.deepEqual(result.forgotten, [profileSecretId('work')]);
   assert.equal(env.settings().activeLocalProfile, 'default');
-  assert.deepEqual(env.settings().localServer, { baseUrl: 'http://192.168.1.20:8880/v1', model: 'kokoro', voices: '', voice: 'af_bella' });
+  assert.deepEqual(env.settings().localServer, { baseUrl: 'http://192.168.1.20:8880/v1', model: 'kokoro', voices: '', voice: 'af_bella', blend: '' });
 });
 
 test('a server whose address moves to another host loses its key, in the same write', async () => {
@@ -695,4 +695,24 @@ test('1.8: a backup voice on a saved server with no model or voice set is kept, 
     servers: { profiles: [server('default', 'http://10.0.0.9:8880/v1')], active: 'default' },
   }));
   assert.deepEqual(preview.preferences.fallbacks, [{ engine: 'localServer', profile: 'default', options: { model: '', voice: '' } }]);
+});
+
+test("a saved server's blend style is backed up and restored only when set; an unknown one is left out", () => {
+  const base = { id: 'ai', name: 'LocalAI', baseUrl: 'http://ai.lan:8080/v1', model: 'kokoro', voice: 'af_heart,bf_emma', voices: '[af_heart,bf_emma]' };
+  assert.equal(checkServer({ ...base, blend: 'comma' })[0].blend, 'comma');
+  assert.equal(checkServer({ ...base, blend: 'plus' })[0].blend, 'plus');
+  for (const blend of [undefined, '', 'semicolon', 3, { toString: () => 'comma' }]) {
+    const [server] = checkServer({ ...base, blend });
+    assert.ok(server, 'the server itself is kept');
+    assert.equal(Object.hasOwn(server, 'blend'), false, String(blend));
+  }
+  const settings = {
+    ...structuredClone(DEFAULT_SETTINGS),
+    localServer: { ...DEFAULT_SETTINGS.localServer, baseUrl: base.baseUrl, voice: base.voice, voices: base.voices, blend: 'comma' },
+    localServerProfiles: [{ ...base, blend: 'comma' }, { ...base, id: 'b', name: 'Plain', baseUrl: 'http://plain.lan:8880/v1' }],
+    activeLocalProfile: 'ai',
+  };
+  const { servers } = parseBackup(backupText(createBackup(settings, { servers: true, now: NOW }).backup));
+  assert.equal(servers.profiles[0].blend, 'comma');
+  assert.equal(Object.hasOwn(servers.profiles[1], 'blend'), false);
 });

@@ -218,3 +218,25 @@ test('cost: opening the settings page settles a free said for another address, a
   assert.equal(syncProfiles(fine), false, 'a free still at its address is left alone');
   assert.equal(settleServerCost(fine.localServerProfiles[0]), false);
 });
+
+test('a blend style goes with its own server, and is kept only when set', () => {
+  const settings = settingsWith(kokoro, {
+    localServerProfiles: [
+      { id: 'k', name: 'Kokoro', ...kokoro },
+      { id: 'l', name: 'LocalAI', ...kokoro, blend: 'comma' },
+    ],
+    activeLocalProfile: 'k',
+  });
+  assert.equal(switchProfile(settings, 'l'), true);
+  assert.equal(settings.localServer.blend, 'comma');
+  assert.equal(switchProfile(settings, 'k'), true);
+  assert.equal(Object.hasOwn(settings.localServer, 'blend'), false, "the other server's style doesn't stay");
+  settings.localServer.blend = 'plus';
+  updateActiveProfile(settings);
+  assert.equal(settings.localServerProfiles[0].blend, 'plus');
+  settings.localServer.blend = '';
+  updateActiveProfile(settings);
+  assert.equal(Object.hasOwn(settings.localServerProfiles[0], 'blend'), false, 'sent as written: nothing kept');
+  assert.equal(settings.localServerProfiles[1].blend, 'comma', 'the other server keeps its own');
+  assert.deepEqual(serverFields({ ...kokoro, blend: 'semicolon' }), kokoro, 'an unknown style is none');
+});

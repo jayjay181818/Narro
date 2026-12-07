@@ -16,7 +16,7 @@ import { ENGINES } from './settings.js';
 /** Every category a problem can fall into. */
 export const ERROR_CATEGORIES = [
   'keys-locked', 'keys-unreadable', 'key-missing', 'key-rejected', 'out-of-credit', 'rate-limited',
-  'offline', 'unreachable', 'timed-out', 'service-error', 'bad-request', 'voice-unavailable',
+  'offline', 'unreachable', 'timed-out', 'service-error', 'bad-request', 'voice-blend', 'voice-unavailable',
   'playback', 'no-text', 'kindle', 'disconnected', 'budget-reached', 'budget-unavailable', 'unknown',
 ];
 
@@ -35,6 +35,7 @@ const CODES = {
   timeout: 'timed-out',
   'bad-response': 'service-error',
   'bad-request': 'bad-request',
+  'voice-blend': 'voice-blend', // engines.js: a local server turned down a blend of voices
   'local-voice': 'voice-unavailable',
   playback: 'playback',
   'no-text': 'no-text',
@@ -100,7 +101,7 @@ export function freeVoiceFor(engine) {
 // Categories where another voice would help: the trouble is with this voice, not the page.
 const VOICE_TROUBLE = new Set([
   'keys-locked', 'keys-unreadable', 'key-missing', 'key-rejected', 'out-of-credit', 'rate-limited',
-  'offline', 'unreachable', 'timed-out', 'service-error', 'bad-request', 'voice-unavailable', 'unknown',
+  'offline', 'unreachable', 'timed-out', 'service-error', 'bad-request', 'voice-blend', 'voice-unavailable', 'unknown',
   'budget-reached', 'budget-unavailable',
 ]);
 
@@ -132,6 +133,7 @@ export function recoveryFor(category, { engine, name = 'the voice', serverCost }
     'timed-out': ['error', `${Name} didn't answer in time`, 'Narro waited and tried again. It may be busy or still loading; try again in a moment.', [retry, switchFree, settings()]],
     'service-error': ['error', `${Name} had a problem on its side`, 'This usually passes. Try again in a moment.', [retry, switchFree]],
     'bad-request': ['error', `${Name} couldn't read with these settings`, "It may not offer the chosen voice or model. Check them in Narro's settings.", [settings('Check voice settings'), switchFree, retry]],
+    'voice-blend': ['error', `${Name} didn't accept the voice blend`, 'Servers join the voices in a blend differently: Kokoro-FastAPI with +, and LocalAI and others built on the Kokoro library with commas. Change Voice blends for this server in the settings, or choose a single voice.', [settings('Change voice blends in settings'), retry, switchFree]],
     'voice-unavailable': ['error', `${Name} couldn't start`, "Its model may not have finished downloading, or this computer can't run it. Try again, or switch voice.", [retry, switchFree, settings()]],
     playback: ['error', "The audio couldn't play", 'Try again. If it keeps happening, restart the browser.', [retry]],
     'no-text': ['info', 'Nothing to read here', '', []],

@@ -558,3 +558,8 @@ test('Spending limit: hasFreeFallback says whether one of the backups is free', 
     'free without the endpoint it was said for counts for nothing');
   assert.equal(hasFreeFallback(settings({ fallbacks: [{ engine: 'localServer', profile: 'gone' }] })), false, 'a server no longer saved');
 });
+
+test('a voice blend the server turned down is a setting to change: no backup voice reads instead', () => {
+  assert.equal(failureReason({ code: 'voice-blend', status: 500 }, { engine: 'localServer' }), null);
+  assert.equal(failureReason({ status: 500 }, { engine: 'localServer' }), 'server', 'a 500 about anything else still is');
+});

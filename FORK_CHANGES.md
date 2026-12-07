@@ -193,7 +193,17 @@ The Local server engine had a free-text Voice box with suggestions only from ser
 as an error after reading started, and a model the server didn't list couldn't be chosen.
 
 - **Voices**: a new field for the server's voice names, separated by commas. A blend such as
-  `af_bella+af_sky` is one name.
+  `af_bella+af_sky` is one name, and so is a name in square brackets or double quotes, commas and
+  all: `[af_bella,af_sky]`, as servers built on the Kokoro library (LocalAI, say) write a blend
+  ([issue #1](https://github.com/swrdfish/Narro/issues/1)).
+- **Voice blends** (2.1): each saved server can say how it joins the voices in a blend, with `+`
+  (Kokoro-FastAPI) or with commas (the Kokoro library), and a blend written the other way is
+  rewritten on the way out (`local-server.js` `serverVoice`): weights become repeats for commas,
+  and repeats become weights for `+`. It shows once a blend is listed or chosen, and is kept with
+  the server only when set, as its cost is. A server that answers a blend with HTTP 400, 404, 422
+  or 500 gives the error Narro's own code `voice-blend`, decided from the voice sent and the status,
+  never the server's words: Test server then offers the other way in one click, the player's card
+  points to the setting, and no backup voice takes over for what is a setting to change.
 - **Voice** is now a dropdown: the saved voice (if neither list has it, so it's never changed
   unasked), then your names, then any the server reports that you didn't type.
 - **Model** is a text box that suggests the server's models, so any name can be entered.

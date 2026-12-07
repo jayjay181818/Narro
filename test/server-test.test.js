@@ -118,3 +118,27 @@ test('a sample that takes longer than allowed times out, without a retry', async
     await mock.close();
   }
 });
+
+test("a blend written the other way is turned down as 'voice-blend'; written the server's way, it speaks", async () => {
+  const localai = await startMockServer({ blends: 'comma' });
+  try {
+    await assert.rejects(testSpeech(fields(localai.url, { voice: 'af_heart+af_sky' })), (error) => error.status === 500 && error.code === 'voice-blend');
+    assert.ok((await testSpeech(fields(localai.url, { voice: 'af_heart+af_sky', blend: 'comma' }))).size > 44);
+    assert.ok((await testSpeech(fields(localai.url, { voice: 'af_heart,af_sky' }))).size > 44, 'written with commas in the first place');
+    await assert.rejects(testSpeech(fields(localai.url, { voice: 'af_nobody' })), (error) => error.status === 500 && error.code === undefined);
+    const sent = localai.requests.filter((r) => r.path === '/v1/audio/speech').map((r) => r.voice);
+    assert.deepEqual(sent, ['af_heart+af_sky', 'af_heart,af_sky', 'af_heart,af_sky', 'af_nobody'], 'one attempt each');
+  } finally {
+    await localai.close();
+  }
+  const fastapi = await startMockServer();
+  try {
+    await assert.rejects(testSpeech(fields(fastapi.url, { voice: 'af_heart,af_sky' })), (error) => error.status === 400 && error.code === 'voice-blend');
+    assert.ok((await testSpeech(fields(fastapi.url, { voice: 'af_heart(2)+af_sky', blend: 'plus' }))).size > 44);
+    assert.ok((await testSpeech(fields(fastapi.url, { voice: 'af_heart,af_heart,af_sky', blend: 'plus' }))).size > 44);
+    const sent = fastapi.requests.filter((r) => r.path === '/v1/audio/speech').map((r) => r.voice);
+    assert.deepEqual(sent, ['af_heart,af_sky', 'af_heart(2)+af_sky', 'af_heart(2)+af_sky(1)']);
+  } finally {
+    await fastapi.close();
+  }
+});

@@ -69,6 +69,9 @@ export const DEFAULT_SETTINGS = {
     model: 'kokoro',
     voice: 'af_heart',
     voices: '', // names for the Voice list, separated by commas, for servers that don't list their own
+    // How the server writes a blend of voices (local-server.js serverVoice): '' sends a blend as
+    // written, 'plus' as Kokoro-FastAPI writes it (a+b), 'comma' as the Kokoro library does (a,b).
+    blend: '',
   },
   // Saved servers, each like localServer plus an id and a name; localServer is the one in use (see
   // local-profiles.js). The settings page makes the first from localServer.
@@ -135,13 +138,14 @@ export function originsFor(settings, engine = settings?.engine) {
 /**
  * The settings that change how an engine sounds, so the clip cache and a reading in progress follow
  * them, and nothing else does. API keys never count (synthesis gets the engine's key added, see
- * secrets.js withEngineKey). For the local server only its address, model
- * and voice count: editing its list of voice names changes no speech.
+ * secrets.js withEngineKey). For the local server only its address, model,
+ * voice and blend style count: editing its list of voice names changes no speech.
  */
 export function speechFields(settings, engine = settings?.engine) {
   const s = settings?.[engine];
   if (!s || typeof s !== 'object') return {};
-  if (engine === 'localServer') return { baseUrl: s.baseUrl, model: s.model, voice: s.voice };
+  // The blend style only when set, so clips made before it existed keep their cache keys.
+  if (engine === 'localServer') return { baseUrl: s.baseUrl, model: s.model, voice: s.voice, ...(s.blend ? { blend: s.blend } : {}) };
   if (engine === 'kitten') {
     return KITTEN2_MODEL_IDS.includes(s.model) ? { model: s.model, language: s.language, weights: s.weights, voice: s.voice } : { voice: s.voice };
   }

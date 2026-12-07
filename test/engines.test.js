@@ -472,7 +472,7 @@ test("errors carry Narro's code, the HTTP status and a time-out flag; never a co
   await assert.rejects(withClock(t, () => synthesize(openai, 'Hello.')), (error) => error.code === 'network');
 
   fakeFetch(() => new Response(JSON.stringify({ detail: "Voice 'af_nobody' not found" }), { status: 400 }));
-  await assert.rejects(synthesize(localServer(), 'Hello.'), (error) => error.status === 400 && error.code === undefined);
+  await assert.rejects(synthesize(localServer({ voice: 'af_nobody' }), 'Hello.'), (error) => error.status === 400 && error.code === undefined);
 });
 
 test('OpenAI Realtime: the error event becomes one of Narro’s codes', async () => {
@@ -592,4 +592,41 @@ test('Usage: a Realtime session that drops after sending audio reports the audio
   } finally {
     ws.restore();
   }
+});
+
+// --- Local server: voice blends -------------------------------------------------------------------
+
+test('Local server: a blend goes written as the saved server joins voices; anything else as it is', async () => {
+  for (const [voice, blend, sent] of [
+    ['af_bella+af_sky', 'comma', 'af_bella,af_sky'],
+    ['af_bella,af_sky', 'plus', 'af_bella+af_sky'],
+    ['af_bella+af_sky', '', 'af_bella+af_sky'],
+    ['af_bella+af_sky', undefined, 'af_bella+af_sky'],
+    ['af_heart', 'comma', 'af_heart'],
+  ]) {
+    const calls = fakeFetch(() => mp3());
+    await synthesize(localServer({ voice, blend }), 'Hello.');
+    assert.equal(calls[0].body.voice, sent, `${voice} (${blend})`);
+  }
+});
+
+test("Local server: a blend it turns down is 'voice-blend', so the player can say what to change; nothing else is", async (t) => {
+  // LocalAI, given a + blend: a 500, tried again as any 500 is.
+  fakeFetch(() => new Response(JSON.stringify({ error: { code: 500, message: 'Entry Not Found' } }), { status: 500 }));
+  await assert.rejects(withClock(t, () => synthesize(localServer(), 'Hello.')), (error) => error.status === 500 && error.code === 'voice-blend');
+  // Kokoro-FastAPI, given a comma blend: a 400.
+  fakeFetch(() => new Response(JSON.stringify({ detail: "Voice 'af_bella,af_sky' not found" }), { status: 400 }));
+  await assert.rejects(synthesize(localServer({ voice: 'af_bella,af_sky' }), 'Hello.'), (error) => error.code === 'voice-blend');
+  // Not about a blend: a single voice, a key turned down.
+  fakeFetch(() => new Response(JSON.stringify({ detail: 'Internal error' }), { status: 500 }));
+  await assert.rejects(withClock(t, () => synthesize(localServer({ voice: 'af_heart' }), 'Hello.')), (error) => error.status === 500 && error.code === undefined);
+  fakeFetch(() => new Response(JSON.stringify({ detail: 'Invalid API key' }), { status: 401 }));
+  await assert.rejects(synthesize(localServer(), 'Hello.'), (error) => error.status === 401 && error.code === undefined);
+});
+
+test('the clip cache key follows the blend style; a server without one keeps the keys it had', () => {
+  const key = cacheKey(localServer());
+  assert.equal(key, `localServer|${JSON.stringify({ baseUrl: 'http://localhost:8880/v1/', model: 'kokoro', voice: 'af_bella+af_sky' })}`);
+  assert.equal(cacheKey(localServer({ blend: '' })), key);
+  assert.notEqual(cacheKey(localServer({ blend: 'comma' })), key);
 });

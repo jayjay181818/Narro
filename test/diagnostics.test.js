@@ -154,3 +154,15 @@ test('browser facts come from the user agent data, else the user agent string', 
   assert.deepEqual(browserFacts({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36' }), { browserMajor: 154, platform: 'Linux' });
   assert.deepEqual(browserFacts({}), { browserMajor: undefined, platform: undefined });
 });
+
+test('a voice blend the server turned down: its own category, and advice to change Voice blends first', () => {
+  assert.equal(classifyError({ code: 'voice-blend', status: 500 }), 'voice-blend', 'not "had a problem on its side"');
+  assert.equal(classifyError({ code: 'voice-blend', status: 400 }), 'voice-blend');
+  assert.ok(ERROR_CODES.includes('voice-blend'), 'the code may cross to the page');
+  const advice = recoveryFor('voice-blend', { engine: 'localServer', name: 'your server' });
+  assert.equal(advice.title, "Your server didn't accept the voice blend");
+  assert.match(advice.body, /Kokoro-FastAPI with \+/);
+  assert.match(advice.body, /LocalAI .* with commas/);
+  assert.deepEqual(advice.actions.map((a) => a.action), ['settings', 'retry', 'free-voice']);
+  assert.equal(advice.actions[0].label, 'Change voice blends in settings');
+});

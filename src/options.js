@@ -15,7 +15,7 @@ import { PAGE_SHORTCUTS, shortcutKeys } from './shortcuts.js';
 import { enhanceSelects } from './select.js';
 import { testSpeech, hideKey } from './engines.js';
 import { watchForNewDay } from './new-day.js';
-import { parseVoiceList } from './local-server.js';
+import { parseVoiceList, isBlend, otherBlendStyle, serverVoice } from './local-server.js';
 import {
   updateActiveProfile, switchProfile, addProfile, deleteProfile, renameProfile, profileLabel, activeProfile, syncProfiles, serverEndpoint,
   declaredCost, setServerCost,
@@ -367,7 +367,17 @@ function fillVoices(engine) {
     const listed = parseVoiceList(settings.localServer.voices).length > 0 || (sources.live.localServer?.length ?? 0) > 0;
     $('#local-voices-hint').hidden = listed;
     $('#local-voices-hint').textContent = "Type your server's voice names in the Voices field above, or test the server to list the voices it reports.";
+    updateBlendField();
   }
+}
+
+// Voice blends (local-server.js serverVoice) shows once there's a blend to send or its style was set,
+// so a server read with single voices keeps a short list of settings.
+function updateBlendField() {
+  const server = settings.localServer;
+  const shown = !!server.blend || isBlend(server.voice) || parseVoiceList(server.voices).some(isBlend);
+  $('#local-blend-field').hidden = !shown;
+  $('#local-blend-note').hidden = !shown;
 }
 
 function fillModels(engine) {
@@ -872,6 +882,7 @@ function showLocalServer() {
   setTestStatus('');
   setCostStatus('');
   $('#local-test-play').hidden = true;
+  $('#local-test-blend-box').hidden = true;
   renderSavedKeys();
   if (settings.engine === 'localServer') lookUpLocalServer();
 }
@@ -936,6 +947,30 @@ function setTestStatus(text, isError = false) {
   $('#local-test-status').classList.toggle('error', isError);
 }
 
+// A blend the server turned down (engines.js 'voice-blend'): offers to send it written the other
+// way and test again. Servers don't agree on how a blend is written, and their errors don't say.
+function showBlendHint(error) {
+  const server = settings.localServer;
+  const style = error?.code === 'voice-blend' ? otherBlendStyle(serverVoice(server.voice, server.blend)) : null;
+  $('#local-test-blend-box').hidden = !style;
+  if (!style) return;
+  $('#local-test-blend-hint').textContent = style === 'comma'
+    ? 'This server may join voices with commas, as LocalAI and other servers built on the Kokoro library do.'
+    : 'This server may join voices with +, as Kokoro-FastAPI does.';
+  const button = $('#local-test-blend');
+  button.textContent = style === 'comma' ? 'Join with commas and test again' : 'Join with + and test again';
+  button.dataset.style = style;
+}
+
+function retryWithOtherBlend() {
+  const select = $('#local-blend');
+  select.value = $('#local-test-blend').dataset.style;
+  select.dispatchEvent(new Event('input', { bubbles: true })); // saved as if chosen (bindFields)
+  updateBlendField();
+  $('#local-test').focus(); // the hint goes; the test button shows the new test's progress
+  testLocalServer();
+}
+
 // Saves, gets access to the server, checks it answers, then has it speak a sentence and plays it.
 // Pressing the button again while it runs cancels it.
 async function testLocalServer() {
@@ -945,6 +980,7 @@ async function testLocalServer() {
   }
   const button = $('#local-test');
   $('#local-test-play').hidden = true;
+  $('#local-test-blend-box').hidden = true;
   if (!originsFor(settings, 'localServer')) {
     setTestStatus('Enter an address starting with http:// or https://, such as http://localhost:8880/v1.', true);
     return;
@@ -975,6 +1011,7 @@ async function testLocalServer() {
     });
   } catch (error) {
     setTestStatus(error.cancelled ? 'Test cancelled.' : hideKey(error.message, { engine: 'localServer', localServer: settings.localServer }), !error.cancelled);
+    if (!error.cancelled) showBlendHint(error);
   } finally {
     clearInterval(clock);
     if (testRun === run) testRun = null;
@@ -1098,7 +1135,7 @@ function renderAll() {
 }
 
 // The server in use, as far as this page shows it: which saved server, and where it is.
-const serverShown = (s) => JSON.stringify([s.activeLocalProfile, s.localServer?.baseUrl, s.localServer?.model, s.localServer?.voice, s.localServer?.voices]);
+const serverShown = (s) => JSON.stringify([s.activeLocalProfile, s.localServer?.baseUrl, s.localServer?.model, s.localServer?.voice, s.localServer?.voices, s.localServer?.blend || '']);
 let drawn = false; // whether the page has drawn its settings yet (init)
 
 // Every change to the stored settings (the popup's voice or speed, the player, another settings tab,
@@ -1184,6 +1221,8 @@ function bindFields() {
       }
       if (key === 'supertonic.language') fillVoices('supertonic');
       if (key === 'localServer.voices') fillVoices('localServer');
+      if (key === 'localServer.voice') updateBlendField();
+      if (key.startsWith('localServer.')) $('#local-test-blend-box').hidden = true; // the hint was for what was tested
       if (key.startsWith('localServer.')) {
         const wasFree = declaredCost(activeProfile(settings)) === 'free';
         updateActiveProfile(settings); // a free said for the old address goes with it
@@ -1264,6 +1303,7 @@ async function init() {
   renderSavedKeys();
 
   $('#local-test').onclick = testLocalServer;
+  $('#local-test-blend').onclick = retryWithOtherBlend;
   $('#local-test-play').onclick = () => sampleUrl && new Audio(sampleUrl).play().catch(() => {});
   $('#local-profile').onchange = () => useProfile($('#local-profile').value);
   $('#local-cost').onchange = () => chooseServerCost($('#local-cost').value);
