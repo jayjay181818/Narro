@@ -75,6 +75,10 @@ export function createBackup(settings, { servers = false, now = Date.now(), vers
     const saved = readServers(copy);
     if (saved.profiles.length) backup.servers = { profiles: saved.profiles, active: saved.active };
     if (saved.changed) notes.push('A saved server address had a user name, password, query or fragment, which were left out.');
+    const left = saved.leftOut.length;
+    if (left) {
+      notes.push(`${left === 1 ? '1 saved server was' : `${left} saved servers were`} left out: Tellry can't send ${left === 1 ? "it as it's" : "them as they're"} saved (an address without http:// or https://, say).`);
+    }
   }
   return { backup, notes };
 }

@@ -70,6 +70,18 @@ test('saved servers stay out of a backup unless asked for', () => {
   assert.doesNotMatch(backupText(backup), /192\.168|tts\.example/);
 });
 
+test('a saved server a backup can\'t hold as it\'s saved is left out with a note, not silently', () => {
+  const desk = { id: 'default', name: 'Desk', baseUrl: 'http://localhost:8880/v1', model: 'kokoro', voice: 'af_heart', voices: '' };
+  const nas = { id: 'nas', name: 'NAS', baseUrl: '192.168.1.20:8880/v1', model: 'orpheus', voice: 'tara', voices: '' }; // no http://
+  const settings = { ...structuredClone(DEFAULT_SETTINGS), localServer: { baseUrl: desk.baseUrl, model: 'kokoro', voice: 'af_heart', voices: '' }, localServerProfiles: [desk, nas], activeLocalProfile: 'default' };
+  const { backup, notes } = createBackup(settings, { servers: true, now: NOW });
+  assert.deepEqual(backup.servers.profiles.map((p) => p.id), ['default']);
+  assert.deepEqual(notes, ["1 saved server was left out: Tellry can't send it as it's saved (an address without http:// or https://, say)."]);
+  const two = createBackup({ ...settings, localServerProfiles: [desk, nas, { ...nas, id: 'nas2' }] }, { servers: true, now: NOW });
+  assert.match(two.notes.join(' '), /^2 saved servers were left out: Tellry can't send them as they're saved/);
+  assert.deepEqual(createBackup({ ...settings, localServerProfiles: [desk] }, { servers: true, now: NOW }).notes, [], 'nothing to say');
+});
+
 test('a backup holds every preference on the list, as set', () => {
   const { backup } = createBackup(richSettings(), { now: NOW });
   assert.deepEqual(Object.keys(backup.preferences).sort(), preferencePaths('backup').sort());
