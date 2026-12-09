@@ -470,6 +470,50 @@ test('a saved server sync can\'t carry stays, with its key, when synced servers 
   assert.equal(a.settings().localServerProfiles[1].baseUrl, '192.168.1.20:8880/v1', 'as saved');
   assert.equal(await a.vault().get(profileSecretId('nas')), 'NAS-KEY', 'its key stays');
   assert.equal((await status(a)).unsent, 1);
+  const writes = sync.writes();
+  for (let i = 0; i < 2; i++) {
+    await step(a, sync);
+    await step(b, sync);
+  }
+  assert.equal(sync.writes(), writes, 'settled');
+  assert.deepEqual(b.settings().localServerProfiles.map((p) => p.id), ['default'], 'never sent');
+});
+
+test('a synced server edited here into one sync can\'t carry isn\'t deleted on the other computers', async () => {
+  const sync = sharedSync();
+  const profiles = [
+    { id: 'gpu', name: 'GPU', baseUrl: 'http://10.0.0.5:8000/v1', model: 'kokoro', voice: 'af_sky', voices: '' },
+    { id: 'desk', name: 'Desk', baseUrl: 'http://192.168.1.20:8880/v1', model: 'kokoro', voice: 'af_heart', voices: '' },
+  ];
+  const servers = () => ({ engine: 'localServer', localServer: { baseUrl: profiles[1].baseUrl, model: 'kokoro', voice: 'af_heart', voices: '' }, localServerProfiles: structuredClone(profiles), activeLocalProfile: 'desk' });
+  const a = await computer(servers(), { keys: { [GPU]: 'key-a-gpu' } });
+  const b = await computer(servers(), { keys: { [GPU]: 'key-b-gpu' } });
+  await on(a, sync, { servers: true });
+  await on(b, sync, { servers: true });
+  await a.change((s) => { s.localServerProfiles[0].baseUrl = '10.0.0.6:8000/v1'; }); // typed without http://
+  await step(a, sync);
+  await step(b, sync);
+  assert.deepEqual(b.settings().localServerProfiles.map((p) => `${p.id}@${p.baseUrl}`), ['gpu@http://10.0.0.5:8000/v1', 'desk@http://192.168.1.20:8880/v1']);
+  assert.equal(await b.vault().get(GPU), 'key-b-gpu');
+  assert.equal(a.settings().localServerProfiles[0].baseUrl, '10.0.0.6:8000/v1', 'a keeps its edit');
+  assert.equal((await status(a)).unsent, 1);
+  const writes = sync.writes();
+  for (let i = 0; i < 2; i++) {
+    await step(a, sync);
+    await step(b, sync);
+  }
+  assert.equal(sync.writes(), writes, 'settled');
+  // b edits the server too: a keeps its own, until it can be sent; then a's edit goes everywhere.
+  await b.change((s) => { s.localServerProfiles[0].name = 'GPU box'; });
+  await step(b, sync);
+  await step(a, sync);
+  assert.equal(a.settings().localServerProfiles[0].baseUrl, '10.0.0.6:8000/v1');
+  assert.equal(a.settings().localServerProfiles[1].id, 'desk');
+  await a.change((s) => { s.localServerProfiles[0].baseUrl = 'http://10.0.0.6:8000/v1'; });
+  await step(a, sync);
+  await step(b, sync);
+  assert.equal(b.settings().localServerProfiles[0].baseUrl, 'http://10.0.0.6:8000/v1');
+  assert.equal((await status(a)).unsent, 0);
 });
 
 test('the server in use, if sync can\'t carry it, stays in use when synced servers are taken', async () => {
@@ -492,6 +536,13 @@ test('the server in use, if sync can\'t carry it, stays in use when synced serve
   assert.equal(after.activeLocalProfile, 'big');
   assert.equal(after.localServer.baseUrl, 'http://10.0.0.9:8880/v1', 'still reading with the same server');
   assert.equal(await a.vault().get(profileSecretId('big')), 'BIG-KEY');
+  const writes = sync.writes();
+  for (let i = 0; i < 2; i++) {
+    await step(a, sync);
+    await step(b, sync);
+  }
+  assert.equal(sync.writes(), writes, 'settled');
+  assert.equal(a.settings().activeLocalProfile, 'big');
 });
 
 test('a computer that syncs preferences only leaves the synced servers as they are', async () => {

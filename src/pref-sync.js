@@ -33,7 +33,7 @@
 // longer each time, rather than waiting for the next change.
 
 import {
-  readPreferences, checkPreferences, applyPreferences, preferencePaths, readServers, checkServers, applyServers,
+  readPreferences, checkPreferences, applyPreferences, preferencePaths, readServers, checkServers, applyServers, MAX_SERVERS,
 } from './preferences.js';
 import { getSettings, updateSettingsAndKeys, originsFor } from './settings.js';
 import { syncProfiles } from './local-profiles.js';
@@ -146,27 +146,40 @@ function readRemote(raw) {
 
 /**
  * A settings object's synced preferences, and saved servers if `servers`, with `unsent`: how many
- * saved servers sync can't carry as they're saved (readServers leftOut), which stay here.
+ * saved servers sync can't carry as they're saved (readServers leftOut), which stay here. `agreed`:
+ * the server list as last agreed (see serversHere); kept with the rest, for takeIntoSettings.
  */
-function readHere(settings, servers) {
+function readHere(settings, servers, agreed = null) {
   const prefs = readPreferences(settings, 'sync');
-  if (!servers) return { prefs, servers: undefined, unsent: 0 };
-  const here = serversHere(settings);
-  return { prefs, servers: here.list, unsent: here.leftOut.length };
+  if (!servers) return { prefs, servers: undefined, unsent: 0, agreed: null };
+  const here = serversHere(settings, agreed);
+  return { prefs, servers: here.list, unsent: here.leftOut.length, agreed };
 }
 
 // The saved servers as the settings page would list them (the server in use is one of them): the
-// list to sync, and those it can't carry as they're saved.
-function serversHere(settings) {
+// list to sync, and those it can't carry as they're saved. A server it can't carry that was synced
+// (in `agreed`, the list as last agreed) goes as it was agreed, in its place: an edit here that sync
+// can't carry (an address without http://, say) is neither sent nor taken as a deletion.
+function serversHere(settings, agreed = null) {
   const hasProfiles = Array.isArray(settings.localServerProfiles) && settings.localServerProfiles.length > 0;
   const hasServer = typeof settings.localServer?.baseUrl === 'string' && settings.localServer.baseUrl !== '';
   if (!hasProfiles && !hasServer) return { list: undefined, leftOut: [] };
   const copy = structuredClone(settings);
   syncProfiles(copy);
   const { profiles, leftOut } = readServers(copy);
-  return { list: serverList(profiles), leftOut };
+  if (!leftOut.length || !agreed?.length) return { list: serverList(profiles), leftOut };
+  const sendable = new Map(profiles.map((p) => [p.id, p]));
+  const asAgreed = new Map(agreed.map((p) => [p.id, p]));
+  const list = [];
+  for (const raw of copy.localServerProfiles) {
+    const id = raw?.id;
+    if (list.length === MAX_SERVERS || typeof id !== 'string' || list.some((p) => p.id === id)) continue;
+    const server = sendable.get(id) ?? (leftOut.includes(raw) ? asAgreed.get(id) : undefined);
+    if (server) list.push(server);
+  }
+  return { list: serverList(list), leftOut };
 }
-const serversOf = (settings) => serversHere(settings).list;
+const serversOf = (settings, agreed) => serversHere(settings, agreed).list;
 
 /**
  * The item to write: the merged preferences (and servers) over whatever the synced copy holds that
@@ -226,18 +239,21 @@ async function takeIntoSettings(values, servers, here) {
       applyPreferences(settings, { [path]: value });
       result.applied.push(path);
     }
-    if (withServers && same(serversOf(settings), here.servers)) {
+    if (withServers && same(serversOf(settings, here.agreed), here.servers)) {
       const before = settings.localServer?.baseUrl;
       syncProfiles(settings);
-      // Servers sync can't carry as they're saved were never sent, so their not being in the synced
-      // list doesn't mean they were deleted elsewhere: they stay, keys and all, and so does the
-      // server in use if it's one of them. One the synced list has by the same id is replaced.
+      // Servers sync can't carry as they're saved were never sent as they are here, so the synced
+      // list says nothing about them: they stay as saved, keys and all (in place of a synced one with
+      // the same id, or added), and so does the server in use if it's one of them.
       const { leftOut } = readServers(settings);
       const inUse = { id: settings.activeLocalProfile, server: settings.localServer };
       applyServers(settings, { profiles: servers, active: settings.activeLocalProfile }, { replace: true });
-      const kept = leftOut.filter((p) => !settings.localServerProfiles.some((q) => q.id === p.id));
-      settings.localServerProfiles.push(...kept);
-      if (kept.some((p) => p.id === inUse.id)) {
+      for (const kept of leftOut) {
+        const at = settings.localServerProfiles.findIndex((p) => p.id === kept.id);
+        if (at === -1) settings.localServerProfiles.push(kept);
+        else settings.localServerProfiles[at] = kept;
+      }
+      if (leftOut.some((p) => p.id === inUse.id)) {
         settings.activeLocalProfile = inUse.id;
         settings.localServer = inUse.server;
       }
@@ -302,7 +318,7 @@ export function enableSync({ local, sync, prefer, servers = false, hasAccess = n
     const previous = await readState(local);
     const remote = readRemote((await sync.get(SYNC_ITEM))[SYNC_ITEM]);
     if (remote.kind === 'newer') throw new SyncError('newer-version', 'Preferences were synced by a newer version of Tellry. Update Tellry on this computer first.');
-    const here = readHere(await getSettings(), servers);
+    const here = readHere(await getSettings(), servers, previous.enabled && previous.servers ? previous.baseServers : null);
     const theirServers = servers ? remote.servers : undefined;
     const differs = remote.kind === 'ours' && (Object.entries(remote.prefs).some(([path, value]) => !same(here.prefs[path], value))
       || (theirServers !== undefined && here.servers !== undefined && !same(here.servers, theirServers)));
@@ -398,7 +414,7 @@ export function reconcile({ local, sync, hasAccess = null, now = Date.now(), loc
     }
     if (state.needsAccess && (await asked(hasAccess, state.needsAccess.origins))) state.needsAccess = null;
 
-    const here = readHere(await getSettings(), state.servers);
+    const here = readHere(await getSettings(), state.servers, previous.baseServers);
     state.unsent = here.unsent;
     const base = previous.base ?? here.prefs;
     const merged = mergePreferences(here.prefs, remote.prefs, base);
