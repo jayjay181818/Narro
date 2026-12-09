@@ -215,6 +215,22 @@ test('each level is told once a month, and a new month starts over', () => {
   assert.match(budgetNotice({ ...status('reached'), whenReached: 'stop', complete: false }, undefined).text, /won't make new speech.*no known price/);
 });
 
+test('a limit raised mid-month has its own warning and its own "reached"', () => {
+  const store = (micros) => ({ format: 1, days: { '2026-12-08': { 'openai|gpt-realtime-2.1-mini': { micros, ms: 60000, clips: 1 } } }, recent: [] });
+  const NOW = new Date(2026, 11, 8, 12).getTime();
+  const limit = (dollars) => ({ budget: { monthlyLimit: dollars, warnAt: 0.8, whenReached: 'warn' } });
+  const first = budgetNotice(budgetStatus(store(5_100_000), limit(5), NOW), undefined);
+  assert.equal(first.told.level, 'reached');
+  assert.equal(budgetStatus(store(5_100_000), limit(10), NOW).level, 'under', 'raised past what was spent');
+  const warning = budgetNotice(budgetStatus(store(8_500_000), limit(10), NOW), first.told);
+  assert.match(warning?.text ?? '', /About \$8\.50 of this month's \$10\.00 spending limit used\./);
+  const reached = budgetNotice(budgetStatus(store(10_200_000), limit(10), NOW), warning.told);
+  assert.match(reached?.text ?? '', /\$10\.00 spending limit is reached/);
+  assert.equal(budgetNotice(budgetStatus(store(10_400_000), limit(10), NOW), reached.told), null, 'told once');
+  // Lowered back to a limit already told about this month, with nothing told since: not told again.
+  assert.equal(budgetNotice(budgetStatus(store(5_100_000), limit(5), NOW), first.told), null);
+});
+
 test('without a limit nothing is asked and nothing changes; free voices are never asked about', async () => {
   let asked = 0;
   const check = async () => { asked++; return { allow: false, message: 'no' }; };

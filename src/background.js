@@ -339,8 +339,8 @@ function countUsage(record) {
   return recordUsage(chrome.storage.local, record, { extra: prices().then(pricing) });
 }
 
-// The level of spending last told to the reader this month, so each is told once (session storage:
-// told again after Chrome restarts).
+// The level of spending last told to the reader this month, and the limit it was told against, so
+// each is told once per limit (session storage: told again after Chrome restarts).
 const BUDGET_TOLD_KEY = 'budgetTold';
 
 /**
