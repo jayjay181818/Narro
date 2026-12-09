@@ -80,6 +80,10 @@ async function speechSettings(settings) {
 
 // The newest speak or stop: a speak whose key lookup is overtaken doesn't start after all.
 let speechTurn = 0;
+// How many times each tab's reading page has gone (closed, reloaded or navigated away; see the
+// `reader` port below). A sentence whose page has gone since it was asked for never starts.
+const pagesGone = new Map();
+const timesGone = (tabId) => pagesGone.get(tabId) ?? 0;
 
 async function ensureOffscreen() {
   const contexts = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
@@ -301,6 +305,9 @@ chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== 'reader' || !port.sender?.tab) return;
   const tabId = port.sender.tab.id;
   port.onDisconnect.addListener(async () => {
+    // Counted before anything here is awaited: a sentence this page asked for that is still being
+    // set up never starts. Another tab's sentence is left alone.
+    pagesGone.set(tabId, timesGone(tabId) + 1);
     const { readerTab } = await chrome.storage.session.get('readerTab');
     await clearReaderState(tabId);
     if (readerTab !== tabId) return; // another tab is reading now
@@ -420,6 +427,7 @@ function systemSpeak(tabId, seq, text, settings, lang = 'en') {
 // --- Message handling ---------------------------------------------------------------------------
 
 async function handleFromTab(msg, tabId, title) {
+  const page = timesGone(tabId); // the page that asked, before anything is awaited
   if (['pause', 'resume', 'rate', 'stop'].includes(msg.type)) {
     const { readerTab } = await chrome.storage.session.get('readerTab');
     if (readerTab != null && readerTab !== tabId) return { ok: true, resumed: false };
@@ -427,9 +435,14 @@ async function handleFromTab(msg, tabId, title) {
   const settings = await getSettings();
   switch (msg.type) {
     case 'speak': {
-      // This sentence's turn, taken before anything is awaited: a Stop, or a newer sentence, that
-      // arrives while it's being set up means it never starts.
+      // The page that asked must still be there: a tab closed or reloaded meanwhile has had its
+      // audio stopped already, and nothing would stop this sentence. It takes no turn, either, so
+      // another tab's sentence goes ahead.
+      if (timesGone(tabId) !== page) return { ok: true };
+      // This sentence's turn: a Stop, or a newer sentence, that arrives while it's being set up
+      // means it never starts.
       const turn = ++speechTurn;
+      const overtaken = () => turn !== speechTurn || timesGone(tabId) !== page;
       await claimTab(tabId);
       await chrome.storage.session.set({ [SPEAKING_KEY]: { tabId, seq: msg.seq } });
       const saved = (await chrome.storage.session.get(FALLBACK_KEY))[FALLBACK_KEY];
@@ -445,7 +458,7 @@ async function handleFromTab(msg, tabId, title) {
       const backup = await backupShown(tabId, settings, voice);
       if (voice.engine === 'system') {
         await toOffscreen({ cmd: 'stop' }, { create: false });
-        if (turn !== speechTurn) return { ok: true }; // stopped, or another sentence asked for, meanwhile
+        if (overtaken()) return { ok: true }; // stopped, or another sentence asked for, meanwhile
         systemSpeak(tabId, msg.seq, msg.text, voice, pageLang(msg.lang));
         return { ok: true, backup };
       } else {
@@ -460,11 +473,11 @@ async function handleFromTab(msg, tabId, title) {
           if (error instanceof SecretsLockedError && await speechFailed(tabId, event, { sendError: false })) return { ok: true };
           throw error;
         }
-        if (turn !== speechTurn) return { ok: true }; // stopped, or another sentence asked for, meanwhile
+        if (overtaken()) return { ok: true }; // stopped, or another sentence asked for, meanwhile
         // Starting the offscreen document takes a moment, and a Stop in it finds no document to stop:
         // the turn is checked again once it's there, right before the sentence is sent.
         await ensureOffscreen();
-        if (turn !== speechTurn) return { ok: true };
+        if (overtaken()) return { ok: true };
         await sendOffscreen({
           cmd: 'speak', tabId, seq: msg.seq, text: msg.text, prefetch: Array.isArray(msg.prefetch) ? msg.prefetch.slice(0, 3) : undefined,
           startAt: msg.startAt, title, settings: speech, lang: pageLang(msg.lang),
