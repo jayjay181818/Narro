@@ -27,6 +27,7 @@ const PROBLEMS = {
   'too-long': 'That page is too long for reader view.',
   'needs-access': "Tellry can't see that page's text. Open Tellry's menu on the page and choose Open in reader view there.",
   unreadable: "Tellry couldn't read that page. Reload it and try again.",
+  'google-docs': "Google Docs didn't send that document's text. Check that the account signed in there can open it. If its owner turned off downloading, Tellry can't read it.",
 };
 
 // --- The text's look ------------------------------------------------------------------------------

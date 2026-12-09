@@ -23,6 +23,7 @@ import { shortcutKeys } from './shortcuts.js';
 import { enhanceSelect } from './select.js';
 import { icon, updateRangeFill, rateText, clampRate, readingTime } from './ui.js';
 import { isPdfUrl } from './pdf-text.js';
+import { googleDocAt } from './google-docs.js';
 import { setUpQueue } from './queue-ui.js';
 import { followUpdateNotice } from './update-check.js';
 import { followAccent } from './accent.js';
@@ -139,15 +140,19 @@ async function lookAtPage(tab) {
 
 let words = 0;
 let onPdf = false;
+// A document in Google Docs' editor: Tellry reads its text from Docs' own download of it (google-docs.js).
+let onDoc = false;
 function renderReadActions() {
   const selection = words > 0;
-  $('#read').innerHTML = `${icon('play')} ${selection ? 'Read selection' : onPdf ? 'Read this PDF' : 'Read this page'}`;
+  $('#read').innerHTML = `${icon('play')} ${selection ? 'Read selection' : onPdf ? 'Read this PDF' : onDoc ? 'Read this document' : 'Read this page'}`;
   $('#read').title = selection ? 'Read the text selected on the page. Clear the selection to read the whole page.' : '';
   $('#selection-note').hidden = !selection;
   if (selection) {
     $('#selection-note').innerHTML = `${icon('check')} <span>${words} word${words === 1 ? '' : 's'} selected · ${readingTime(words, settings.rate)}</span>`;
   }
   $('#read-page').hidden = !selection;
+  // Where a Google Doc's sentences are on its page can't be seen: the player offers its paragraphs.
+  $('#pick').title = onDoc ? 'Choose a paragraph of the document to start from' : 'Click any sentence on the page to start there';
   $('#read-row').classList.toggle('single', !selection);
   // While this tab is the one reading, "Now reading" is its control.
   $('#read-actions').hidden = !!readerState && readerState.tabId === activeTab?.id;
@@ -522,6 +527,9 @@ async function init() {
     openSettings,
   }).catch(() => {});
   ({ words, pdf: onPdf } = await lookAtPage(activeTab));
+  onDoc = !onPdf && !!googleDocAt(activeTab?.url ?? '');
+  // Text selected in Docs' menus or side panels isn't the document: Read reads the document.
+  if (onDoc) words = 0;
   renderReadActions();
   // A voice that can't read yet says so in a banner above the buttons: drawn before they're shown.
   await checkVoiceReady().catch(() => {});

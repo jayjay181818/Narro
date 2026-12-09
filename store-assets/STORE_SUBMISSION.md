@@ -82,7 +82,7 @@ Text-to-speech for web content: Tellry reads aloud the page, selection, PDF or q
 
 - `storage`: save voice settings, locally stored API keys, playback state, usage counts and up to 200 local reading positions. `chrome.storage.sync` is used only after the user turns on Chrome sync: preferences, and, each only when chosen, usage counts and API keys encrypted with the user's passphrase.
 - `alarms`: wake the service worker to retry a Chrome sync that failed, to send this computer's usage counts to Chrome sync at most every 15 minutes (only when chosen), to lock passphrase-protected API keys after the idle time the user sets, and to expire a saved MP3 cost quote after ten minutes.
-- `activeTab`: access only the tab the user explicitly chooses to read, and, on Kindle Cloud Reader only, take a screenshot of the visible tab (tabs.captureVisibleTab) so the page's text can be recognised on the device.
+- `activeTab`: access only the tab the user explicitly chooses to read, and, on Kindle Cloud Reader only, take a screenshot of the visible tab (tabs.captureVisibleTab) so the page's text can be recognised on the device. On a Google Docs document, Tellry's script in that tab asks Docs for the open document's plain text (as Docs' own Download › Plain text), because the editor draws the document on a canvas; no other host permission is used for it.
 - `scripting`: inject Tellry's reader and highlighting code into that user-selected tab, and into pages the user added to the reading queue.
 - `offscreen`: play synthesized audio, run the on-device voice models, recognise Kindle page text and encode MP3 exports in workers while the service worker is inactive.
 - `tts`: offer Chrome's installed system voices.

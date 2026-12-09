@@ -7,6 +7,7 @@ import { anchored, relocate } from './rebind.js';
 import { readerBlocks } from './reader-doc.js';
 import { getSettings, speechFields, GEMINI_VOICES, KITTEN_VOICES, KOKORO_VOICES, OPENAI_VOICES, SUPERTONIC_VOICES } from './settings.js';
 import { createKindleReader, isKindleUrl, visualSentenceAt } from './kindle.js';
+import { docKey, docTitle, googleDocAt, readGoogleDoc, sameDoc } from './google-docs.js';
 import { chunkBounds, chunkEnd, chunkLimits, chunkText, sentenceAtFraction, sentenceEndFraction, startsNewBlock } from './chunks.js';
 import { pageKey, loadPosition, savePosition, clearPosition, findPosition } from './positions.js';
 import { PAGE_SHORTCUTS } from './shortcuts.js';
@@ -30,6 +31,9 @@ const PREFETCH_CHUNKS = 4;
 // Clips of one sentence when starting or jumping. The second is ready long before the first ends,
 // and the full clip after it is synthesized while that plays, so there's no wait between them.
 const QUICK_START_CLIPS = 2;
+// A Google Doc's text isn't on its page, so neither a selection nor a click on it says where to read.
+const DOCS_PICK = 'Choose a paragraph on the bar below to start there.';
+const DOCS_NO_SELECTION = "Tellry can't see what's selected in Google Docs. Press Play to hear the whole document, or start from a paragraph on the player's bar.";
 
 if (!window.__aiReader) {
   window.__aiReader = true;
@@ -84,6 +88,15 @@ function main() {
       reportStatus();
     }
   }) : null;
+  // A document in Google Docs' editor, which draws it on a canvas: its text comes from Docs' own
+  // download of it (google-docs.js), not from the page, which holds only Docs' menus and outline.
+  // Nothing on the page can be marked as it's read.
+  const docs = !kindle && !!googleDocAt(location.href);
+  // The sentences being read are the page's text, as Ranges that can be marked (not a Kindle page's
+  // pictures, nor a Google Doc's downloaded text).
+  const ranged = !kindle && !docs;
+  // The Google Doc (and its tab) the reading list came from (google-docs.js googleDocAt).
+  let docsRead = null;
 
   // Starts reading the page now showing, after a short pause so rapid page flips settle on the
   // last one. Resumes at the remembered sentence if it's the same page (e.g. after a resize).
@@ -92,7 +105,7 @@ function main() {
   function readNewPage() {
     clearTimeout(newPageTimer);
     ui.show();
-    ui.setInfo('Reading the new page…');
+    ui.setInfo(docs ? 'Reading the tab open now…' : 'Reading the new page…');
     newPageTimer = setTimeout(() => {
       newPageTimer = null;
       start();
@@ -114,7 +127,7 @@ function main() {
   // A contrast theme: Chrome paints every highlight in the system's colours, so the paragraph's
   // tint and the fading would look just like the sentence. They're left out while one is on.
   const forcedColours = globalThis.matchMedia?.(FORCED_COLOURS);
-  const reading = () => !kindle && !!globalThis.CSS?.highlights?.has('ai-reader-sentence');
+  const reading = () => ranged && !!globalThis.CSS?.highlights?.has('ai-reader-sentence');
 
   function writeCss() {
     const css = pageCss(display, { fade: fade?.colours, words: showWords });
@@ -125,7 +138,7 @@ function main() {
     const before = display;
     display = displayOf(settings?.display);
     ui.setAccent(display.accent); // the player in Tellry's theme colour
-    const words = !!settings?.highlightWords && !kindle;
+    const words = !!settings?.highlightWords && ranged;
     if (!display.dim || before.dim !== display.dim) clearFade();
     if (!display.ruler) ruler?.hide();
     ruler?.style(display);
@@ -229,7 +242,7 @@ function main() {
   function highlight(i, { scroll = true, gentle = false } = {}) {
     const s = state.sentences[i];
     if (kindle) return kindle.highlight(upcoming ? null : s);
-    if (!s || !globalThis.CSS?.highlights) return;
+    if (!ranged || !s || !globalThis.CSS?.highlights) return;
     if (!anchored(s)) {
       // Its Range may now cover other text: no marks rather than wrong ones (see checkMarks).
       CSS.highlights.delete('ai-reader-sentence');
@@ -428,7 +441,8 @@ function main() {
   // Where reading starts on its own: the first sentence that can be seen (in the pane its text
   // scrolls in, on a chat), preferring one whose first line is in view to one cut off at the top.
   function firstVisibleSentence() {
-    if (kindle) return 0;
+    if (!ranged) return 0; // a Google Doc: where its text is on the page can't be seen
+
     const panes = new Map();
     const boxes = new Map();
     let partly = -1;
@@ -446,7 +460,7 @@ function main() {
   }
 
   function selectionStart() {
-    if (kindle) return -1;
+    if (!ranged) return -1;
     const sel = getSelection();
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return -1;
     const r = sel.getRangeAt(0);
@@ -471,7 +485,8 @@ function main() {
   }
 
   // --- Where reading left off on this page ---
-  const positionKey = () => pageKey(location, kindle ? new URL(location.href).searchParams.get('asin') : null);
+  // A Google Doc's by the document and its tab, whichever of its addresses (/edit, /view…) it's open at.
+  const positionKey = () => (docsRead ? docKey(docsRead) : pageKey(location, kindle ? new URL(location.href).searchParams.get('asin') : null));
 
   function rememberPosition() {
     // On Kindle the page may already have turned under the old page's last sentence; the new
@@ -533,9 +548,11 @@ function main() {
     if (i < 0 || i >= state.sentences.length) return finish();
     const quick = first || state.quick > 0;
     let end = chunkEnd(state.sentences, i, { first: quick, single: singleSentence(), limits: limits() });
+    // A Google Doc's text is the tab's that was open when it was read.
+    if (docs && !docsStillOpen()) return docsMoved();
     state.idx = i;
     // The clip's text must still be on the page as it was found, or be found again (rebind.js).
-    if (!kindle && !ensureBound(i, end)) return;
+    if (ranged && !ensureBound(i, end)) return;
     state.stale = false;
     voidDecision(); // reading moved on: a question about a backup no longer applies
     clearError();
@@ -738,10 +755,11 @@ function main() {
     absence = null;
   }
 
-  const followsChat = () => !kindle && !!state.scope && !state.scope.selection && state.scope.chat;
+  const followsChat = () => ranged && !!state.scope && !state.scope.selection && state.scope.chat;
 
   function watchPage() {
-    const want = !kindle && !!state.scope && typeof MutationObserver === 'function'
+    watchDocs();
+    const want = ranged && !!state.scope && typeof MutationObserver === 'function'
       && (state.scope.site ? state.status !== 'idle' : state.status === 'paused');
     if (want && !observer) {
       observer = new MutationObserver(() => {
@@ -758,14 +776,48 @@ function main() {
   }
 
   function scheduleCheck() {
-    if (checkTimer || kindle) return;
+    if (checkTimer || !ranged) return;
     checkTimer = setTimeout(checkMarks, CHECK_DELAY_MS);
+  }
+
+  // --- A Google Doc's tab changing -----------------------------------------------------------------
+  // Docs shows another tab of a document by changing the address, without loading a page, so this
+  // script stays. While reading (or paused), the address is looked at every second; each clip checks
+  // it too. Reading the text of a tab that isn't open any more stops.
+
+  const DOCS_CHECK_MS = 1000;
+  let docsTimer = 0;
+
+  const docsStillOpen = () => {
+    const now = googleDocAt(location.href);
+    if (!sameDoc(docsRead, now)) return false;
+    // The tab Docs added to the address as the document opened is the one read.
+    if (!docsRead.tab && now.tab) docsRead = { ...docsRead, tab: now.tab };
+    return true;
+  };
+
+  function watchDocs() {
+    const want = docs && !!docsRead && state.status !== 'idle';
+    if (want && !docsTimer) {
+      docsTimer = setInterval(() => {
+        if (!docsStillOpen()) docsMoved();
+      }, DOCS_CHECK_MS);
+    } else if (!want && docsTimer) {
+      clearInterval(docsTimer);
+      docsTimer = 0;
+    }
+  }
+
+  function docsMoved() {
+    const tab = googleDocAt(location.href)?.id === docsRead?.id;
+    stop();
+    ui.setInfo(tab ? 'Another tab of this document is open now. Press Play to read it.' : 'Another document is open now. Press Play to read it.');
   }
 
   // Whether the clip being read (and the sentence marked) is still on the page where it was found.
   function checkMarks() {
     checkTimer = 0;
-    if (kindle || state.status === 'idle' || state.preparing || state.stale || !state.chunk || !state.scope) return;
+    if (!ranged || state.status === 'idle' || state.preparing || state.stale || !state.chunk || !state.scope) return;
     const from = Math.min(state.chunk.start, state.idx);
     const to = Math.max(state.chunk.end, state.idx);
     if (intact(from, to)) {
@@ -1040,9 +1092,27 @@ function main() {
   // A PDF open in Chrome's own viewer: its text isn't in this page, but Tellry's reader view reads it.
   const isPdf = () => document.contentType === 'application/pdf';
 
-  // The page's text for Tellry's reader view (reader-doc.js): its blocks, as plain text.
+  // A Google Doc's text, downloaded (google-docs.js), for whatever asks: what reading, reader view
+  // and an export read. Throws a DocError when Docs doesn't send it, or `signal`'s reason.
+  async function docsText(signal) {
+    const read = await readGoogleDoc(location.href, { fetch: globalThis.fetch.bind(globalThis), signal, lang: pageLang() });
+    if (!sameDoc(read.doc, googleDocAt(location.href))) {
+      const error = new Error('The document changed while it was being read.');
+      error.pageChanged = true;
+      throw error;
+    }
+    return read;
+  }
+
+  // The page's text for Tellry's reader view (reader-doc.js): its blocks, as plain text. (A promise
+  // of it for a Google Doc.)
   function readerText() {
     if (kindle) return { code: 'unsupported-page' }; // pictures of pages, recognised as they're read
+    if (docs) {
+      return docsText().then(({ blocks, truncated }) => (blocks.length
+        ? { url: location.href, title: docTitle(document.title), lang: document.documentElement.lang || '', blocks, truncated }
+        : { code: 'no-text' }), (error) => ({ code: 'google-docs', error: error.message }));
+    }
     if (isPdf()) return { code: 'pdf', url: location.href };
     const { blocks, truncated } = readerBlocks(automaticText(document, location).blocks);
     if (!blocks.length) return { code: 'no-text' };
@@ -1068,6 +1138,18 @@ function main() {
         ui.show();
         state.sentences = await kindle.read({ lang: 'en', skipIncompleteLast: state.settings.skipIncompleteLast }, controller.signal,
           kindleStatus, (hidden) => ui.captureHidden(hidden));
+      } else if (docs) {
+        state.sentences = [];
+        ui.show();
+        ui.setInfo("Getting the document's text from Google Docs…");
+        const read = await docsText(controller.signal);
+        controller.signal.throwIfAborted();
+        docsRead = read.doc;
+        state.sentences = read.sentences;
+        state.scope = null; // nothing on the page to find it in again (rebind.js)
+        state.heldBack = [];
+        state.sourceInfo = read.truncated ? "Google Docs: this long document's first part" : "Google Docs: the document's text";
+        ui.setInfo('');
       } else if (selection) buildSelection(selection);
       else {
         await textReady(controller.signal);
@@ -1083,17 +1165,18 @@ function main() {
       // The reading queue moves on (before "idle", which would pause it).
       if (!selection) send({ type: 'reader-finished', outcome: 'no-text' });
       fail(kindle ? 'No readable English text found. Try a larger font and a text page rather than the cover.'
-        : selection ? 'No readable text in the selection.' : 'No readable text found on this page.', { code: 'no-text' });
+        : selection ? 'No readable text in the selection.' : docs ? 'This document has no text to read.' : 'No readable text found on this page.', { code: 'no-text' });
       return false;
     } catch (error) {
       if (controller.signal.aborted) return false;
-      // The page changed again while it was being recognized: read the latest one instead.
+      // The page changed again while it was being recognized (or another tab of a Google Doc opened
+      // while its text was on its way): read the latest one instead.
       if (error.pageChanged && newPageRetries++ < 3) {
-        kindle.clear(); // stop the old page's change monitor; the new read starts its own
+        kindle?.clear(); // stop the old page's change monitor; the new read starts its own
         readNewPage();
         return false;
       }
-      fail(error.message, { code: kindle ? 'kindle' : error.code });
+      fail(error.message, { code: kindle ? 'kindle' : docs ? 'google-docs' : error.code });
       return false;
     } finally {
       if (preparation === controller) {
@@ -1126,10 +1209,11 @@ function main() {
   // Reads the selected text and stops at its end.
   async function readSelection() {
     if (!connected()) return disconnected();
-    const selection = kindle ? null : selectedRange();
+    const selection = ranged ? selectedRange() : null;
     if (!selection) {
       ui.show();
-      showProblem(kindle ? "Kindle Cloud Reader pages can't be read by selection." : 'Select some text on the page first.', { code: 'no-text' });
+      showProblem(kindle ? "Kindle Cloud Reader pages can't be read by selection."
+        : docs ? DOCS_NO_SELECTION : 'Select some text on the page first.', { code: 'no-text' });
       return;
     }
     if (!(await prepare({ selection }))) return;
@@ -1152,7 +1236,8 @@ function main() {
     voidDecision();
     ui.clearNotice(); // a note about a backup was about this reading
     if (!kindle || state.status !== 'idle') send({ type: 'stop' });
-    if (kindle) state.sentences = [];
+    // Read again when reading starts again: a Kindle page may have turned, a Google Doc been edited.
+    if (!ranged) state.sentences = [];
     setStatus('idle', { report });
     clearHighlight();
   }
@@ -1247,6 +1332,13 @@ function main() {
     if (state.picking) return cancelPick();
     // Keep the current reading list while reading so the position stays valid.
     if (state.status === 'idle' && !(await prepare())) return;
+    if (docs) {
+      // Where a Google Doc's sentences are on the page can't be seen: its paragraphs are on the
+      // player's position bar instead, ready to start from.
+      ui.show();
+      ui.setInfo(DOCS_PICK);
+      return;
+    }
     state.picking = true;
     kindle?.picking(true);
     document.documentElement.classList.add('ai-reader-picking');
@@ -1267,6 +1359,7 @@ function main() {
 
   function sentenceAtPoint(x, y) {
     if (kindle) return visualSentenceAt(state.sentences, x, y);
+    if (docs) return -1;
     const pos = document.caretPositionFromPoint?.(x, y);
     let node = pos?.offsetNode;
     let offset = pos?.offset;
@@ -1392,8 +1485,17 @@ function main() {
     toggle, next, prev,
     pick: startPick,
     stop: () => { cancelPick(); stop(); ui.hide(); },
-    'from-selection': () => { stop(); start(true); },
-    selection: () => { cancelPick(); stop(); readSelection(); },
+    'from-selection': () => {
+      if (docs) return readSelection(); // says why there's no selection to read from
+      stop();
+      start(true);
+    },
+    selection: () => {
+      if (docs) return readSelection(); // says why, and leaves the reading as it is
+      cancelPick();
+      stop();
+      readSelection();
+    },
     'seek-paragraph': (msg) => seekParagraph(msg?.paragraphIndex),
     // The reading queue: read this page (from where reading stopped on it), or carry on if paused.
     // Asking again while it reads changes nothing.
@@ -1418,18 +1520,28 @@ function main() {
       // The reading queue checks the tab still shows its page. Whether text is selected is for the
       // popup's "Read selection" where it can't look itself (Tellry's reader page), and whether this
       // is a PDF in Chrome's viewer (read in reader view instead).
-      const selected = kindle ? '' : selectedRange()?.toString().trim() ?? '';
+      const selected = ranged ? selectedRange()?.toString().trim() ?? '' : '';
       sendResponse({ pong: true, url: location.href, selection: !!selected, words: selected ? selected.split(/\s+/).length : 0, pdf: isPdf() });
       return;
     }
     if (msg.type === 'reader-text') {
-      sendResponse(readerText());
-      return;
+      Promise.resolve(readerText()).then(sendResponse);
+      return true;
     }
     // The page's reading list as plain text, for an export (or a quote for one): what's being read,
     // or else the page's article.
     if (msg.type === 'reading-sentences') {
       (async () => {
+        if (docs) {
+          // Quote the current tab, including edits made since playback began.
+          try {
+            const read = await docsText();
+            if (read.truncated) return { code: 'google-docs', error: 'This document is too long to save as one audio file.' };
+            return { sentences: read.sentences, title: docTitle(document.title) };
+          } catch (error) {
+            return { code: 'google-docs', error: error.message };
+          }
+        }
         if (!state.sentences.length) {
           if (kindle) return { error: "Kindle pages are read as they're turned, so they can't be exported.", code: 'kindle' };
           // A PDF in Chrome's viewer: its text isn't in this page. Tellry's reader view reads it.
@@ -1473,7 +1585,7 @@ function main() {
         followWords(msg.time);
         followProgress(msg.time, msg.duration);
         runWordClock();
-        if (!kindle && !anchored(state.sentences[state.idx])) scheduleCheck(); // the page drew it again
+        if (ranged && !anchored(state.sentences[state.idx])) scheduleCheck(); // the page drew it again
         break;
       case 'levels':
         ui.setLevels(msg.levels);
@@ -1487,7 +1599,7 @@ function main() {
       case 'word':
         state.word = { start: msg.start, end: msg.end };
         systemWord(msg.start, msg.end);
-        if (!kindle && !anchored(state.sentences[state.idx])) scheduleCheck();
+        if (ranged && !anchored(state.sentences[state.idx])) scheduleCheck();
         break;
       case 'buffer':
         ui.setBuffer(msg);
@@ -1597,7 +1709,7 @@ function main() {
         voice: s[engine]?.voice,
         category: state.error?.category,
         status: state.error?.status,
-        source: kindle ? 'kindle' : state.selectionOnly ? 'selection' : 'page',
+        source: kindle ? 'kindle' : docs ? 'google-docs' : state.selectionOnly ? 'selection' : 'page',
         online: navigator.onLine,
         date: new Date(),
       }, { knownModels: KNOWN_MODELS, knownVoices: KNOWN_VOICES }));

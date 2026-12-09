@@ -279,7 +279,7 @@ export async function setUpExport({
     }
     phase = 'idle';
     failure = {
-      text: QUOTE_FAILURES[reply.code] ?? (reply.code === 'kindle' && reply.message ? reply.message : `Tellry couldn't work out the cost: ${reply.message || 'the export backend did not answer.'}`),
+      text: QUOTE_FAILURES[reply.code] ?? (['kindle', 'google-docs'].includes(reply.code) && reply.message ? reply.message : `Tellry couldn't work out the cost: ${reply.message || 'the export backend did not answer.'}`),
       retry: requotable() && !['pdf', 'no-remainder', 'kindle'].includes(reply.code),
     };
     if (reply.code === 'pdf' && Number.isInteger(src.tabId)) failure.action = { label: 'Open in reader view', run: () => openPdf(src.tabId) };

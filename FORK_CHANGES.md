@@ -107,6 +107,7 @@ including their text, address, custom voice or the provider's response.
 | Models retire and prices rise on schedule | So the picker stays right without a new release. |
 | Whole paragraphs for the Realtime models | One request per paragraph, up to 1,000 characters, instead of four sentences or 400 characters: better intonation and fewer sessions. |
 | Read just the selection | A toolbar button and a right-click item read only the highlighted text, then stop. |
+| Google Docs in the editor | The editor draws the document on a canvas, so the page held only menus. The Read button now reads Docs' own plain-text download of the open document. See [Google Docs](#google-docs). |
 | Hardened workflows | Releases are built without a write token, verifiable, and noted from the changelog. See [Workflows](#workflows). |
 | Update notice | An unpacked copy never updates itself. About once a day it asks GitHub for the fork's newest release and says when one is out. See [Update notice](#update-notice). |
 | Windows build fix | The build wrote broken paths on Windows. |
@@ -303,6 +304,56 @@ as an error after reading started, and a model the server didn't list couldn't b
 
 This completes the design reviewed for issue #1.
 
+## Google Docs
+
+Docs' editor draws a document on a canvas. The page holds Docs' menus, toolbar and outline, but
+none of the document's text, so Tellry used to read the menus. On a document open in the editor
+(`docs.google.com/document/d/…`, with or without an account slot such as `/u/1/`), the existing
+**Read** button now reads the document instead. `src/google-docs.js` does the work, and
+`content.js` reads it the way it reads a Kindle page: sentences without places on the page.
+
+- **Where the text comes from.** Docs' own plain-text download (File › Download › Plain text),
+  `/document/d/<id>/export?format=txt`, fetched by Tellry's script in that tab with the tab's
+  cookies for `docs.google.com`. Docs redirects it to a one-time address on
+  `*.googleusercontent.com`, which allows the request. No new permission is needed: the script runs
+  in the tab through `activeTab`, as on any page. The document's tab (`tab=`), a link-sharing key
+  (`resourcekey=`) and `authuser=` are carried over from the address. Playback uses your selected voice. Chrome does not create a download file.
+- **What isn't read.** Only an answer with status 200, from `docs.google.com` or
+  `*.googleusercontent.com` over HTTPS and typed `text/plain`, is read. A sign-in page, an HTML
+  error or a redirect anywhere else gets a card in Tellry's own words, with no offer of another
+  voice. Refused (401/403), missing (404/410), busy (429), Docs' problem (5xx), no connection and
+  no answer within 30 seconds each have their own words. A document whose owner turned off
+  downloading for viewers can't be read, and the card says so.
+- **Limits.** Up to 4 MiB of text, which is hours of reading. A longer document is read up to the
+  last whole line within the limit, and the player says it's reading the first part.
+- **What's left out.** Comments: the download marks them `[a]`, `[b]`… in the text and lists them at
+  the end. Both are taken out, but only when the list is in order (a, b, … z, aa…) and the text
+  before it contains a marker for each listed comment. Anything else is left as
+  it is. A footnote (`[1]`…) after the list ends it. Bullets and list numbers aren't read,
+  so "1." isn't heard as a sentence of its own. Lines without a letter or digit, such as rules, are
+  skipped. Table cells are read one by one.
+- **While it reads.** Play, pause, previous and next, speed, the position bar, jumping to a paragraph
+  from the bar or the popup, and resuming where you stopped all work. The saved place is kept per
+  document and tab (`gdoc:<id>:<tab>`), whichever address it's open at. The text is downloaded when
+  reading starts. Stop forgets it, so the next Play reads any edits. Pressing Stop while the text is
+  on its way cancels the download, and a late answer is dropped.
+- **Another tab of the document.** Docs changes the address without loading a page. If another tab
+  opens while the text is on its way, that tab is read instead. If one opens while reading, the
+  address is checked every second and before each sentence, so reading stops and says another tab
+  (or document) is open. Play then reads that one.
+- **Not on the page.** Nothing in the document is marked as it's read. The editor's DOM has no
+  positioned text to mark, even with Docs' screen reader and braille support turned on (checked in
+  a signed-out browser on a public document). Marking the canvas would mean hooking Docs' own
+  drawing code or changing the user's Docs settings, so Tellry does neither. **Open in reader view**
+  shows the same text, marked as it's read. **Start from…** shows the
+  document's paragraphs on the player's bar to start from, instead of clicking the page. **Read
+  selection** can't see what's selected, because Docs draws the selection on the canvas too. It says
+  so and leaves the reading as it is.
+- **Reader view and Save as audio** use the same download, with the document's name from the tab's
+  title (without " - Google Docs").
+- A document published to the web (`/document/d/e/…/pub`) and the `/mobilebasic` view have their
+  text on the page and are read like any page.
+
 ## Update notice
 
 `src/update-check.js` decides, `src/update-frame.js` asks, and the popup (a line under its footer)
@@ -387,6 +438,17 @@ keys in the tests (`sk-test`, `sk-or-test`) are not real.
 - **Voice blends against LocalAI.** LocalAI's answer to a `+` blend (an HTTP 500 that it couldn't
   download a voice file of that name) is taken from a user's report, and comma blends were checked
   only against a stand-in that answers that way (`mock-speech-server.mjs --blends comma`).
+- **Google Docs signed in.** The built extension read a public document signed out, in a
+  throwaway headless Chrome 155 profile: Play, reader view and the export's text all came from the
+  download, which Docs redirected to `googleusercontent.com`. A private document, a signed-in or
+  second account (`/u/1/`), a document with several tabs (`tab=`; on the one-tab document tried,
+  any `tab=` gave the same text), a link-sharing key and a document whose owner turned off
+  downloading weren't tried. If signed-in downloads go by another route, reading fails with the
+  "check the internet connection" card. Nothing was heard: the voice was the system's, muted.
+- **How the download writes comments and footnotes.** This comes from a third-party description
+  (2017), not from a document of Tellry's own. If it's wrong, comments are read aloud. The
+  document's own text is left out only where it looks exactly like that list: lines at the end
+  starting [a], [b]… in order, after text that has an [a] mark.
 
 ## Adding a model or changing a price
 

@@ -20,7 +20,8 @@
 // Refusals: { code, message? , quote? }, with these codes:
 //   quote-expired, no-quote (replaced by a newer quote, or already used), voice-changed,
 //   price-changed (with the revised `quote`), keys-locked, no-key, busy, cancelled, needs-access,
-//   unreadable, pdf (a PDF in Chrome's viewer: reader view reads it), kindle, no-remainder, failed.
+//   unreadable, pdf (a PDF in Chrome's viewer: reader view reads it), kindle, google-docs (Docs didn't
+//   send a document's text: its message says why), no-remainder, failed.
 
 export const EXPORT_QUOTE_KEY = 'exportQuote'; // export-flow.js keeps its one quote under this session key
 
@@ -87,7 +88,7 @@ const START_CODES = {
   'no-quote': 'no-quote', busy: 'busy', cancelled: 'cancelled',
 };
 // Why a quote couldn't be made, as the background says it (a thrown error's code).
-const QUOTE_CODES = new Set(['needs-access', 'unreadable', 'pdf', 'kindle', 'no-remainder', 'no-source']);
+const QUOTE_CODES = new Set(['needs-access', 'unreadable', 'pdf', 'kindle', 'google-docs', 'no-remainder', 'no-source']);
 
 /**
  * The client. Its file is a blob: URL the offscreen document keeps for an hour (or until it's
