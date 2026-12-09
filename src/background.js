@@ -459,6 +459,9 @@ async function handleFromTab(msg, tabId, title) {
       if (voice.engine === 'system') {
         await toOffscreen({ cmd: 'stop' }, { create: false });
         if (overtaken()) return { ok: true }; // stopped, or another sentence asked for, meanwhile
+        // Paused, Chrome holds a new sentence paused too, until a resume or stop: a sentence asked
+        // for while paused (Play after a pause between paragraphs, a jump) would never start.
+        chrome.tts.stop();
         systemSpeak(tabId, msg.seq, msg.text, voice, pageLang(msg.lang));
         return { ok: true, backup };
       } else {

@@ -91,6 +91,17 @@ test('Usage: a system voice counts the time it spoke as heard, leaving out pause
   await local.set({ settings: { engine: 'gemini' } });
 });
 
+test('a system voice sentence asked for while paused starts: Chrome would hold it paused', async () => {
+  await local.set({ settings: { engine: 'system' } });
+  await send({ type: 'speak', seq: 3, text: 'The last sentence of a paragraph.' }, senders.tab(5));
+  await send({ type: 'pause' }, senders.tab(5)); // in the silence after it
+  await send({ type: 'speak', seq: 4, text: 'The next paragraph.' }, senders.tab(5)); // Play
+  const { text, held } = fake.spoken.at(-1);
+  assert.equal(text, 'The next paragraph.');
+  assert.equal(held, false);
+  await local.set({ settings: { engine: 'gemini' } });
+});
+
 // --- Spending ----------------------------------------------------------------------------------------
 
 test('Spending: clips are priced from models.json when recorded', async (t) => {

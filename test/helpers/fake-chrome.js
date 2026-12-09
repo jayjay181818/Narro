@@ -27,6 +27,9 @@ export function fakeChrome({ local = fakeArea({}, { name: 'local' }), session = 
   }
   const sentToTabs = [];
   const spoken = [];
+  // Chrome's speech, paused: a sentence spoken then is held, paused, until resume or stop (Chromium
+  // TtsControllerImpl::SpeakOrEnqueue). `held` on a spoken sentence says it would never start.
+  let ttsPaused = false;
   const runtimeMessages = [];
   const getURL = (path = '') => `chrome-extension://${ID}/${path}`;
   const chrome = {
@@ -48,10 +51,10 @@ export function fakeChrome({ local = fakeArea({}, { name: 'local' }), session = 
     // No tabs open: the reading queue (reading-queue.js) finds none to reconcile with.
     tabs: { onRemoved: event(), onUpdated: event(), query: async () => [], get: async (tabId) => ({ id: tabId }), sendMessage: async (tabId, msg) => sentToTabs.push({ tabId, msg }) },
     tts: {
-      speak: (text, options) => spoken.push({ text, options }),
-      stop() {},
-      pause() {},
-      resume() {},
+      speak: (text, options) => spoken.push({ text, options, held: ttsPaused }),
+      stop() { ttsPaused = false; },
+      pause() { ttsPaused = true; },
+      resume() { ttsPaused = false; },
       isSpeaking: async () => false,
     },
     // `icons`: what the toolbar icon was set to, in turn (action-icon.js draws it in the theme colour).
