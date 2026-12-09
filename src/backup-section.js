@@ -442,6 +442,10 @@ export function mountBackups(panel, context, deps = {}) {
       const parts = [servers ? 'saved servers' : '', prefs ? plural(prefs, 'preference') : ''].filter(Boolean);
       lines.push(`Left out of the synced copy, which would be too large: ${and(parts)}.`);
     }
+    if (state.servers && state.unsent) {
+      const one = state.unsent === 1;
+      lines.push(`${plural(state.unsent, 'saved server')} ${one ? "isn't" : "aren't"} synced: Tellry can't send ${one ? "it as it's" : "them as they're"} saved (an address without http:// or https://, say). ${one ? 'It stays' : 'They stay'} on this computer.`);
+    }
     if (state.needsAccess) lines.push(accessWords(state.needsAccess));
     say(el.syncStatus, lines.join(' '), Boolean(state.error));
     showAccess(el.syncAccess, 'sync', state.needsAccess);

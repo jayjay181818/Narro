@@ -291,6 +291,20 @@ test('sync: turned on here, then off, forgetting the synced copy only when asked
   assert.ok(sync.calls.length > 0);
 });
 
+test('sync: saved servers that sync can\'t carry are counted in the status', async () => {
+  const nas = { id: 'nas', name: 'NAS', baseUrl: '192.168.1.20:8880/v1', model: 'orpheus', voice: 'tara', voices: '' }; // no http://
+  await env.reset({ ...settings(), localServerProfiles: [...settings().localServerProfiles, nas] }, { keys: { openai: KEY, [DESK]: SERVER_KEY } });
+  const { byId } = await fixture();
+  byId('sync-on').checked = true;
+  fire(byId('sync-on'));
+  await wait(80);
+  assert.doesNotMatch(byId('syncStatus').textContent, /isn't synced/, 'servers aren\'t synced at all yet');
+  byId('sync-servers').checked = true;
+  fire(byId('sync-servers'));
+  await wait(80);
+  assert.match(byId('syncStatus').textContent, /1 saved server isn't synced: Tellry can't send it as it's saved \(an address without http:\/\/ or https:\/\/, say\)\. It stays on this computer\./);
+});
+
 test('sync: preferences already synced from another computer ask which to keep', async () => {
   // Another computer's copy, with a different speed.
   env.sync.data.set(SYNC_ITEM, { v: 1, at: NOW - 60_000, prefs: { rate: 2.5 } });

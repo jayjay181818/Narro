@@ -73,7 +73,7 @@ const serverList = (profiles) => (Array.isArray(profiles) && profiles.length ? p
 
 function cleanState(raw) {
   const state = {
-    enabled: false, servers: false, base: null, baseServers: null, syncedAt: 0, error: null, failures: 0, left: [], held: null, needsAccess: null,
+    enabled: false, servers: false, base: null, baseServers: null, syncedAt: 0, error: null, failures: 0, left: [], unsent: 0, held: null, needsAccess: null,
   };
   if (!raw || typeof raw !== 'object') return state;
   state.enabled = raw.enabled === true;
@@ -85,6 +85,7 @@ function cleanState(raw) {
   if (state.error && Number.isInteger(raw.failures) && raw.failures > 0) state.failures = raw.failures;
   if (raw.held === 'unreadable') state.held = 'unreadable';
   if (Array.isArray(raw.left)) state.left = raw.left.filter((path) => typeof path === 'string' && (path === 'servers' || preferencePaths('sync').includes(path)));
+  if (state.servers && Number.isInteger(raw.unsent) && raw.unsent > 0) state.unsent = raw.unsent;
   if (Array.isArray(raw.needsAccess?.origins)) {
     state.needsAccess = { engine: 'localServer', origins: raw.needsAccess.origins.filter((origin) => typeof origin === 'string') };
   }
@@ -118,13 +119,15 @@ async function saveState(local, state, previous) {
  * Whether sync is on (and for saved servers), when it last agreed, and any problem: `error` is
  * 'newer-version' (another computer's Tellry is newer), 'quota' (Chrome refused the write: too
  * many, or too large), 'unavailable', or 'settings' (the synced values couldn't be saved here). `left` lists what was left out of the synced copy because
- * it would be too large ('servers', or preference paths). `held: 'unreadable'` says saved servers
- * wait because the API keys can't be read. `needsAccess: { engine, origins }` says the server in
- * use moved to a host Chrome hasn't given access to.
+ * it would be too large ('servers', or preference paths). `unsent` counts saved servers sync can't
+ * carry as they're saved (an address without http://, say), which stay on this computer.
+ * `held: 'unreadable'` says saved servers wait because the API keys can't be read.
+ * `needsAccess: { engine, origins }` says the server in use moved to a host Chrome hasn't given
+ * access to.
  */
 export async function syncStatus(local) {
-  const { enabled, servers, syncedAt, error, left, held, needsAccess } = await readState(local);
-  return { enabled, servers, syncedAt, error, left, held, needsAccess };
+  const { enabled, servers, syncedAt, error, left, unsent, held, needsAccess } = await readState(local);
+  return { enabled, servers, syncedAt, error, left, unsent, held, needsAccess };
 }
 
 // --- The synced copy ---------------------------------------------------------------------------------
@@ -141,20 +144,29 @@ function readRemote(raw) {
   };
 }
 
-/** A settings object's synced preferences, and saved servers if `servers`. */
+/**
+ * A settings object's synced preferences, and saved servers if `servers`, with `unsent`: how many
+ * saved servers sync can't carry as they're saved (readServers leftOut), which stay here.
+ */
 function readHere(settings, servers) {
-  return { prefs: readPreferences(settings, 'sync'), servers: servers ? serversOf(settings) : undefined };
+  const prefs = readPreferences(settings, 'sync');
+  if (!servers) return { prefs, servers: undefined, unsent: 0 };
+  const here = serversHere(settings);
+  return { prefs, servers: here.list, unsent: here.leftOut.length };
 }
 
-// The saved servers as the settings page would list them: the server in use is one of them.
-function serversOf(settings) {
+// The saved servers as the settings page would list them (the server in use is one of them): the
+// list to sync, and those it can't carry as they're saved.
+function serversHere(settings) {
   const hasProfiles = Array.isArray(settings.localServerProfiles) && settings.localServerProfiles.length > 0;
   const hasServer = typeof settings.localServer?.baseUrl === 'string' && settings.localServer.baseUrl !== '';
-  if (!hasProfiles && !hasServer) return undefined;
+  if (!hasProfiles && !hasServer) return { list: undefined, leftOut: [] };
   const copy = structuredClone(settings);
   syncProfiles(copy);
-  return serverList(readServers(copy).profiles);
+  const { profiles, leftOut } = readServers(copy);
+  return { list: serverList(profiles), leftOut };
 }
+const serversOf = (settings) => serversHere(settings).list;
 
 /**
  * The item to write: the merged preferences (and servers) over whatever the synced copy holds that
@@ -217,7 +229,18 @@ async function takeIntoSettings(values, servers, here) {
     if (withServers && same(serversOf(settings), here.servers)) {
       const before = settings.localServer?.baseUrl;
       syncProfiles(settings);
+      // Servers sync can't carry as they're saved were never sent, so their not being in the synced
+      // list doesn't mean they were deleted elsewhere: they stay, keys and all, and so does the
+      // server in use if it's one of them. One the synced list has by the same id is replaced.
+      const { leftOut } = readServers(settings);
+      const inUse = { id: settings.activeLocalProfile, server: settings.localServer };
       applyServers(settings, { profiles: servers, active: settings.activeLocalProfile }, { replace: true });
+      const kept = leftOut.filter((p) => !settings.localServerProfiles.some((q) => q.id === p.id));
+      settings.localServerProfiles.push(...kept);
+      if (kept.some((p) => p.id === inUse.id)) {
+        settings.activeLocalProfile = inUse.id;
+        settings.localServer = inUse.server;
+      }
       result.servers = true;
       if (settings.engine === 'localServer' && settings.localServer.baseUrl !== before) result.movedTo = originsFor(settings, 'localServer');
     }
@@ -321,10 +344,11 @@ export function enableSync({ local, sync, prefer, servers = false, hasAccess = n
     const agreed = error && remote.kind === 'ours' ? { prefs: remote.prefs, servers: theirServers } : { prefs, servers: list };
     const state = {
       enabled: true, servers, base: agreed.prefs, baseServers: servers && !held ? agreed.servers ?? null : null,
-      syncedAt: error ? previous.syncedAt : now, error, failures: failuresAfter(previous.enabled ? previous : { error: null }, error), left, held, needsAccess,
+      syncedAt: error ? previous.syncedAt : now, error, failures: failuresAfter(previous.enabled ? previous : { error: null }, error), left,
+      unsent: here.unsent, held, needsAccess,
     };
     await saveState(local, state, null);
-    return { enabled: true, servers, error, left, held, needsAccess };
+    return { enabled: true, servers, error, left, unsent: here.unsent, held, needsAccess };
   }, locks);
 }
 
@@ -375,6 +399,7 @@ export function reconcile({ local, sync, hasAccess = null, now = Date.now(), loc
     if (state.needsAccess && (await asked(hasAccess, state.needsAccess.origins))) state.needsAccess = null;
 
     const here = readHere(await getSettings(), state.servers);
+    state.unsent = here.unsent;
     const base = previous.base ?? here.prefs;
     const merged = mergePreferences(here.prefs, remote.prefs, base);
     const take = Object.fromEntries(Object.entries(merged).filter(([path, value]) => !same(here.prefs[path], value)));

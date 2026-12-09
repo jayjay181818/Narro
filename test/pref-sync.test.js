@@ -451,6 +451,49 @@ test('a server deleted on one computer goes from the others, with its key, and l
   assert.deepEqual(a.settings().localServerProfiles.map((p) => p.id), ['one'], 'and does not come back');
 });
 
+test('a saved server sync can\'t carry stays, with its key, when synced servers are taken, and is reported', async () => {
+  const sync = sharedSync();
+  const desk = { id: 'default', name: 'Desk', baseUrl: 'http://localhost:8880/v1', model: 'kokoro', voice: 'af_heart', voices: '' };
+  const nas = { id: 'nas', name: 'NAS', baseUrl: '192.168.1.20:8880/v1', model: 'orpheus', voice: 'tara', voices: '' }; // no http://
+  const inUse = { baseUrl: desk.baseUrl, model: 'kokoro', voice: 'af_heart', voices: '' };
+  const a = await computer({ engine: 'localServer', localServer: inUse, localServerProfiles: [desk, nas], activeLocalProfile: 'default' },
+    { keys: { [profileSecretId('nas')]: 'NAS-KEY' } });
+  const b = await computer({ engine: 'localServer', localServer: inUse, localServerProfiles: [desk], activeLocalProfile: 'default' });
+  await on(a, sync, { servers: true });
+  assert.equal((await status(a)).unsent, 1, 'said on the page');
+  await on(b, sync, { servers: true, prefer: 'synced' });
+  assert.equal((await status(b)).unsent, 0);
+  await b.change((s) => { s.localServerProfiles[0].name = 'Desk PC'; }); // b renames the server both have
+  await step(b, sync);
+  await step(a, sync);
+  assert.deepEqual(a.settings().localServerProfiles.map((p) => `${p.id}=${p.name}`), ['default=Desk PC', 'nas=NAS']);
+  assert.equal(a.settings().localServerProfiles[1].baseUrl, '192.168.1.20:8880/v1', 'as saved');
+  assert.equal(await a.vault().get(profileSecretId('nas')), 'NAS-KEY', 'its key stays');
+  assert.equal((await status(a)).unsent, 1);
+});
+
+test('the server in use, if sync can\'t carry it, stays in use when synced servers are taken', async () => {
+  const sync = sharedSync();
+  const desk = { id: 'default', name: 'Desk', baseUrl: 'http://localhost:8880/v1', model: 'kokoro', voice: 'af_heart', voices: '' };
+  const voices = Array.from({ length: 450 }, (_, i) => `voice_${String(i).padStart(4, '0')}`).join(', '); // over 4,000 characters
+  const big = { id: 'big', name: 'Big', baseUrl: 'http://10.0.0.9:8880/v1', model: 'orpheus', voice: 'voice_0001', voices };
+  const a = await computer({
+    engine: 'localServer', localServer: { baseUrl: big.baseUrl, model: big.model, voice: big.voice, voices }, localServerProfiles: [desk, big], activeLocalProfile: 'big',
+  }, { keys: { [profileSecretId('big')]: 'BIG-KEY' } });
+  const b = await computer({ engine: 'localServer', localServer: { baseUrl: desk.baseUrl, model: 'kokoro', voice: 'af_heart', voices: '' }, localServerProfiles: [desk], activeLocalProfile: 'default' });
+  await on(a, sync, { servers: true });
+  await on(b, sync, { servers: true, prefer: 'synced' });
+  await b.change((s) => { s.localServerProfiles[0].name = 'Desk PC'; });
+  await step(b, sync);
+  await step(a, sync);
+  const after = a.settings();
+  assert.deepEqual(after.localServerProfiles.map((p) => p.id), ['default', 'big']);
+  assert.equal(after.localServerProfiles[0].name, 'Desk PC', 'the change from b is taken');
+  assert.equal(after.activeLocalProfile, 'big');
+  assert.equal(after.localServer.baseUrl, 'http://10.0.0.9:8880/v1', 'still reading with the same server');
+  assert.equal(await a.vault().get(profileSecretId('big')), 'BIG-KEY');
+});
+
 test('a computer that syncs preferences only leaves the synced servers as they are', async () => {
   const sync = sharedSync();
   const a = await computer(withKeys());
