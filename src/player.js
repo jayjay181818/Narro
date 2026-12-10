@@ -23,7 +23,7 @@ const ENGINE_NAMES = {
 // Problems whose message is Tellry's own explanation, shown as the card's text. For the others the
 // message may carry a server's words: they are shown apart, under "What OpenAI said" (or whichever
 // voice it was), and never copied into a report.
-const OWN_WORDS = new Set(['no-text', 'kindle']);
+const OWN_WORDS = new Set(['no-text', 'kindle', 'google-docs']);
 // Problems whose card already says it all: their message isn't shown again.
 const SAID_IN_FULL = new Set(['keys-locked', 'keys-unreadable', 'key-missing', 'disconnected']);
 

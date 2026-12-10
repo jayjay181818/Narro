@@ -900,6 +900,8 @@ async function openReader(tabId) {
   const text = await chrome.tabs.sendMessage(tabId, { type: 'reader-text' }, { frameId: 0 }).catch(() => null);
   if (!text) return { code: 'unreadable' };
   if (text.code === 'pdf') return openPdfReader(tab, text.url);
+  // A Google Doc that Docs didn't send: why, in Tellry's own words (google-docs.js DOC_PROBLEMS).
+  if (text.code === 'google-docs') return { code: text.code, ...(typeof text.error === 'string' ? { error: text.error } : {}) };
   if (text.code) return { code: text.code };
   // Chrome may not show the address of an extension's own pages: the page itself says it.
   if (typeof text.url === 'string' && text.url.startsWith(READER_PAGE)) return { ok: true, already: true };
@@ -921,7 +923,7 @@ async function openReader(tabId) {
 async function openReaderFromMenu(tab) {
   const result = await openReader(tab.id).catch(() => ({ code: 'unreadable' }));
   if (result.ok) return;
-  const problem = ['no-text', 'unsupported-page', 'too-long', 'needs-access'].includes(result.code) ? result.code : 'unreadable';
+  const problem = ['no-text', 'unsupported-page', 'too-long', 'needs-access', 'google-docs'].includes(result.code) ? result.code : 'unreadable';
   await chrome.tabs.create({ url: `${READER_PAGE}?problem=${problem}`, index: tab.index + 1, openerTabId: tab.id, windowId: tab.windowId });
 }
 

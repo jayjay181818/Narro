@@ -109,6 +109,7 @@ a small Piper voice needs about as much as Kokoro. Kokoro and Supertonic use Web
 - **Jump to a paragraph** from the player's position bar or from the toolbar popup, even when another tab is in front. Previous and next still move by a sentence.
 - **Move or minimise the player.** Click the move handle, or focus it and press Enter or Space, to choose the bottom centre or a corner. You can also drag the handle or move it with the arrow keys. Press Home or double-click the handle to forget this site's position. The player returns to your shared position from earlier versions, or to the bottom centre if you have none. The popup can also pause, resume and stop reading.
 - **Kindle Cloud Reader:** reads book pages with on-device OCR and turns pages automatically ([details](#kindle-cloud-reader)).
+- **Google Docs:** press **Read** on a document open in Docs to hear the document rather than Docs' menus ([details](#google-docs)).
 
 ### Usage, spending and backups
 
@@ -224,7 +225,7 @@ to keep Tellry loaded: it only works while developer mode is on.
 
 - **Text you have read aloud**: with a cloud voice, the text is sent to that provider (OpenAI, ElevenLabs or Google) under your account and their terms. With OpenRouter, it goes to OpenRouter and the model's provider. With the in-browser voices (Kokoro, Supertonic, Piper and Kitten TTS), nothing leaves your computer. System voices are the ones your browser and computer provide: most run on your computer, but some are online voices, marked "online" in the voice list, and those send the text to the company that provides them, such as Google or Microsoft. A local server receives the text at the address you configure, which can be another computer on your network.
 - **API keys.** In Settings, **Keep API keys** lets you remember keys on this device, keep them for the browser session, or protect them with a passphrase. Remember mode encrypts the keys with a device key held by the extension. Anyone using the same unlocked Chrome profile can use a remembered voice. Passphrase mode requires the passphrase after a browser restart. For a forgotten passphrase, reset the vault and re-enter your provider and saved-server keys. Each request to a cloud voice or a server of your own carries that provider's key, sent only to that provider.
-- **Kindle and PDFs.** On Kindle Cloud Reader, Tellry takes a screenshot of the book page you have open, recognises its text on your computer and discards the image. When you open a PDF from the web, Tellry requests it from the site that hosts it, with your cookies for that site, as your browser would.
+- **Kindle and PDFs.** On Kindle Cloud Reader, Tellry takes a screenshot of the book page you have open, recognises its text on your computer and discards the image. When you open a PDF from the web, Tellry requests it from the site that hosts it, with your cookies for that site, as your browser would. On Google Docs, Tellry asks Docs for the open document's plain text, as the account signed in on that tab, the same as Docs' own **Download › Plain text**. The document text is fetched into memory. Playback uses your selected voice.
 - **Model downloads.** The four in-browser engines fetch files at specific Hugging Face revisions. Tellry checks each file's size and SHA-256 against the values shipped with the extension before use, including files read from older caches.
 - **Reading positions**: Tellry stores a short fingerprint of the last sentence you heard on each page, plus its position, for up to 200 pages. These stay on your computer and don't include the text itself.
 - **Player placement.** Moving the player saves its position for that host name in local extension storage. Tellry keeps up to 100 such positions.
@@ -275,6 +276,21 @@ Kindle Cloud Reader shows book pages as images rather than text, so on `read.ama
 > Tellry is an independent project. It isn't affiliated with or endorsed by Amazon. Kindle is a
 > trademark of Amazon.com, Inc. Tellry only reads pages you have open yourself, but automated use of
 > Kindle Cloud Reader may be restricted by Amazon's terms. Check that your use complies with them.
+
+## Google Docs
+
+Docs draws a document on a canvas, so the page itself holds only Docs' menus. On a document open in
+Docs, **Read** gets the document's text from Docs' own plain-text download, in that tab, as the
+account signed in there, and reads that.
+
+- Play, pause, previous and next, the position bar, jumping to a paragraph and resuming where you
+  stopped all work. Tellry skips list markers and comments it can recognise in the exported text.
+- Nothing in the document is highlighted, because there's no text on the page to mark. Open it in
+  **reader view** to follow the text as it's read. **Start from…** shows the document's paragraphs
+  on the player's bar, and Tellry can't see text selected in Docs.
+- A document you can't download, such as one whose owner turned downloading off, can't be read.
+- If you open another tab of the document while it's being read, reading stops. Press Play to read
+  the tab that's open.
 
 ## Model and voice lists
 
