@@ -379,3 +379,74 @@ test('Theme colour: the toolbar icon is drawn when a colour is chosen, and the p
   await settle();
   assert.deepEqual(icons[1], { path: { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' } });
 });
+
+test('Sleep timer: set, status, extend, clear, and alarm fade-pause preserve reading position', async () => {
+  await fake.chrome.storage.session.set({ readerTab: 5, readerState: { tabId: 5, status: 'playing', title: 'Page' } });
+  const setRes = await send({ type: 'sleep-timer-set', mode: 'minutes', minutes: 15 }, senders.options);
+  assert.equal(setRes.ok, true);
+  assert.equal(setRes.timer.mode, 'minutes');
+  assert.equal(setRes.timer.minutes, 15);
+  assert.ok(fake.chrome.alarms.scheduled.has('tellry-sleep-timer'));
+
+  const statusRes = await send({ type: 'sleep-timer-status' }, senders.tab(5));
+  assert.equal(statusRes.timer.mode, 'minutes');
+
+  const extRes = await send({ type: 'sleep-timer-extend', minutes: 5 }, senders.options);
+  assert.equal(extRes.ok, true);
+  assert.ok(extRes.timer.endsAt > setRes.timer.endsAt);
+
+  // Fire the sleep timer alarm: offscreen gets fade-pause, reading tab gets pause, timer clears.
+  const beforeTabs = fake.sentToTabs.length;
+  const beforeRuntime = fake.runtimeMessages.length;
+  for (const listener of fake.chrome.alarms.onAlarm.listeners) listener({ name: 'tellry-sleep-timer' });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  const offscreenMsgs = fake.runtimeMessages.slice(beforeRuntime).filter((m) => m.target === 'offscreen');
+  assert.ok(offscreenMsgs.some((m) => m.cmd === 'fade-pause'));
+  const tabMsgs = fake.sentToTabs.slice(beforeTabs).filter((m) => m.tabId === 5);
+  assert.ok(tabMsgs.some((m) => m.msg.type === 'control' && m.msg.action === 'pause' && m.msg.reason === 'sleep-timer'));
+  assert.equal((await send({ type: 'sleep-timer-status' }, senders.options)).timer, null);
+
+  // Clear works for non-minute modes too.
+  await send({ type: 'sleep-timer-set', mode: 'paragraph' }, senders.tab(5));
+  assert.equal((await send({ type: 'sleep-timer-status' }, senders.options)).timer.mode, 'paragraph');
+  await send({ type: 'sleep-timer-clear' }, senders.options);
+  assert.equal((await send({ type: 'sleep-timer-status' }, senders.options)).timer, null);
+  await fake.chrome.storage.session.remove(['readerTab', 'readerState']);
+});
+
+test('Per-site overrides: background applies host rate/voice override and enforces host permission', async () => {
+  await local.set({
+    settings: {
+      engine: 'system',
+      rate: 1.0,
+      siteOverrides: [
+        { host: 'fast.example.org', rate: 1.8 },
+        { host: 'cloud.example.org', voice: { engine: 'openai', options: { model: 'gpt-realtime-2.1-mini', voice: 'cedar' } } },
+      ],
+    },
+  });
+  const fastSender = { ...senders.tab(8), url: 'https://fast.example.org/article' };
+  await send({ type: 'speak', seq: 10, text: 'Fast reading.' }, fastSender);
+  assert.equal(fake.spoken.at(-1).options.rate, 1.8);
+
+  // Host permission check blocks per-site cloud voice override when permission is not granted.
+  const realContains = fake.chrome.permissions.contains;
+  fake.chrome.permissions.contains = async () => false;
+  try {
+    const cloudSender = { ...senders.tab(9), url: 'https://cloud.example.org/post' };
+    const refused = await send({ type: 'speak', seq: 11, text: 'Needs access.' }, cloudSender);
+    assert.equal(refused.code, 'no-access');
+  } finally {
+    fake.chrome.permissions.contains = realContains;
+    await local.set({ settings: { engine: 'gemini' } });
+  }
+});
+
+test('Global commands: stop-reading stops the reading tab', async () => {
+  await fake.chrome.storage.session.set({ readerState: { tabId: 42, status: 'playing', title: 'Doc' } });
+  const before = fake.sentToTabs.length;
+  for (const listener of fake.chrome.commands.onCommand.listeners) await listener('stop-reading', { id: 99 });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.ok(fake.sentToTabs.slice(before).some((m) => m.tabId === 42 && m.msg.type === 'control' && m.msg.action === 'stop'));
+  await fake.chrome.storage.session.remove('readerState');
+});

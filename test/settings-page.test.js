@@ -16,7 +16,7 @@ test('the sections are tabs: one shown at a time, the arrow keys move between th
   const page = await openPage('options.html');
   await wait();
   const tabs = page.$$('[role=tab]');
-  assert.deepEqual(tabs.map((tab) => tab.querySelector('.tab-label').textContent), ['Voices', 'Fallbacks', 'Reading', 'Display', 'Reading queue', 'Save as audio', 'API keys', 'Shortcuts & help', 'Usage & spend', 'Backups & sync']);
+  assert.deepEqual(tabs.map((tab) => tab.querySelector('.tab-label').textContent), ['Voices', 'Fallbacks', 'Reading', 'Listening', 'Display', 'Reading queue', 'Save as audio', 'API keys', 'Shortcuts & help', 'Usage & spend', 'Backups & sync']);
   assert.equal(page.$('#tabs').getAttribute('aria-orientation'), 'vertical');
   const shown = () => page.$$('[role=tabpanel]').filter((panel) => !panel.hidden).map((panel) => panel.id);
   assert.deepEqual(shown(), ['section-voices']);
@@ -453,4 +453,47 @@ test('Display: a theme colour saved as anything but a choice opens green, and is
   page.$('input[data-key="display.ruler"]').click();
   await wait(SAVE_DELAY);
   assert.equal((await page.stored()).display.accent, 'green');
+});
+
+test('Listening: pronunciation & skip rules, live Try it box, per-site overrides, and sleep timer fade-out', async () => {
+  const page = await openPage('options.html', { settings: { engine: 'kokoro', rate: 1.0 }, hash: '#listening' });
+  await wait(SAVE_DELAY);
+  assert.equal(page.$('#section-listening').hidden, false);
+
+  // Skip URLs & citations update the live "Try it" preview and save.
+  page.$('#section-listening-skip-urls').click();
+  page.$('#section-listening-skip-citations').click();
+  page.$('#section-listening-skip-parens').click();
+  assert.equal(page.$('#section-listening-try-output').textContent, 'See for API details.');
+
+  // Add a pronunciation rule and verify live preview updates immediately.
+  page.$('#section-listening-rule-find').value = 'API';
+  page.$('#section-listening-rule-replace').value = 'A P I';
+  page.submit(page.$('#section-listening-rule-find').closest('form'));
+  assert.equal(page.$('#section-listening-try-output').textContent, 'See for A P I details.');
+
+  // Add a per-site override.
+  page.$('#section-listening-site-host').value = 'https://en.wikipedia.org/wiki/Test';
+  page.$('#section-listening-site-rate').value = '1.4';
+  page.$('#section-listening-site-voice').click();
+  page.submit(page.$('#section-listening-site-host').closest('form'));
+  assert.match(page.$('#section-listening').textContent, /en\.wikipedia\.org/);
+  assert.match(page.$('#section-listening').textContent, /1\.4× speed/);
+
+  // Toggle default sleep fade-out off.
+  page.$('#section-listening-sleep-fade').click();
+
+  await wait(SAVE_DELAY);
+  const stored = await page.stored();
+  assert.equal(stored.speechRules.skipUrls, true);
+  assert.equal(stored.speechRules.skipCitations, true);
+  assert.equal(stored.speechRules.skipParentheses, true);
+  assert.equal(stored.speechRules.replacements.length, 1);
+  assert.equal(stored.speechRules.replacements[0].find, 'API');
+  assert.equal(stored.speechRules.replacements[0].replace, 'A P I');
+  assert.equal(stored.siteOverrides.length, 1);
+  assert.equal(stored.siteOverrides[0].host, 'en.wikipedia.org');
+  assert.equal(stored.siteOverrides[0].rate, 1.4);
+  assert.equal(stored.siteOverrides[0].voice.engine, 'kokoro');
+  assert.equal(stored.sleepFadeOut, false);
 });

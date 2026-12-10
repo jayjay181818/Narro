@@ -51,6 +51,12 @@
     },
     "pick-start": {
       "description": "Choose where to start reading"
+    },
+    "stop-reading": {
+      "description": "Stop reading"
+    },
+    "read-selection": {
+      "description": "Read selected text aloud"
     }
   },
   "content_security_policy": {

@@ -33,6 +33,8 @@ import { previewPrefs } from './previews.js';
 import { budgetSettings, stopsAtLimit, BUDGET_ACTIONS } from './spending.js';
 import { SENTENCE_STYLES, PARAGRAPH_STYLES, WORD_STYLES, READER_FONTS, READER_WIDTHS, READER_TINTS, READER_SIZE, READER_SPACING, READER_LETTERS } from './reading-display.js';
 import { ACCENTS } from './accent-colours.js';
+import { MAX_SPEECH_RULES, normalizeReplacements } from './speech-rules.js';
+import { MAX_SITE_OVERRIDES, normalizeHost } from './site-prefs.js';
 
 // --- Checks -------------------------------------------------------------------------------------
 
@@ -70,6 +72,25 @@ const emptyOr = (check) => (value) => (value === '' ? '' : check(value));
 const SERVER_OPTION = { model: emptyOr(name()), voice: emptyOr(name()) };
 
 /**
+ * Validates a single voice target against PREFERENCES (never keeping API keys or unknown options).
+ */
+function checkedTarget(raw) {
+  const target = normaliseTarget(raw);
+  if (!target) return null;
+  if (target.profile !== undefined && !PROFILE_ID.test(target.profile)) return null;
+  const rawOptions = raw.options && typeof raw.options === 'object' ? Object.keys(raw.options) : [];
+  if (rawOptions.some((option) => option !== 'apiKey' && !Object.hasOwn(target.options, option))) return null;
+  const options = {};
+  for (const [option, v] of Object.entries(target.options)) {
+    const check = target.engine === 'localServer' ? SERVER_OPTION[option] : PREFERENCES[`${target.engine}.${option}`]?.check;
+    const checked = check?.(v);
+    if (checked === undefined) return null;
+    options[option] = checked;
+  }
+  return { ...target, options };
+}
+
+/**
  * The backup voices (settings.fallbacks), checked as a whole list, or undefined if it isn't one. Each
  * voice is checked as its engine's own preferences are (an option without a check here is never
  * taken); one with any value that doesn't pass is left out entirely, so a voice is never read with
@@ -79,22 +100,45 @@ function fallbackList(value) {
   if (!Array.isArray(value)) return undefined;
   const out = [];
   for (const raw of value.slice(0, 20)) {
-    const target = normaliseTarget(raw);
-    if (!target) continue;
-    if (target.profile !== undefined && !PROFILE_ID.test(target.profile)) continue;
-    const rawOptions = raw.options && typeof raw.options === 'object' ? Object.keys(raw.options) : [];
-    if (rawOptions.some((option) => option !== 'apiKey' && !Object.hasOwn(target.options, option))) continue;
-    const options = {};
-    let ok = true;
-    for (const [option, v] of Object.entries(target.options)) {
-      const check = target.engine === 'localServer' ? SERVER_OPTION[option] : PREFERENCES[`${target.engine}.${option}`]?.check;
-      const checked = check?.(v);
-      if (checked === undefined) ok = false;
-      else options[option] = checked;
-    }
-    if (ok) out.push({ ...target, options });
+    const target = checkedTarget(raw);
+    if (target) out.push(target);
   }
   return normaliseFallbacks(out);
+}
+
+/** Pronunciation replacement rules, checked as a list, or undefined if not an array. */
+function replacementList(value) {
+  if (!Array.isArray(value)) return undefined;
+  return normalizeReplacements(value.slice(0, MAX_SPEECH_RULES));
+}
+
+const rateCheck = number(0.5, 3, 0.1);
+
+/** Per-site voice & speed overrides, checked as a list, never keeping API keys. */
+function siteOverrideList(value) {
+  if (!Array.isArray(value)) return undefined;
+  const out = [];
+  const seen = new Set();
+  for (const raw of value.slice(0, MAX_SITE_OVERRIDES)) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const host = normalizeHost(raw.host);
+    if (!host || seen.has(host)) continue;
+    const entry = { host };
+    if (raw.rate !== undefined) {
+      const rate = rateCheck(raw.rate);
+      if (rate === undefined) continue;
+      entry.rate = rate;
+    }
+    if (raw.voice !== undefined) {
+      const voice = checkedTarget(raw.voice);
+      if (!voice) continue;
+      entry.voice = voice;
+    }
+    if (entry.rate === undefined && !entry.voice) continue;
+    seen.add(host);
+    out.push(entry);
+  }
+  return out;
 }
 
 // --- The list -----------------------------------------------------------------------------------
@@ -182,6 +226,15 @@ export const PREFERENCES = Object.freeze({
   // Whether Tellry asks GitHub, once a day, for the latest version (update-check.js): the person's
   // choice, the same on every computer. What it found is kept apart and never leaves.
   notifyUpdates: { check: bool(), sync: true },
+  // Pronunciation & skip rules (speech-rules.js).
+  'speechRules.skipUrls': { check: bool(), sync: true },
+  'speechRules.skipCitations': { check: bool(), sync: true },
+  'speechRules.skipParentheses': { check: bool(), sync: true },
+  'speechRules.replacements': { check: replacementList, sync: true },
+  // Per-site voice & speed overrides (site-prefs.js): validated key-free voice targets and rates.
+  siteOverrides: { check: siteOverrideList, sync: true },
+  // Sleep timer fade-out default (sleep-timer.js).
+  sleepFadeOut: { check: bool(), sync: true },
 });
 
 /** The preference paths for a backup ('backup') or for Chrome sync ('sync'). */

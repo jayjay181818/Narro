@@ -5,6 +5,8 @@ import { settingsPatch, applySettingsPatch, rebaseSettings } from './settings-pa
 import { DEFAULT_MODEL_IDLE_MINUTES, modelIdleMinutes } from './model-idle.js';
 import { syncProfiles } from './local-profiles.js';
 import { DISPLAY_DEFAULTS, displayOf } from './reading-display.js';
+import { SPEECH_RULES_DEFAULTS, normalizeSpeechRules } from './speech-rules.js';
+import { normalizeSiteOverrides } from './site-prefs.js';
 
 export const DEFAULT_SETTINGS = {
   // Kokoro by default: it runs in the browser, so a new install reads aloud with no API key.
@@ -110,6 +112,14 @@ export const DEFAULT_SETTINGS = {
   // page opens, a copy not installed from a store asks GitHub for the newest version number. Off: it
   // asks only when Check now is pressed.
   notifyUpdates: true,
+  // Pronunciation & skip rules (speech-rules.js): transforms text right before TTS without touching
+  // visible page DOM text or sentence highlighting.
+  speechRules: structuredClone(SPEECH_RULES_DEFAULTS),
+  // Per-site voice & speed overrides (site-prefs.js): [{ host, rate?, voice? }], never API keys.
+  siteOverrides: [],
+  // Sleep timer (sleep-timer.js): gently ramp volume down over ~5s before pausing when a timed
+  // sleep timer ends.
+  sleepFadeOut: true,
 };
 
 // Network access is optional: Chrome asks only when someone selects an engine that needs it.
@@ -271,6 +281,12 @@ export function bringUpToDate(settings, today = new Date()) {
   settings.modelIdleMinutes = modelIdleMinutes(settings.modelIdleMinutes);
   // Display choices it doesn't know (from a later version, or edited by hand) are the defaults.
   settings.display = displayOf(settings.display);
+  settings.speechRules = normalizeSpeechRules(settings.speechRules);
+  settings.siteOverrides = normalizeSiteOverrides(settings.siteOverrides);
+  for (const override of settings.siteOverrides) {
+    if (override.voice) updateSpeechModel(override.voice.engine, override.voice.options, today);
+  }
+  settings.sleepFadeOut = settings.sleepFadeOut !== false;
   return settings;
 }
 

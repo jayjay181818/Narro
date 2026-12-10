@@ -29,6 +29,8 @@ const PATHS = {
   next: '<path d="m5 6 10 6-10 6zM19 6v12"/>',
   transcript: '<path d="M4 6h16M4 11h16M4 16h10"/>',
   history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+  sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
 };
 const FILLED = {
   play: '<path d="M8 5v14l11-7z"/>',

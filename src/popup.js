@@ -27,6 +27,9 @@ import { googleDocAt } from './google-docs.js';
 import { setUpQueue } from './queue-ui.js';
 import { followUpdateNotice } from './update-check.js';
 import { followAccent } from './accent.js';
+import { siteHostOf, overrideForHost, resolveSettingsForHost, setSiteOverride, removeSiteOverride } from './site-prefs.js';
+import { voiceTarget } from './voice-targets.js';
+import { SLEEP_TIMER_KEY, normalizeSleepTimer, isSleepTimerExpired, formatSleepTimer } from './sleep-timer.js';
 
 // The popup in the saved theme colour, from the moment it opens.
 followAccent({ getSettings });
@@ -34,6 +37,9 @@ followAccent({ getSettings });
 const $ = (selector) => document.querySelector(selector);
 let settings;
 let activeTab = null;
+let currentHost = '';
+let sleepTimer = null;
+let sleepTick = null;
 let readerState = null;
 const sources = { models: {}, live: {} };
 let unlock = null;
@@ -41,6 +47,8 @@ let unlock = null;
 let today = new Date();
 let newDay = null;
 const currentSources = () => ({ ...sources, today });
+const siteOverride = () => (currentHost ? overrideForHost(settings?.siteOverrides, currentHost) : null);
+const effectiveSettings = () => (currentHost && settings ? resolveSettingsForHost(settings, currentHost, today) : settings);
 
 // The popup is drawn hidden (aria-busy on .popup) and shown once what decides where its buttons sit
 // is known: whether a tab is reading (the Now reading bar above them), what the page in the tab is
@@ -54,9 +62,10 @@ const revealAnyway = setTimeout(reveal, REVEAL_MS);
 // Whether unlocking would help the voice in use, so the popup offers it. Cloud voices always need a
 // key; a local server only if one is saved for it (or might be: the vault can't always tell).
 function unlockHelps(status) {
-  if (CLOUD_ENGINES.has(settings.engine)) return true;
-  if (settings.engine !== 'localServer') return false;
-  const id = secretIdFor(settings, 'localServer');
+  const eff = effectiveSettings();
+  if (CLOUD_ENGINES.has(eff.engine)) return true;
+  if (eff.engine !== 'localServer') return false;
+  const id = secretIdFor(eff, 'localServer');
   return status?.savedIds ? status.savedIds.includes(id) : !!status?.hasKeys;
 }
 
@@ -148,7 +157,7 @@ function renderReadActions() {
   $('#read').title = selection ? 'Read the text selected on the page. Clear the selection to read the whole page.' : '';
   $('#selection-note').hidden = !selection;
   if (selection) {
-    $('#selection-note').innerHTML = `${icon('check')} <span>${words} word${words === 1 ? '' : 's'} selected · ${readingTime(words, settings.rate)}</span>`;
+    $('#selection-note').innerHTML = `${icon('check')} <span>${words} word${words === 1 ? '' : 's'} selected · ${readingTime(words, effectiveSettings().rate)}</span>`;
   }
   $('#read-page').hidden = !selection;
   // Where a Google Doc's sentences are on its page can't be seen: the player offers its paragraphs.
@@ -166,7 +175,8 @@ async function startOnPage(mode) {
     showNotice("Chrome doesn't let extensions read this page. Open an ordinary web page and try again.");
     return;
   }
-  const engine = settings.engine;
+  const eff = effectiveSettings();
+  const engine = eff.engine;
   // A voice that needs a locked key can't read. (A local server without a key reads as usual.)
   if (unlock?.isLocked() && unlockHelps(unlock.status())) {
     setStatus('Unlock your API keys to read with this voice.', true);
@@ -176,7 +186,7 @@ async function startOnPage(mode) {
   if (CLOUD_ENGINES.has(engine)) {
     let key = '';
     try {
-      key = await secrets.get(secretIdFor(settings, engine));
+      key = await secrets.get(secretIdFor(eff, engine));
     } catch (error) {
       if (error instanceof SecretsLockedError) {
         await unlock?.refresh('external');
@@ -194,7 +204,7 @@ async function startOnPage(mode) {
       return;
     }
   }
-  const access = await requestEngineAccess(settings, engine);
+  const access = await requestEngineAccess(eff, engine);
   if (!access.granted) {
     showAccessNotice(access.message, () => startOnPage(mode));
     return;
@@ -213,7 +223,8 @@ function showAccessNotice(message, retry) {
     label: 'Allow access',
     primary: true,
     run: async () => {
-      const access = await requestEngineAccess(settings, settings.engine);
+      const eff = effectiveSettings();
+      const access = await requestEngineAccess(eff, eff.engine);
       if (!access.granted) showAccessNotice(access.message, retry);
       else {
         clearNotice();
@@ -225,7 +236,8 @@ function showAccessNotice(message, retry) {
 
 // Problems worth saying as soon as the popup opens: a cloud voice without a key, or without access.
 async function checkVoiceReady() {
-  const engine = settings.engine;
+  const eff = effectiveSettings();
+  const engine = eff.engine;
   if (CLOUD_ENGINES.has(engine) && !unlock?.isLocked()) {
     const key = await secrets.get(engine).catch(() => null);
     if (key === '') {
@@ -235,36 +247,37 @@ async function checkVoiceReady() {
       return;
     }
   }
-  if (!(await hasEngineAccess(settings, engine))) {
-    showAccessNotice(`Tellry needs access to ${serviceName(settings, engine)} to use this voice.`);
+  if (!(await hasEngineAccess(eff, engine))) {
+    showAccessNotice(`Tellry needs access to ${serviceName(eff, engine)} to use this voice.`);
   }
 }
 
 // --- Voice, saved server and speed ---
 
 function renderVoice() {
-  const about = describeVoice(settings, currentSources());
+  const about = describeVoice(effectiveSettings(), currentSources());
   $('#voice-icon').innerHTML = icon(about.icon);
   $('#voice-name').textContent = about.name;
   $('#voice-detail').textContent = about.detail;
 }
 
 function renderServer() {
+  const eff = effectiveSettings();
   const profiles = settings.localServerProfiles ?? [];
   // The list only matters once there's a choice.
-  const show = settings.engine === 'localServer' && profiles.length > 1;
+  const show = eff.engine === 'localServer' && profiles.length > 1;
   $('#server-field').hidden = !show;
   if (!show) return;
   const select = $('#server');
   select.replaceChildren(...profiles.map((profile) => new Option(profileLabel(profile), profile.id)));
-  select.value = settings.activeLocalProfile;
+  select.value = eff.activeLocalProfile;
 }
 
 let rateTimer = null;
 let rateEditing = false;
 function renderRate() {
   const range = $('#rate');
-  if (!rateEditing) range.value = String(settings.rate);
+  if (!rateEditing) range.value = String(effectiveSettings().rate);
   const rate = Number(range.value);
   $('#rate-out').textContent = rateText(rate);
   range.setAttribute('aria-valuetext', `${rate.toFixed(1)} times`);
@@ -281,12 +294,48 @@ function setRate(value, { now = false } = {}) {
   clearTimeout(rateTimer);
   const save = () => {
     rateTimer = null;
-    updateSettings((s) => { s.rate = rate; })
+    updateSettings((s) => {
+      if (currentHost && overrideForHost(s.siteOverrides, currentHost)) {
+        s.siteOverrides = setSiteOverride(s.siteOverrides, currentHost, { rate });
+      } else {
+        s.rate = rate;
+      }
+    })
       .catch((error) => setStatus(`Couldn't save the speed: ${error.message}`, true))
       .finally(() => { rateEditing = false; });
   };
   if (now) save();
   else rateTimer = setTimeout(save, 150);
+}
+
+function renderSiteBar() {
+  const bar = $('#site-bar');
+  if (!currentHost || onReaderPage) {
+    bar.hidden = true;
+    return;
+  }
+  bar.hidden = false;
+  const override = siteOverride();
+  bar.classList.toggle('active', !!override);
+  $('#site-label').textContent = override ? `Custom for ${currentHost}` : `This site: ${currentHost}`;
+  $('#site-save').hidden = !!override;
+  $('#site-reset').hidden = !override;
+}
+
+function renderSleepBar() {
+  const active = sleepTimer && !isSleepTimerExpired(sleepTimer) ? sleepTimer : null;
+  if (!active && sleepTimer) sleepTimer = null;
+  const bar = $('#sleep-bar');
+  bar.classList.toggle('active', !!active);
+  $('#sleep-status').textContent = active ? `Sleep: ${formatSleepTimer(active)}` : 'Sleep timer';
+  $('#sleep-presets').hidden = !!active;
+  $('#sleep-active').hidden = !active;
+  if (active?.mode === 'minutes' && !sleepTick) {
+    sleepTick = setInterval(renderSleepBar, 1000);
+  } else if (active?.mode !== 'minutes' && sleepTick) {
+    clearInterval(sleepTick);
+    sleepTick = null;
+  }
 }
 
 function renderFoot(mac) {
@@ -306,6 +355,8 @@ function render() {
   renderVoice();
   renderServer();
   renderRate();
+  renderSiteBar();
+  renderSleepBar();
   renderReadActions();
   renderFoot(isMac);
 }
@@ -341,6 +392,13 @@ async function save(change) {
 // A choice in the chooser: { voice } | { model } | { language } | { weights } (voice-lists.js applyChoice).
 function chooseFromPicker(change) {
   return save((s) => {
+    if (currentHost && overrideForHost(s.siteOverrides, currentHost)) {
+      const copy = resolveSettingsForHost(structuredClone(s), currentHost, today);
+      applyChoice(copy, change, sources);
+      bringUpToDate(copy, today);
+      s.siteOverrides = setSiteOverride(s.siteOverrides, currentHost, { voice: voiceTarget(copy) });
+      return;
+    }
     applyChoice(s, change, sources);
     if (s.engine === 'localServer') updateActiveProfile(s);
     bringUpToDate(s); // never a model that has shut down, even one chosen as it did
@@ -469,18 +527,26 @@ async function init() {
   $('#open-sidepanel').innerHTML = icon('sidepanel');
   $('#settings').innerHTML = icon('gear');
   $('#voice-chevron').innerHTML = icon('down');
+  $('#sleep-icon').innerHTML = icon('moon');
   enhanceSelect($('#server'));
 
   const modelsLoad = fetch(chrome.runtime.getURL('models.json')).then((res) => (res.ok ? res.json() : {})).catch(() => ({}));
   [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
   onReaderPage = await isReaderTab(activeTab);
+  currentHost = onReaderPage ? '' : siteHostOf(activeTab?.url ?? '');
+  const storedSleep = (await chrome.storage.session.get(SLEEP_TIMER_KEY).catch(() => ({})))[SLEEP_TIMER_KEY];
+  sleepTimer = normalizeSleepTimer(storedSleep);
+  if (sleepTimer && isSleepTimerExpired(sleepTimer)) sleepTimer = null;
   sources.models = await modelsLoad;
 
   // Locked keys (key-vault-adapter.js): only unlocking is offered here; the rest is under API keys.
   const vault = await keyVaultAdapter();
   unlock = setUpKeyUnlock($('#unlock'), vault, {
     needsKey: unlockHelps,
-    why: () => (settings.engine === 'localServer' ? 'Your server needs its key to read.' : `${ENGINE_NAMES[settings.engine]} needs its key to read.`),
+    why: () => {
+      const eff = effectiveSettings();
+      return eff.engine === 'localServer' ? 'Your server needs its key to read.' : `${ENGINE_NAMES[eff.engine]} needs its key to read.`;
+    },
     openSettings: () => openSettings('keys'),
     onStatus: (status, reason) => {
       if (reason === 'unlock') {
@@ -532,7 +598,7 @@ async function init() {
   $('#pick').addEventListener('click', () => startOnPage('pick'));
   $('#server').addEventListener('change', () => useServer($('#server').value));
   $('#voice').addEventListener('click', () => openVoicePicker($('#voice-dialog'), {
-    getSettings: () => settings,
+    getSettings: effectiveSettings,
     getSources: currentSources,
     loadLive,
     choose: chooseFromPicker,
@@ -544,9 +610,59 @@ async function init() {
   $('#slower').addEventListener('click', () => setRate(Number($('#rate').value) - 0.1));
   $('#faster').addEventListener('click', () => setRate(Number($('#rate').value) + 0.1));
   for (const chip of document.querySelectorAll('[data-preset]')) chip.addEventListener('click', () => setRate(chip.dataset.preset, { now: true }));
+  $('#site-save').addEventListener('click', () => {
+    if (!currentHost) return;
+    const eff = effectiveSettings();
+    save((s) => {
+      s.siteOverrides = setSiteOverride(s.siteOverrides, currentHost, { rate: eff.rate, voice: voiceTarget(eff) });
+    }).then(() => setStatus(`Saved voice and speed for ${currentHost}.`));
+  });
+  $('#site-reset').addEventListener('click', () => {
+    if (!currentHost) return;
+    save((s) => {
+      s.siteOverrides = removeSiteOverride(s.siteOverrides, currentHost);
+    }).then(() => setStatus(`Cleared custom settings for ${currentHost}.`));
+  });
+  for (const chip of document.querySelectorAll('[data-sleep-min]')) {
+    chip.addEventListener('click', async () => {
+      const res = await chrome.runtime.sendMessage({ type: 'sleep-timer-set', mode: 'minutes', minutes: Number(chip.dataset.sleepMin) }).catch(() => null);
+      if (res?.ok) {
+        sleepTimer = normalizeSleepTimer(res.timer);
+        renderSleepBar();
+      }
+    });
+  }
+  for (const chip of document.querySelectorAll('[data-sleep-mode]')) {
+    chip.addEventListener('click', async () => {
+      const res = await chrome.runtime.sendMessage({ type: 'sleep-timer-set', mode: chip.dataset.sleepMode }).catch(() => null);
+      if (res?.ok) {
+        sleepTimer = normalizeSleepTimer(res.timer);
+        renderSleepBar();
+      }
+    });
+  }
+  $('#sleep-extend').addEventListener('click', async () => {
+    const res = await chrome.runtime.sendMessage({ type: 'sleep-timer-extend', minutes: 5 }).catch(() => null);
+    if (res?.ok) {
+      sleepTimer = normalizeSleepTimer(res.timer);
+      renderSleepBar();
+    }
+  });
+  $('#sleep-cancel').addEventListener('click', async () => {
+    const res = await chrome.runtime.sendMessage({ type: 'sleep-timer-clear' }).catch(() => null);
+    if (res?.ok) {
+      sleepTimer = null;
+      renderSleepBar();
+    }
+  });
 
   // Changes made anywhere else: the settings page, the player's speed buttons, another popup.
   chrome.storage.onChanged.addListener(async (changes, area) => {
+    if (area === 'session' && SLEEP_TIMER_KEY in changes) {
+      sleepTimer = normalizeSleepTimer(changes[SLEEP_TIMER_KEY].newValue);
+      renderSleepBar();
+      return;
+    }
     if (area !== 'local' || !changes.settings) return;
     settings = bringUpToDate(await getSettings(), today);
     render();

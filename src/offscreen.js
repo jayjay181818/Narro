@@ -337,7 +337,55 @@ function clipWordTimings(blob, text, { lang = 'en', wanted = false } = {}) {
   return fallback ? p.then((timings) => ({ ...timings, fallback })) : p;
 }
 
+let activeFade = null; // { timer, resolve }
+
+function cancelFade() {
+  if (!activeFade) return;
+  clearInterval(activeFade.timer);
+  const { resolve } = activeFade;
+  activeFade = null;
+  audio.volume = 1;
+  resolve({ faded: false, cancelled: true });
+}
+
+function fadePause(durationMs = 5000) {
+  cancelFade();
+  if (!current || audio.paused) {
+    audio.volume = 1;
+    return Promise.resolve({ faded: false });
+  }
+  const token = current;
+  const ms = Math.max(200, Math.min(15_000, Number(durationMs) || 5000));
+  const startVolume = Number.isFinite(audio.volume) ? audio.volume : 1;
+  const startedAt = performance.now();
+  return new Promise((resolve) => {
+    const step = () => {
+      if (current !== token || audio.paused) {
+        cancelFade();
+        return;
+      }
+      const progress = Math.min(1, (performance.now() - startedAt) / ms);
+      audio.volume = Math.max(0, startVolume * (1 - progress));
+      if (progress >= 1) {
+        clearInterval(timer);
+        activeFade = null;
+        token.paused = true;
+        token.startAttempt = null;
+        audio.pause();
+        keysHolder.pause();
+        reportHeard(token);
+        audio.volume = 1;
+        resolve({ faded: true });
+      }
+    };
+    const timer = setInterval(step, 50);
+    activeFade = { timer, resolve };
+  });
+}
+
 function stopAudio() {
+  cancelFade();
+  audio.volume = 1;
   audio.onended = null;
   audio.onerror = null;
   audio.ontimeupdate = null;
@@ -711,7 +759,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       for (const key of [...cache.keys()]) if (key.startsWith('gemini|')) forget(key);
       for (const key of [...freePreviews.keys()]) if (key.startsWith('gemini|')) freePreviews.delete(key);
       break;
+    case 'fade-pause':
+      fadePause(msg.durationMs).then(sendResponse, () => sendResponse({ faded: false }));
+      return true;
     case 'pause':
+      cancelFade();
       if (current) {
         current.paused = true;
         current.startAttempt = null;
@@ -721,6 +773,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       reportHeard(current);
       break;
     case 'resume':
+      cancelFade();
+      audio.volume = 1;
       // If the document was recreated (or the sentence is gone), the caller must re-speak.
       if (current && current.seq === msg.seq) {
         const c = current;
