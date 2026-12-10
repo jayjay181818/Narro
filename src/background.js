@@ -1317,7 +1317,7 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
   if (action && tab?.id != null) startReading(tab.id, action).catch(() => {});
 });
 
-chrome.runtime.onInstalled.addListener((details) => {
+chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({ id: 'read-selection', title: 'Read selection aloud', contexts: ['selection'] });
   chrome.contextMenus.create({ id: 'read-from-here', title: 'Read aloud from here', contexts: ['selection'] });
   chrome.contextMenus.create({ id: 'pick-start', title: 'Choose where to start reading…', contexts: ['page'] });
@@ -1332,9 +1332,6 @@ chrome.runtime.onInstalled.addListener((details) => {
   // The reading queue: this page, or a link's page, to read after the others.
   chrome.contextMenus.create({ id: 'queue-page', title: 'Add page to reading queue', contexts: ['page'], documentUrlPatterns: ['http://*/*', 'https://*/*'] });
   chrome.contextMenus.create({ id: 'queue-link', title: 'Add link to reading queue', contexts: ['link'], targetUrlPatterns: ['http://*/*', 'https://*/*'] });
-  if (details?.reason === 'install' && !globalThis.navigator?.webdriver) {
-    Promise.resolve(chrome.tabs?.create?.({ url: chrome.runtime.getURL('welcome.html') })).catch(() => {});
-  }
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
