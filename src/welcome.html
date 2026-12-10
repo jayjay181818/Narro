@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Welcome to Tellry</title>
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="welcome.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to setup</a>
+  <div class="welcome-shell">
+    <header class="welcome-hero">
+      <div class="wordmark">
+        <img class="logo" src="icons/tellry.svg" width="32" height="32" alt="">
+        <span>Tellry</span>
+      </div>
+      <h1>Listen to any page, document, or book right in Chrome.</h1>
+      <p class="lead">Tellry reads articles, Google Docs, PDFs, EPUBs, Word files, and scanned images aloud — privately on your computer or with your own API keys. Nothing is sent anywhere until you choose a cloud voice.</p>
+    </header>
+
+    <main id="main" tabindex="-1" class="welcome-grid">
+      <section class="step-card" aria-labelledby="step-voice-heading">
+        <div class="step-head">
+          <span class="step-num" aria-hidden="true">1</span>
+          <div>
+            <h2 id="step-voice-heading">Choose how you'd like to start</h2>
+            <p class="hint">You can switch voices, add fallbacks, or set per-site voices at any time.</p>
+          </div>
+        </div>
+
+        <div class="voice-choices" role="radiogroup" aria-labelledby="step-voice-heading" id="welcome-voices">
+          <label class="choice-card">
+            <input type="radio" name="welcome-engine" value="system">
+            <span class="choice-body">
+              <span class="choice-top">
+                <span class="choice-name">System voice</span>
+                <span class="tag free">Ready now · Offline</span>
+              </span>
+              <span class="choice-desc">Uses the voices already built into your computer with zero download.</span>
+            </span>
+          </label>
+
+          <label class="choice-card">
+            <input type="radio" name="welcome-engine" value="kokoro">
+            <span class="choice-body">
+              <span class="choice-top">
+                <span class="choice-name">Kokoro (in-browser neural)</span>
+                <span class="tag free">Free · Private</span>
+              </span>
+              <span class="choice-desc">Natural neural voice running locally in Chrome (~80 MB one-time download, then works offline).</span>
+            </span>
+          </label>
+
+          <label class="choice-card">
+            <input type="radio" name="welcome-engine" value="kitten">
+            <span class="choice-body">
+              <span class="choice-top">
+                <span class="choice-name">Kitten TTS (in-browser neural)</span>
+                <span class="tag free">Free · Lightweight</span>
+              </span>
+              <span class="choice-desc">Fast, compact neural voice running on your machine with multi-language Kitten TTS 2 models available in Settings.</span>
+            </span>
+          </label>
+
+          <label class="choice-card">
+            <input type="radio" name="welcome-engine" value="cloud">
+            <span class="choice-body">
+              <span class="choice-top">
+                <span class="choice-name">Cloud voice or local server</span>
+                <span class="tag">BYOK / Self-hosted</span>
+              </span>
+              <span class="choice-desc">Connect OpenAI, ElevenLabs, Google Gemini, OpenRouter, or a local Kokoro/OpenAI-compatible server in Settings.</span>
+            </span>
+          </label>
+        </div>
+
+        <div class="step-actions">
+          <button type="button" class="btn primary" id="welcome-preview">Hear a quick preview</button>
+          <button type="button" class="btn" id="welcome-open-settings">Configure voices in Settings</button>
+          <span class="hint" id="welcome-status" role="status" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <section class="step-card" aria-labelledby="step-pin-heading">
+        <div class="step-head">
+          <span class="step-num" aria-hidden="true">2</span>
+          <div>
+            <h2 id="step-pin-heading">Pin Tellry &amp; start listening</h2>
+            <p class="hint">Click the puzzle-piece icon in Chrome's toolbar and pin Tellry so Play, Side Panel, and Reader View are always one click away.</p>
+          </div>
+        </div>
+
+        <div class="quick-actions">
+          <button type="button" class="btn" id="welcome-open-sidepanel">Open Side Panel</button>
+          <button type="button" class="btn" id="welcome-open-reader">Open a PDF, EPUB, DOCX, or text</button>
+          <button type="button" class="btn" id="welcome-open-shortcuts">Keyboard shortcuts</button>
+        </div>
+      </section>
+
+      <section class="step-card" aria-labelledby="step-tips-heading">
+        <div class="step-head">
+          <span class="step-num" aria-hidden="true">3</span>
+          <div>
+            <h2 id="step-tips-heading">Built for how you actually read</h2>
+            <p class="hint">Everything works directly in your browser with no account required.</p>
+          </div>
+        </div>
+
+        <div class="tips-grid">
+          <div class="tip">
+            <h3>Google Docs &amp; modern sites</h3>
+            <p>Open any Google Doc, Notion page, webmail message, GitHub thread, or article and press <strong>Read</strong> — Tellry reads straight from the page without saving files.</p>
+          </div>
+          <div class="tip">
+            <h3>Side Panel Listening Hub</h3>
+            <p>Follow along with a live clickable transcript, manage your reading queue, and pick up where you left off under <strong>Recent</strong>.</p>
+          </div>
+          <div class="tip">
+            <h3>Documents &amp; Offline OCR</h3>
+            <p>Open PDF, EPUB, DOCX, Markdown, HTML, or pasted text in Reader View — and run local offline OCR on scanned PDFs, images, or any screen region.</p>
+          </div>
+          <div class="tip">
+            <h3>Keyboard &amp; listening controls</h3>
+            <p>While reading: <kbd>Space</kbd> play/pause, <kbd>←</kbd>/<kbd>→</kbd> sentences, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> speed, plus sleep timers, pronunciation rules, and per-site voices in Settings.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="welcome-foot">
+      <span class="hint" id="welcome-version"></span>
+      <div class="welcome-foot-links">
+        <a href="options.html">Settings</a>
+        <a href="https://jayjay181818.github.io/Tellry/privacy.html" target="_blank" rel="noopener">Privacy policy</a>
+      </div>
+    </footer>
+  </div>
+  <script type="module" src="welcome.js"></script>
+</body>
+</html>

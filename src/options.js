@@ -60,7 +60,7 @@ const getPath = (obj, path) => path.split('.').reduce((o, k) => o?.[k], obj);
 function setPath(obj, path, value) {
   const keys = path.split('.');
   const last = keys.pop();
-  keys.reduce((o, k) => o[k], obj)[last] = value;
+  keys.reduce((o, k) => (o[k] && typeof o[k] === 'object' ? o[k] : (o[k] = {})), obj)[last] = value;
 }
 
 function setStatus(text, isError = false) {

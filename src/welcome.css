@@ -1,0 +1,73 @@
+/* First-run onboarding & quick-start guide (welcome.html). Uses Tellry's shared tokens in ui.css. */
+body { background: var(--canvas); min-height: 100vh; }
+
+.skip {
+  position: absolute; left: 12px; top: -60px; z-index: 50; padding: 8px 12px; border-radius: 8px;
+  background: var(--primary-bg); color: var(--primary-fg); font-weight: 600; text-decoration: none;
+}
+.skip:focus { top: 12px; }
+
+.welcome-shell {
+  max-width: 820px; margin: 0 auto; padding: 32px 20px 48px;
+  display: grid; gap: 22px;
+}
+
+.welcome-hero { display: grid; gap: 10px; }
+.welcome-hero h1 { font-size: clamp(24px, 3.6vw, 32px); letter-spacing: -0.02em; }
+.welcome-hero .lead { color: var(--muted); font-size: 14.5px; line-height: 1.55; max-width: 660px; }
+
+.welcome-grid { display: grid; gap: 16px; }
+.welcome-grid:focus { outline: none; }
+
+.step-card {
+  display: grid; gap: 14px; padding: 20px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 14px;
+}
+.step-head { display: flex; align-items: flex-start; gap: 12px; }
+.step-num {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--green); color: var(--ink); font-weight: 700; font-size: 13px;
+}
+.step-head h2 { font-size: 17px; margin-bottom: 3px; }
+
+.voice-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.choice-card {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start;
+  padding: 12px; border-radius: 10px; background: var(--field);
+  border: 1px solid var(--border-strong); cursor: pointer;
+  transition: border-color .15s, box-shadow .15s;
+}
+.choice-card:hover { border-color: var(--fg); }
+.choice-card:has(input:checked) { border-color: var(--green-text); box-shadow: inset 0 0 0 1px var(--green-text); background: var(--info-bg); }
+.choice-card input[type=radio] { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--green-text); cursor: pointer; }
+.choice-body { display: grid; gap: 4px; min-width: 0; }
+.choice-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.choice-name { font-weight: 650; }
+.choice-desc { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+
+.step-actions, .quick-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+
+.tips-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tip {
+  display: grid; gap: 5px; align-content: start; padding: 12px 14px;
+  border-radius: 10px; background: var(--field); border: 1px solid var(--border);
+}
+.tip h3 { font-size: 13.5px; }
+.tip p { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+
+.welcome-foot {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+  padding-top: 8px; border-top: 1px solid var(--border); font-size: 12.5px;
+}
+.welcome-foot-links { display: flex; gap: 14px; }
+
+@media (max-width: 640px) {
+  .welcome-shell { padding: 20px 14px 36px; }
+  .voice-choices, .tips-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (forced-colors: active) {
+  .step-card, .choice-card, .tip { border: 1px solid CanvasText; }
+  .choice-card:has(input:checked) { border: 2px solid Highlight; box-shadow: none; }
+  .step-num { background: Highlight; color: HighlightText; }
+}

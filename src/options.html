@@ -192,6 +192,14 @@
             <p class="note" id="model-idle-note">The voice keeps its model in memory so reading starts quickly. Unloading frees that memory once Tellry has had nothing to read for this long. The next reading loads the model again from this computer, with no new download, which takes a moment. In-browser voices use no API key, so this never locks anything.</p>
           </div>
         </div>
+
+        <div class="group" id="voice-previews">
+          <h3>Voice previews</h3>
+          <p class="note">Choose when voices play a short sample automatically while browsing the voice picker.</p>
+          <label class="switch-row"><span>Play previews automatically for free voices<span class="sub">When you pause on a free voice in the picker, hear a short sample automatically.</span></span><input type="checkbox" role="switch" id="preview-auto-free" data-key="previews.autoFree"></label>
+          <label class="switch-row"><span>Play previews automatically for paid voices<span class="sub">Sends one short cloud speech request the first time a paid voice is previewed, then caches it locally.</span></span><input type="checkbox" role="switch" id="preview-auto-paid" data-key="previews.autoPaid"></label>
+          <label class="switch-row"><span>Play previews automatically for servers of unknown cost<span class="sub">Applies to saved servers whose cost is still set to Unknown.</span></span><input type="checkbox" role="switch" id="preview-auto-unknown" data-key="previews.autoUnknown"></label>
+        </div>
       </section>
 
       <!-- ============================== Reading ============================== -->
@@ -471,6 +479,7 @@
         </div>
         <div class="group">
           <h3>Help</h3>
+          <p><a id="open-welcome" href="welcome.html" target="_blank" rel="noopener">Open quick-start guide</a></p>
           <p><a class="feedback" href="https://github.com/jayjay181818/Tellry/issues/new/choose" target="_blank" rel="noopener">Send feedback or report an issue</a></p>
           <p><a href="https://jayjay181818.github.io/Tellry/privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
         </div>

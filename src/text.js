@@ -591,11 +591,21 @@ export function extractBlocks(root, options = {}) {
     let current = null;
 
     function addText(node, blockRoot) {
-      if (!node.data.trim()) return;
+      if (!node.data) return;
+      const whitespaceOnly = !node.data.trim();
       const rootNode = node.getRootNode();
       const doc = node.ownerDocument;
       const el = blockAncestor(node, blockRoot, rootNode, displayCache);
-      if (!current || current.el !== el || current.rootNode !== rootNode || current.doc !== doc || current.root !== blockRoot) {
+      const sameBlock = !!current && current.el === el && current.rootNode === rootNode && current.doc === doc && current.root === blockRoot;
+      if (whitespaceOnly) {
+        // Keep separating whitespace between inline elements in the same block (e.g.
+        // <span>Hello</span> <span>world</span>) without starting a block on leading space.
+        if (!sameBlock) return;
+        current.pieces.push({ node, start: current.text.length });
+        current.text += node.data;
+        return;
+      }
+      if (!sameBlock) {
         current = { el, text: '', pieces: [], root: blockRoot, key, rootNode, doc };
         blocks.push(current);
       }
@@ -713,7 +723,10 @@ export function splitSentences(text, lang) {
   } catch {
     segmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
   }
-  for (const { segment, index } of segmenter.segment(text)) {
+  // HTML source newlines collapse to spaces visually; keep 1:1 indices so Intl.Segmenter doesn't
+  // split a sentence at an inline newline like </span>\n<em>.
+  const flat = text.replace(/[\r\n]/g, ' ');
+  for (const { segment, index } of segmenter.segment(flat)) {
     out.push({ start: index, end: index + segment.length });
   }
 

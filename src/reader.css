@@ -243,3 +243,13 @@ html { background: var(--reader-paper, var(--bg)); }
 .pdf-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .pdf-progress progress { flex: 1 1 160px; accent-color: var(--accent); }
 .pdf-progress span { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+@media (forced-colors: active) {
+  .reader-bar, .reader-panel, .pdf-access, .pdf-ocr, .reader-paste input[type="text"],
+  .reader-paste textarea, .reader-paste select, .pdf-row input {
+    border: 1px solid CanvasText;
+  }
+  .reader-bar :focus-visible, .reader-panel :focus-visible, .reader-pdf :focus-visible {
+    outline: 2px solid Highlight; outline-offset: 2px;
+  }
+}

@@ -79,6 +79,14 @@ async function withProgress(label, load) {
   }
 }
 
+// Disposes an ONNX tensor map (input feeds or session outputs) safely.
+function disposeTensors(map) {
+  if (!map || typeof map !== 'object') return;
+  for (const tensor of Object.values(map)) {
+    try { tensor?.dispose?.(); } catch {}
+  }
+}
+
 // --- Kokoro ---------------------------------------------------------------------------------------
 
 async function loadKokoro({ device }) {
@@ -88,10 +96,14 @@ async function loadKokoro({ device }) {
     dtype: gpu ? 'fp32' : 'q8',
     device: gpu ? 'webgpu' : 'wasm',
   }));
-  return async (text, { voice }) => {
+  const generate = async (text, { voice }) => {
     const audio = await tts.generate(text, { voice });
     return { samples: audio.audio, sampleRate: audio.sampling_rate };
   };
+  generate.dispose = async () => {
+    await (tts?.model?.dispose?.() ?? tts?.dispose?.());
+  };
+  return generate;
 }
 
 // --- Supertonic (Supertone, via the Transformers.js text-to-speech pipeline) ---------------------
@@ -104,7 +116,7 @@ async function loadSupertonic({ device }) {
     dtype: 'fp32',
     device: gpu ? 'webgpu' : 'wasm',
   }));
-  return async (text, { voice, language }) => {
+  const generate = async (text, { voice, language }) => {
     const out = await tts(`<${language}>${text}</${language}>`, {
       speaker_embeddings: pinnedUrl(PINS, SUPERTONIC, `voices/${voice}.bin`),
       num_inference_steps: 5, // the model card's recommended quality/speed balance
@@ -112,6 +124,10 @@ async function loadSupertonic({ device }) {
     });
     return { samples: out.audio, sampleRate: out.sampling_rate };
   };
+  generate.dispose = async () => {
+    await tts?.dispose?.();
+  };
+  return generate;
 }
 
 // --- Piper (rhasspy/piper voices: espeak phonemes → VITS model) ----------------------------------
@@ -166,7 +182,7 @@ async function loadPiper({ voice }) {
   const session = await ort.InferenceSession.create(model, { executionProviders: ['wasm'] });
   const ids = config.phoneme_id_map;
   const { noise_scale: noise = 0.667, length_scale: length = 1, noise_w: noiseW = 0.8 } = config.inference || {};
-  return async (text) => {
+  const generate = async (text) => {
     const phonemes = await espeakPhonemes(text, config.espeak?.voice || 'en-us');
     // Piper's encoding: ^ then each phoneme followed by the pad symbol, then $.
     const sequence = [...ids['^'], ...ids._];
@@ -181,9 +197,19 @@ async function loadPiper({ voice }) {
       scales: new ort.Tensor('float32', Float32Array.from([noise, length, noiseW]), [3]),
     };
     if (config.num_speakers > 1) feeds.sid = new ort.Tensor('int64', BigInt64Array.from([0n]), [1]);
-    const output = await session.run(feeds);
-    return { samples: Float32Array.from(output.output.data), sampleRate: config.audio.sample_rate };
+    let output;
+    try {
+      output = await session.run(feeds);
+      return { samples: Float32Array.from(output.output.data), sampleRate: config.audio.sample_rate };
+    } finally {
+      disposeTensors(feeds);
+      disposeTensors(output);
+    }
   };
+  generate.dispose = async () => {
+    await session?.release?.();
+  };
+  return generate;
 }
 
 // --- Kitten TTS Nano (KittenML; espeak phonemes → StyleTTS 2-style model, see kitten.js) ----------
@@ -193,26 +219,37 @@ async function loadKitten() {
   const model = await withProgress('Kitten TTS model', () => verifiedBytes(pinnedUrl(PINS, KITTEN_REPO, 'kitten_tts_nano_v0_8.onnx')));
   status('Loading Kitten TTS…');
   const session = await ort.InferenceSession.create(model, { executionProviders: ['wasm'] });
-  return async (text, { voice }) => {
+  const generate = async (text, { voice }) => {
     const id = KITTEN_VOICE_IDS[voice] || voice;
     if (!voices[id]) throw new Error(`no voice named ${voice}`);
     // Like the reference: one sentence at a time, joined, each with its end silence trimmed.
     const parts = [];
     for (const chunk of kittenChunks(text)) {
       const tokens = kittenTokens(await espeakPhonemes(chunk, 'en-us'));
-      const output = await session.run({
+      const feeds = {
         input_ids: new ort.Tensor('int64', BigInt64Array.from(tokens, BigInt), [1, tokens.length]),
         style: new ort.Tensor('float32', Float32Array.from(kittenStyle(voices[id], chunk.length)), [1, voices[id].shape[1]]),
         speed: new ort.Tensor('float32', Float32Array.from([kittenSpeed(id)]), [1]),
-      });
-      const audio = output[session.outputNames[0]].data;
-      parts.push(audio.subarray(0, Math.max(0, audio.length - KITTEN_TRIM_SAMPLES)));
+      };
+      let output;
+      try {
+        output = await session.run(feeds);
+        const audio = output[session.outputNames[0]].data;
+        parts.push(Float32Array.from(audio.subarray(0, Math.max(0, audio.length - KITTEN_TRIM_SAMPLES))));
+      } finally {
+        disposeTensors(feeds);
+        disposeTensors(output);
+      }
     }
     const samples = new Float32Array(parts.reduce((n, part) => n + part.length, 0));
     let offset = 0;
     for (const part of parts) { samples.set(part, offset); offset += part.length; }
     return { samples, sampleRate: KITTEN_SAMPLE_RATE };
   };
+  generate.dispose = async () => {
+    await session?.release?.();
+  };
+  return generate;
 }
 
 // --- Kitten TTS 2 Nano and Mini (KittenML; see kitten2.js and kitten2-catalog.js) ----------------
@@ -238,21 +275,32 @@ async function loadKitten2({ model, language = 'en', weights = 'int8' }) {
   const frontend = kitten2Frontend(model, {
     vocab, lexicon, language, espeakNg, japanese: japaneseNg, espeak: async (word) => (await phonemize(word, 'en-us')).join(' '),
   });
-  return async (input, { voice }) => {
+  const generate = async (input, { voice }) => {
     const pack = voices[voice];
     if (!pack) throw new Error(`${spec.name} has no voice "${voice}" in ${language}`);
     const parts = [];
     for (const [i, phonemes] of (await frontend(input)).entries()) {
       const tokens = kitten2Tokens(phonemes, vocab);
-      const output = await session.run({
+      const feeds = {
         input_ids: new ort.Tensor('int64', BigInt64Array.from(tokens, BigInt), [1, tokens.length]),
         style: new ort.Tensor('float32', Float32Array.from(kitten2Style(pack, tokens.length)), [1, pack.shape[1]]),
         speed: new ort.Tensor('float32', Float32Array.from([1]), [1]),
-      });
-      parts.push(trimKitten2(output.waveform.data, output.durations.data, i === 0));
+      };
+      let output;
+      try {
+        output = await session.run(feeds);
+        parts.push(Float32Array.from(trimKitten2(output.waveform.data, output.durations.data, i === 0)));
+      } finally {
+        disposeTensors(feeds);
+        disposeTensors(output);
+      }
     }
     return { samples: joinKitten2(parts, spec.sampleRate), sampleRate: spec.sampleRate };
   };
+  generate.dispose = async () => {
+    await session?.release?.();
+  };
+  return generate;
 }
 
 // --- Dispatch -----------------------------------------------------------------------------------
@@ -286,6 +334,15 @@ self.onmessage = workerQueue(async (data) => {
     ort.env.wasm.wasmPaths = wasmPaths;
     const key = modelKey(engine, options);
     if (loaded?.key !== key) {
+      // Release the previous model's WASM/WebGPU buffers before allocating the new one.
+      const previous = loaded;
+      loaded = null;
+      if (previous) {
+        try {
+          const prevFn = await previous.generate.catch(() => null);
+          await prevFn?.dispose?.();
+        } catch {}
+      }
       status(`Loading ${name}…`);
       // The Japanese dictionary takes about 120 MB; it's let go with the last model that read Japanese.
       if (!(engine === 'kitten' && options.language === 'ja')) japaneseG2P = null;

@@ -81,8 +81,8 @@ body { background: var(--canvas); }
   transition: border-color .15s, box-shadow .15s;
 }
 .card:hover { border-color: var(--border-strong); }
-.card[aria-checked="true"] { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
-.card:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.card[aria-checked="true"] { border-color: var(--green-text); box-shadow: inset 0 0 0 1px var(--green-text); }
+.card:focus-visible { outline: 2px solid var(--green-text); outline-offset: 2px; }
 .card[aria-busy="true"] { cursor: progress; opacity: .75; }
 .card-head { display: flex; align-items: center; gap: 10px; }
 .card-title { display: grid; min-width: 0; }
@@ -135,7 +135,7 @@ body { background: var(--canvas); }
   background: var(--field); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; transition: border-color .15s, box-shadow .15s;
 }
 .key-mode:hover { border-color: var(--border-strong); }
-.key-mode:has(input:checked) { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
+.key-mode:has(input:checked) { border-color: var(--green-text); box-shadow: inset 0 0 0 1px var(--green-text); }
 .key-mode input[type=radio] { grid-row: span 2; width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--green); cursor: pointer; }
 .key-mode-name { font-weight: 650; }
 .key-mode-note { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
@@ -194,4 +194,11 @@ table.keys td.act { text-align: right; white-space: nowrap; }
   .cards { grid-template-columns: minmax(0, 1fr); }
   .panel-head h2 { font-size: 19px; }
   table.keys th:nth-child(2), table.keys td:nth-child(2) { white-space: nowrap; }
+}
+
+@media (forced-colors: active) {
+  .side-tabs [role=tab][aria-selected="true"] { border: 2px solid Highlight; background: Highlight; color: HighlightText; }
+  .side-tabs [role=tab][aria-selected="true"] svg { color: HighlightText; }
+  .card, .group, .key-mode, .key-panel, .key-lock { border: 1px solid CanvasText; }
+  .card[aria-checked="true"], .key-mode:has(input:checked) { border: 2px solid Highlight; box-shadow: none; }
 }

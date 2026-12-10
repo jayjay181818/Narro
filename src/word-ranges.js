@@ -139,7 +139,7 @@ export function sentenceIntact(sentence) {
   const normalize = (text) => text.replace(/\s+/g, ' ').trim();
   if (normalize(range.toString()) !== sentence.text) {
     const unread = unreadFor(sentence);
-    const visible = readText(range, (node) => !node.data.trim() || unread(node));
+    const visible = readText(range, unread);
     if (normalize(visible) !== sentence.text) return false;
   }
   const known = positionsCache.get(sentence);
