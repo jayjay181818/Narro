@@ -4,7 +4,8 @@ import { getSettings, updateSettings, originsFor } from './settings.js';
 import { createEngineAccess } from './engine-choice.js';
 import { secrets, withEngineKey, SecretsLockedError, KEY_LOCK_ALARM } from './secrets.js';
 import { KEYS_LOCKED_MESSAGE } from './key-modes.js';
-import { READER_STATE_KEY, REMOTE_ACTIONS, nextReaderState, badgeFor, seekTarget } from './reader-state.js';
+import { READER_STATE_KEY, REMOTE_ACTIONS, nextReaderState, badgeFor, seekTarget, seekSentenceTarget } from './reader-state.js';
+import { READER_TRANSCRIPT_KEY, normalizeTranscript } from './transcript-store.js';
 import { errorCode, freeVoiceFor } from './diagnostics.js';
 import { createPlacementStore, siteKey } from './player-placement.js';
 import { geminiLibrary, geminiPersonalVoices, isCatalogVoice, GEMINI_LIBRARY_KEY, GEMINI_PERSONAL_KEY } from './gemini-voices.js';
@@ -249,34 +250,65 @@ async function setReaderState(state) {
 }
 
 // Each change reads the state and writes it back, and a reading tab reports every sentence: one at
-// a time, so a late position report can't bring back a reading that has just stopped.
+// a time, so a late position or transcript report can't bring back a reading that has just stopped.
 let stateChanges = Promise.resolve();
-function changeReaderState(change) {
-  const run = stateChanges.then(async () => {
-    const current = (await chrome.storage.session.get(READER_STATE_KEY))[READER_STATE_KEY] ?? null;
-    const next = change(current);
-    if (next !== current) await setReaderState(next);
-  });
+function enqueueStateChange(work) {
+  const run = stateChanges.then(work);
   stateChanges = run.catch(() => {});
   return run;
 }
 
 const STATUSES = ['playing', 'loading', 'paused', 'idle'];
 
+async function clearTranscriptIfTab(tabId) {
+  const saved = (await chrome.storage.session.get(READER_TRANSCRIPT_KEY))[READER_TRANSCRIPT_KEY];
+  if (saved?.tabId === tabId) await chrome.storage.session.remove(READER_TRANSCRIPT_KEY);
+}
+
 function reportState(tab, { status, sentenceIndex, sentenceCount, paragraphIndex, paragraphCount }) {
   if (!STATUSES.includes(status)) return Promise.reject(new Error('Unknown reading status.'));
-  return changeReaderState((current) => nextReaderState(current, {
-    tabId: tab.id, status, title: tab.title, sentenceIndex, sentenceCount, paragraphIndex, paragraphCount,
-  }));
+  return enqueueStateChange(async () => {
+    const current = (await chrome.storage.session.get(READER_STATE_KEY))[READER_STATE_KEY] ?? null;
+    const next = nextReaderState(current, {
+      tabId: tab.id, status, title: tab.title, sentenceIndex, sentenceCount, paragraphIndex, paragraphCount,
+    });
+    if (next !== current) await setReaderState(next);
+    if (status === 'idle') await clearTranscriptIfTab(tab.id);
+  });
+}
+
+function reportTranscript(tab, msg) {
+  const transcript = normalizeTranscript({
+    tabId: tab.id,
+    url: typeof msg.url === 'string' && msg.url ? msg.url : (tab.url ?? ''),
+    title: typeof msg.title === 'string' && msg.title ? msg.title : (tab.title ?? ''),
+    source: msg.source,
+    sentences: msg.sentences,
+    truncated: msg.truncated === true,
+  });
+  if (!transcript) return Promise.resolve({ ok: false, error: 'Invalid transcript.' });
+  return enqueueStateChange(async () => {
+    try {
+      await chrome.storage.session.set({ [READER_TRANSCRIPT_KEY]: transcript });
+    } catch {
+      return { ok: false, error: 'Transcript could not be stored.' };
+    }
+    return { ok: true, count: transcript.sentences.length, truncated: transcript.truncated };
+  });
 }
 
 function clearReaderState(tabId) {
-  return changeReaderState((current) => (current?.tabId === tabId ? null : current));
+  return enqueueStateChange(async () => {
+    const current = (await chrome.storage.session.get(READER_STATE_KEY))[READER_STATE_KEY] ?? null;
+    const next = current?.tabId === tabId ? null : current;
+    if (next !== current) await setReaderState(next);
+    await clearTranscriptIfTab(tabId);
+  });
 }
 
-// From Tellry's popup or settings page, or the offscreen player's media keys: a control for
-// whichever tab is reading. Only known actions are passed on; a jump to a paragraph only to one the
-// reading tab reported having (the tab checks it again against what it's reading now).
+// From Tellry's popup, side panel or settings page, or the offscreen player's media keys: a control
+// for whichever tab is reading. Only known actions are passed on; a jump to a paragraph or sentence
+// only to one the reading tab reported having (the tab checks it again against what it's reading now).
 async function remoteControl(msg) {
   if (!REMOTE_ACTIONS.includes(msg.action)) return { error: 'Unknown control.' };
   const { [READER_STATE_KEY]: state } = await chrome.storage.session.get(READER_STATE_KEY);
@@ -286,6 +318,11 @@ async function remoteControl(msg) {
     const paragraphIndex = seekTarget(state, msg.paragraphIndex);
     if (paragraphIndex === null) return { error: 'There is no such paragraph.' };
     control.paragraphIndex = paragraphIndex;
+  }
+  if (msg.action === 'seek-sentence') {
+    const sentenceIndex = seekSentenceTarget(state, msg.sentenceIndex);
+    if (sentenceIndex === null) return { error: 'There is no such sentence.' };
+    control.sentenceIndex = sentenceIndex;
   }
   const reply = await chrome.tabs.sendMessage(state.tabId, control).catch(() => {
     clearReaderState(state.tabId);
@@ -616,6 +653,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     // The queue hears it first, in the order the page sent it (before a later reader-finished).
     if (sender.frameId === 0) queue.readerState(pageOf(sender), msg.status, pageTitle(sender.tab.title)).catch(queueFailed);
     reportState(sender.tab, msg).then(() => sendResponse({ ok: true }), (e) => sendResponse({ error: e.message }));
+    return true;
+  }
+  // Live transcript for Tellry's side panel (validated and bounded in transcript-store.js).
+  if (msg.type === 'reader-transcript' && sender.tab) {
+    if (sender.frameId !== undefined && sender.frameId !== 0) {
+      sendResponse({ ok: false });
+      return;
+    }
+    reportTranscript(sender.tab, msg).then(sendResponse, (e) => sendResponse({ error: e.message }));
     return true;
   }
   // The page read to its end, or found nothing to read: the reading queue moves on.
@@ -1123,6 +1169,7 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({ id: 'read-from-here', title: 'Read aloud from here', contexts: ['selection'] });
   chrome.contextMenus.create({ id: 'pick-start', title: 'Choose where to start reading…', contexts: ['page'] });
   chrome.contextMenus.create({ id: 'open-reader', title: 'Open in reader view', contexts: ['page'] });
+  chrome.contextMenus.create({ id: 'open-sidepanel', title: 'Open Tellry side panel', contexts: ['page', 'selection'] });
   chrome.contextMenus.create({
     id: 'open-pdf-link', title: 'Open PDF in Tellry', contexts: ['link'],
     targetUrlPatterns: ['*://*/*.pdf', '*://*/*.PDF', '*://*/*.pdf?*', '*://*/*.PDF?*'],
@@ -1136,6 +1183,12 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (tab?.id == null) return;
   if (info.menuItemId === 'open-reader') {
     openReaderFromMenu(tab).catch(() => {});
+    return;
+  }
+  if (info.menuItemId === 'open-sidepanel') {
+    if (chrome.sidePanel?.open && tab?.windowId != null) {
+      Promise.resolve(chrome.sidePanel.open({ windowId: tab.windowId })).catch(() => {});
+    }
     return;
   }
   if (info.menuItemId === 'open-pdf-link') {

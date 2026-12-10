@@ -6,8 +6,8 @@
 
 export const READER_STATE_KEY = 'readerState';
 
-/** The controls Tellry's own pages (the popup, the offscreen player's media keys) may send a reading tab. */
-export const REMOTE_ACTIONS = ['toggle', 'stop', 'prev', 'next', 'seek-paragraph'];
+/** The controls Tellry's own pages (the popup, side panel, the offscreen player's media keys) may send a reading tab. */
+export const REMOTE_ACTIONS = ['toggle', 'stop', 'prev', 'next', 'seek-paragraph', 'seek-sentence'];
 
 // Large enough for any page or book; a count past it is refused as nonsense.
 const MAX_COUNT = 1_000_000;
@@ -46,6 +46,15 @@ export function nextReaderState(current, { tabId, status, title, ...report }) {
 export function seekTarget(state, paragraphIndex) {
   const position = readerPosition(state);
   return position && isIndexBelow(paragraphIndex, position.paragraphCount) ? paragraphIndex : null;
+}
+
+/**
+ * The sentence a remote "seek-sentence" asks for, if the reading state allows it: a whole number
+ * below the reading tab's sentence count. Otherwise null.
+ */
+export function seekSentenceTarget(state, sentenceIndex) {
+  const position = readerPosition(state);
+  return position && isIndexBelow(sentenceIndex, position.sentenceCount) ? sentenceIndex : null;
 }
 
 // A play triangle; U+FE0E asks for the plain text glyph rather than a coloured emoji.

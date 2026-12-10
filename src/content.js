@@ -12,6 +12,7 @@ import { chunkBounds, chunkEnd, chunkLimits, chunkText, sentenceAtFraction, sent
 import { pageKey, loadPosition, savePosition, clearPosition, findPosition } from './positions.js';
 import { PAGE_SHORTCUTS } from './shortcuts.js';
 import { charOffsets, paragraphStart, paragraphsOf, readingPosition } from './paragraphs.js';
+import { buildTranscriptSentences, detectSource } from './transcript-store.js';
 import { browserFacts, classifyError, diagnosticFacts, diagnosticsText, httpStatus } from './diagnostics.js';
 import { createPlayer } from './player.js';
 import { fallbackPrefs, fallbackCard, fallbackQuestion } from './fallback.js';
@@ -503,7 +504,13 @@ function main() {
     // On Kindle the page may already have turned under the old page's last sentence; the new
     // page's first sentence is saved when it starts.
     if (!state.sentences[state.idx] || (kindle && upcoming) || state.selectionOnly) return;
-    savePosition(chrome.storage.local, positionKey(), state.sentences, state.idx).catch(() => {});
+    savePosition(chrome.storage.local, positionKey(), state.sentences, state.idx, {
+      title: transcriptTitle(),
+      url: location.href,
+      sentenceIndex: state.idx,
+      sentenceCount: state.sentences.length,
+      preview: state.sentences[state.idx]?.text ?? '',
+    }).catch(() => {});
   }
 
   function forgetPosition() {
@@ -947,6 +954,7 @@ function main() {
     const at = state.idx;
     state.stale = false;
     build();
+    if (state.sentences.length) reportTranscript();
     for (let k = at; k >= 0 && k >= at - 50; k--) {
       const found = relocate(old, k, k, state.sentences);
       if (!found.problem) return Math.min(found.indexes[0] + (k === at ? 0 : 1), state.sentences.length - 1);
@@ -985,6 +993,7 @@ function main() {
     const shift = state.sentences[last].blockIndex - fresh[at].blockIndex;
     const tail = fresh.slice(at + 1, cut).map((s) => ({ ...s, blockIndex: s.blockIndex + shift }));
     state.sentences = [...state.sentences.slice(0, last), found.sentences[0], ...tail];
+    reportTranscript();
   }
 
   function pause() {
@@ -1077,6 +1086,7 @@ function main() {
     if (result.error) return fail(result.error, { code: result.code });
     state.sentences = result.sentences;
     state.quick = 0;
+    reportTranscript();
     goBackAt('page');
     play(0, { first: false }); // its first chunk was prefetched while the last page finished
   }
@@ -1086,6 +1096,32 @@ function main() {
   // (the reading queue may start reading as soon as the tab has loaded). Only Tellry's own pages can
   // hold reading up like this.
   const ownPage = location.protocol === 'chrome-extension:' && location.host === chrome.runtime.id;
+  const isReaderPage = ownPage && location.pathname.endsWith('/reader.html');
+  const isReaderPdf = isReaderPage && /[?&]pdf(-file)?(=|&|$)/.test(location.search);
+
+  function transcriptTitle() {
+    if (docs) return docTitle(document.title) || document.title || '';
+    if (isReaderPage) return String(document.title || '').replace(/^Tellry reader view$/, '').replace(/ · Tellry reader view$/, '').trim();
+    return document.title || '';
+  }
+
+  function transcriptSource() {
+    return detectSource({ kindle: !!kindle, docs, reader: isReaderPage, pdf: isReaderPdf, selectionOnly: state.selectionOnly });
+  }
+
+  function reportTranscript({ truncated = false } = {}) {
+    if (!state.sentences.length) return;
+    const sentences = buildTranscriptSentences(state.sentences, layout().paragraphs);
+    if (!sentences.length) return;
+    send({
+      type: 'reader-transcript',
+      url: location.href,
+      title: transcriptTitle(),
+      source: transcriptSource(),
+      sentences,
+      truncated: !!truncated,
+    });
+  }
   function textReady(signal) {
     const root = document.documentElement;
     if (!ownPage || !root.hasAttribute('data-narro-loading')) return Promise.resolve();
@@ -1141,6 +1177,7 @@ function main() {
     state.preparing = true;
     reportStatus();
     let prepared = false;
+    let docsTruncated = false;
     try {
       state.settings = await getSettings();
       controller.signal.throwIfAborted();
@@ -1159,6 +1196,7 @@ function main() {
         const read = await docsText(controller.signal);
         controller.signal.throwIfAborted();
         docsRead = read.doc;
+        docsTruncated = !!read.truncated;
         state.sentences = read.sentences;
         state.scope = null; // nothing on the page to find it in again (rebind.js)
         state.heldBack = [];
@@ -1174,6 +1212,7 @@ function main() {
       if (state.sentences.length) {
         newPageRetries = 0;
         prepared = true;
+        reportTranscript({ truncated: docsTruncated });
         return true;
       }
       // The reading queue moves on (before "idle", which would pause it).
@@ -1315,6 +1354,19 @@ function main() {
     if (start < 0) return { error: 'There is no such paragraph.' };
     if (state.picking) cancelPick();
     play(start);
+    return { ok: true };
+  }
+
+  // From the side panel's live transcript: jump directly to a 0-based sentence index (even while
+  // paused or on Google Docs).
+  function seekSentence(sentenceIndex) {
+    if (state.preparing || state.disconnected || !state.sentences.length) return { error: 'Nothing to jump to yet.' };
+    if (state.stale) relocateAfterChange();
+    if (!Number.isInteger(sentenceIndex) || sentenceIndex < 0 || sentenceIndex >= state.sentences.length) {
+      return { error: 'There is no such sentence.' };
+    }
+    if (state.picking) cancelPick();
+    play(sentenceIndex);
     return { ok: true };
   }
 
@@ -1511,6 +1563,7 @@ function main() {
       readSelection();
     },
     'seek-paragraph': (msg) => seekParagraph(msg?.paragraphIndex),
+    'seek-sentence': (msg) => seekSentence(msg?.sentenceIndex),
     // The reading queue: read this page (from where reading stopped on it), or carry on if paused.
     // Asking again while it reads changes nothing.
     start: () => {
