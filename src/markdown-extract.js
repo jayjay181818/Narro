@@ -106,18 +106,109 @@ function replaceLinksAndImages(input, { imagesOnly = false } = {}) {
   return out;
 }
 
+const HTML_BLOCK_TAGS = new Set([
+  'br', 'p', 'div', 'li', 'tr', 'td', 'th',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'blockquote', 'section', 'article', 'header', 'footer', 'hr',
+]);
+const RAW_TEXT_TAGS = new Set(['script', 'style']);
+
+function isAsciiLetter(code) {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+function isTagNameChar(code) {
+  return isAsciiLetter(code) || (code >= 48 && code <= 57) || code === 45;
+}
+
+function isTagBoundary(ch) {
+  return !ch || ch === '>' || ch === '/' || ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r' || ch === '\f';
+}
+
+function findTagEnd(s, start) {
+  let quote = '';
+  for (let i = start; i < s.length; i++) {
+    const ch = s[i];
+    if (quote) {
+      if (ch === quote) quote = '';
+      continue;
+    }
+    if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '>') return i;
+    else if (ch === '<') return -1;
+  }
+  return -1;
+}
+
+function findRawTextClose(lower, tagName, from) {
+  const needle = `</${tagName}`;
+  let pos = from;
+  while (pos < lower.length) {
+    const hit = lower.indexOf(needle, pos);
+    if (hit < 0) return lower.length;
+    const afterName = hit + needle.length;
+    if (isTagBoundary(lower[afterName])) {
+      const gt = lower.indexOf('>', afterName);
+      return gt >= 0 ? gt + 1 : lower.length;
+    }
+    pos = afterName;
+  }
+  return lower.length;
+}
+
+function stripRawHtmlOnce(s) {
+  if (!s.includes('<')) return s;
+  const lower = s.toLowerCase();
+  let out = '';
+  let i = 0;
+  while (i < s.length) {
+    if (s[i] !== '<') {
+      out += s[i++];
+      continue;
+    }
+    // HTML comment: <!-- ... --> or <!-- ... --!> (unclosed consumes to end).
+    if (s.startsWith('<!--', i)) {
+      const a = s.indexOf('-->', i + 4);
+      const b = s.indexOf('--!>', i + 4);
+      if (a >= 0 && (b < 0 || a < b)) i = a + 3;
+      else if (b >= 0) i = b + 4;
+      else i = s.length;
+      out += ' ';
+      continue;
+    }
+    let j = i + 1;
+    const closing = s[j] === '/';
+    if (closing) j++;
+    if (j < s.length && isAsciiLetter(s.charCodeAt(j))) {
+      const nameStart = j;
+      while (j < s.length && isTagNameChar(s.charCodeAt(j))) j++;
+      if (j < s.length && isTagBoundary(s[j])) {
+        const tag = lower.slice(nameStart, j);
+        const end = findTagEnd(s, j);
+        if (end >= 0) {
+          if (!closing && RAW_TEXT_TAGS.has(tag)) {
+            i = findRawTextClose(lower, tag, end + 1);
+            out += ' ';
+            continue;
+          }
+          i = end + 1;
+          if (HTML_BLOCK_TAGS.has(tag)) out += ' ';
+          continue;
+        }
+      }
+    }
+    out += s[i++];
+  }
+  return out;
+}
+
 function stripRawHtml(text) {
   let s = text;
-  // Repeat until stable so nested tricks like <scr<b>ipt>alert(1)</script> cannot survive.
+  // Repeat until stable so nested tricks like <scr<b>ipt>alert(1)</script > cannot survive.
   let prev;
   do {
     prev = s;
-    s = s
-      .replace(/<!--[\s\S]*?-->/g, ' ')
-      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
-      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
-      .replace(/<\/?(?:br|p|div|li|tr|td|th|h[1-6]|blockquote|section|article|header|footer|hr)\b[^>]*>/gi, ' ')
-      .replace(/<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s[^<>]*?)?\/?>/g, '');
+    s = stripRawHtmlOnce(s);
   } while (s !== prev);
   return s;
 }

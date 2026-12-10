@@ -360,6 +360,7 @@ and a soft line break plus [Wikipedia](https://en.wikipedia.org/wiki/River_(disa
 - [x] First bullet item
   with continuation
 * Second bullet with <b>HTML</b> <script>alert(1)</script> and <scr<b>ipt>alert(2)</scr<b>ipt>safe
+* Raw script edge cases <script>x()</script > and <style>a{color:red}</style	> and <!-- hidden --!>keep 2 < 3 > 1
 + Third bullet with \\*escaped\\* stars
 
 1. Ordered one
@@ -388,6 +389,7 @@ tilde fenced code skipped too
     { kind: 'quote', text: 'Second quote paragraph.' },
     { kind: 'li', text: 'First bullet item with continuation' },
     { kind: 'li', text: 'Second bullet with HTML and safe' },
+    { kind: 'li', text: 'Raw script edge cases and and keep 2 < 3 > 1' },
     { kind: 'li', text: 'Third bullet with *escaped* stars' },
     { kind: 'li', text: 'Ordered one' },
     { kind: 'li', text: 'Ordered two' },
