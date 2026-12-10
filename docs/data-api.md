@@ -30,7 +30,7 @@ What is kept, and where:
 | Reading positions (the pages read) | `chrome.storage.local`, item `positions` | Never, by any of these features |
 | Where the player sits on each site | `chrome.storage.local`, items `playerPlacements` (by site) and `playerPosition` (before 1.7) | Never: the sites are browsing history |
 | How long passphrase-protected keys stay unlocked | `chrome.storage.local`, item `secretPolicy` | Never: it's part of how this computer keeps its keys |
-| What the reader, the key vault and engine choice keep while Chrome runs | `chrome.storage.session` | Never |
+| What the reader (including the live side-panel transcript and active sleep timer), the key vault and engine choice keep while Chrome runs | `chrome.storage.session` | Never |
 | When Tellry last asked GitHub for the latest release, the version of Tellry that asked, the release found (its version and tag), and the version put off with Not now (`src/update-check.js`) | `chrome.storage.local`, item `updateCheck` | Never; the request itself carries none of it, and is sent from a sandboxed page (`src/update-frame.js`), so not even the extension's ID |
 
 Every setting in `settings` is either on the list in `src/preferences.js` (which says whether it
@@ -316,6 +316,9 @@ The one list of what may leave this computer. Preferences travel flat, as
 | `system.voiceName` | text up to 200 characters | yes | no: the system's voices |
 | `budget.monthlyLimit`, `budget.warnAt`, `budget.whenReached` | as in spending.js (`whenReached`: `warn`, `stop` or `fallback`) | yes; loosened by a restore only with a yes | no: usage is per computer |
 | `notifyUpdates` | boolean | yes | yes |
+| `speechRules.skipUrls`, `speechRules.skipCitations`, `speechRules.skipParentheticals`, `sleepFadeOut` | boolean | yes | yes |
+| `speechRules.replacements` | up to 200 `{ find, replace, matchCase, wholeWord }` literal rules | yes | yes (dropped if over Chrome's 8 KB sync item quota) |
+| `siteOverrides` | up to 200 `{ host, rate?, voice? }` per-host overrides (validated via `voice-targets.js`, never keys or paid-consent flags) | yes (`localServer` voice overrides only with saved servers) | yes (dropped if over Chrome's 8 KB sync item quota) |
 
 Never listed, so never in a backup or in sync: any `apiKey`, `localServer`, `kitten.remembered`
 (each Kitten model's last voice, kept on this computer), a saved server's `cost`, reading positions,
@@ -488,7 +491,7 @@ all, servers wait (`held: 'unreadable'`, the agreed list doesn't move on, nothin
 the synced list) and preferences still sync.
 
 If the copy would be larger than `QUOTA_BYTES_PER_ITEM` (8 KB), the servers are left out first, then
-the longest text preferences; `left` names them and they stay as they are on each computer. If
+the longest text or array preferences (such as large `speechRules.replacements` or `siteOverrides`); `left` names them and they stay as they are on each computer. If
 Chrome refuses a write (quota, rate limit), `error: 'quota'` (or `'unavailable'`) is kept and the
 agreed values don't move on. If the synced values can't be saved on this computer, `error:
 'settings'` is kept, nothing is sent and nothing taken. Either way the state counts the failures in a

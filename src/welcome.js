@@ -69,7 +69,8 @@ export function initWelcome(doc = document, env = { chrome: globalThis.chrome, g
       reflectEngine(radio.value);
       setStatus('Saving choice…');
       try {
-        currentSettings = await env.updateSettings({ engine: radio.value });
+        await env.updateSettings((s) => { s.engine = radio.value; });
+        currentSettings = await env.getSettings?.().catch(() => ({ ...currentSettings, engine: radio.value }));
         setStatus(radio.value === 'system'
           ? 'System voice selected — ready to read right away.'
           : `${radio.value === 'kokoro' ? 'Kokoro' : 'Kitten TTS'} selected — downloads once on first play, then works offline.`);

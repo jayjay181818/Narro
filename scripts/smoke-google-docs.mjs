@@ -68,6 +68,31 @@ try {
     } finally { await client.detach(); }
   }
 
+  const canvasBody = `<!doctype html><html lang="en"><title>Fixture</title>
+<style>
+  body { margin: 0; }
+  .kix-appview-editor { height: 700px; overflow: auto; position: relative; }
+  .kix-page-paginated { position: relative; width: 816px; height: 420px; background: #fff; }
+  .kix-canvas-tile-content { display: block; width: 816px; height: 420px; }
+</style>
+<body>
+  <main><p>Sidebar text must never be spoken.</p></main>
+  <div class="kix-appview-editor">
+    <div class="kix-page-paginated" id="page-1">
+      <canvas class="kix-canvas-tile-content" id="canvas-1" width="816" height="420"></canvas>
+    </div>
+  </div>
+  <script>
+    const c = document.getElementById('canvas-1');
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#111111';
+    ctx.font = '22px Georgia, serif';
+    ctx.fillText('Orchard paragraph 1 describes a different apple tree.', 48, 84);
+    ctx.fillText('Orchard paragraph 2 describes a different apple tree.', 48, 130);
+  </script>
+</body></html>`;
   async function fixture(response) {
     const page = await browser.newPage();
     const exports = [];
@@ -75,8 +100,7 @@ try {
     page.on('request', async req => {
       const url = new URL(req.url());
       if (url.origin !== 'https://docs.google.com') return req.abort();
-      if (url.pathname === doc + '/edit') return req.respond({ status: 200, contentType: 'text/html',
-        body: '<!doctype html><html lang="en"><title>Fixture</title><main><p>Sidebar text must never be spoken.</p><canvas></canvas></main></html>' });
+      if (url.pathname === doc + '/edit') return req.respond({ status: 200, contentType: 'text/html', body: canvasBody });
       if (url.pathname.endsWith('/export')) {
         exports.push(url);
         return req.respond(response);
@@ -93,6 +117,7 @@ try {
   assert.equal(inputs()[0], paragraphs[0], 'the first words must come from the active document');
   assert.equal(first.exports[0]?.searchParams.get('tab'), 't.second');
   assert.equal((await state()).paragraphCount, paragraphs.length);
+  await until(async () => first.page.evaluate(() => !!document.querySelector('#page-1 [data-narro-docs-overlay="true"]')), 'in-editor Google Docs canvas highlight overlay', { timeout: 30000 });
   await remote('toggle');
   await until(async () => (await state())?.status === 'paused', 'pause');
   await remote('toggle');
@@ -103,8 +128,9 @@ try {
   assert.equal(first.page.url(), fixtureUrl);
   await remote('stop');
   await until(async () => !(await state()), 'reading to stop');
+  await until(async () => first.page.evaluate(() => !document.querySelector('#page-1 [data-narro-docs-overlay="true"]')), 'canvas highlight overlay cleared on stop');
   await first.page.close();
-  console.log('PASS: toolbar Read, active document tab, clean paragraph text, playback, pause, resume, seek and stop');
+  console.log('PASS: toolbar Read, active document tab, clean paragraph text, in-editor canvas highlight, playback, pause, resume, seek and stop');
 
   for (const response of [
     { status: 403, contentType: 'text/plain', body: 'Fixture access denial' },
@@ -136,9 +162,12 @@ try {
     await read(page);
     await until(async () => (await state())?.status === 'playing', 'public document playback');
     assert.equal(textOnly(inputs()[before]), textOnly(expected));
+    await until(async () => page.evaluate(() => !!document.querySelector('.kix-page-paginated [data-narro-docs-overlay="true"]')), 'live Google Docs canvas highlight overlay', { timeout: 30000 });
     assert.ok(page.url().startsWith(publicSample));
+    await remote('stop');
+    await until(async () => !(await state()), 'live playback to stop');
     await page.close();
-    console.log('PASS: live signed-out Google Docs editor, matching document text reached the local voice and played in the original tab');
+    console.log('PASS: live signed-out Google Docs editor, matching document text played and highlighted on canvas in the original tab');
   }
   assert.equal(downloads.length, 0, 'Chrome started a file download');
   console.log('PASS: no file download');

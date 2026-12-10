@@ -43,10 +43,15 @@ CLOUD VOICES, WITH YOUR OWN KEY
 • Your computer's built-in system voices work too (some are online voices, marked as such).
 
 MORE WAYS TO READ
-• Reader view: open an article or a text-based PDF as clean text, and set the typeface, size, spacing and line length. Atkinson Hyperlegible and OpenDyslexic are included.
+• Side panel listening hub: keep Now Playing, a live clickable sentence transcript (click any sentence to jump there), your reading queue, and Continue Listening open beside any tab.
+• Google Docs: press Read on an open Google Doc to hear it in place without saving a file, with in-editor sentence highlighting on the canvas.
+• Reader view and local documents: open articles, text-based or scanned PDFs (with on-device OCR), local EPUB, DOCX, Markdown, HTML, and plain text files, or pasted text in a clean layout with adjustable typeface, size, spacing and line length. Atkinson Hyperlegible and OpenDyslexic are included.
+• Offline OCR beyond Kindle: right-click any image to read text inside it, or drag over any screen region to recognise and read it aloud completely offline.
+• Broader site support: reads content inside Shadow DOM trees and same-origin iframes while skipping cookie banners, newsletter widgets, and page chrome.
+• Listening controls: add pronunciation and skip rules (optionally skip URLs, citations or parentheticals), set a sleep timer (timed with optional fade-out, end of paragraph or end of page), and save per-site speed or voice overrides.
 • Reading queue: add pages and links, then hear them in order. Chrome asks for access to each site the first time.
 • Follow each word as it's spoken, dim the rest of the page or add a reading ruler, and choose the highlight colours.
-• Save as audio: make an MP3 of an article with the voice you chose, after seeing what it will cost.
+• Save as audio: make an MP3 of an article or document with the voice you chose, after seeing what it will cost.
 • Usage counts and a monthly spending limit for paid voices. They stay on your computer unless you choose to sync the usage counts.
 • A theme colour for Tellry's own controls, player and toolbar icon.
 
@@ -76,17 +81,18 @@ Tellry is free and open source: its own code is MIT-licensed, and some bundled c
 
 **Single purpose**
 
-Text-to-speech for web content: Tellry reads aloud the page, selection, PDF or queued pages the user chooses, with sentence highlighting, playback controls and optional export of that speech to MP3.
+Text-to-speech for web content and documents: Tellry reads aloud the page, selection, Google Doc, PDF, local document, OCR region/image, or queued pages the user chooses, with sentence highlighting, side panel transcript, playback controls and optional export of that speech to MP3.
 
 **Permission justifications**
 
-- `storage`: save voice settings, locally stored API keys, playback state, usage counts and up to 200 local reading positions. `chrome.storage.sync` is used only after the user turns on Chrome sync: preferences, and, each only when chosen, usage counts and API keys encrypted with the user's passphrase.
-- `alarms`: wake the service worker to retry a Chrome sync that failed, to send this computer's usage counts to Chrome sync at most every 15 minutes (only when chosen), to lock passphrase-protected API keys after the idle time the user sets, and to expire a saved MP3 cost quote after ten minutes.
-- `activeTab`: access only the tab the user explicitly chooses to read, and, on Kindle Cloud Reader only, take a screenshot of the visible tab (tabs.captureVisibleTab) so the page's text can be recognised on the device. On a Google Docs document, Tellry's script in that tab asks Docs for the open document's plain text (as Docs' own Download › Plain text), because the editor draws the document on a canvas; no other host permission is used for it.
-- `scripting`: inject Tellry's reader and highlighting code into that user-selected tab, and into pages the user added to the reading queue.
-- `offscreen`: play synthesized audio, run the on-device voice models, recognise Kindle page text and encode MP3 exports in workers while the service worker is inactive.
+- `storage`: save voice and listening settings (including pronunciation/skip rules, sleep timer fade-out default, and per-site speed/voice overrides by host name), locally stored API keys, playback state, session-only live transcript and active sleep timer, usage counts and up to 200 local reading positions. `chrome.storage.sync` is used only after the user turns on Chrome sync: preferences, and, each only when chosen, usage counts and API keys encrypted with the user's passphrase.
+- `alarms`: wake the service worker to pause reading when a user-set sleep timer expires, to retry a Chrome sync that failed, to send this computer's usage counts to Chrome sync at most every 15 minutes (only when chosen), to lock passphrase-protected API keys after the idle time the user sets, and to expire a saved MP3 cost quote after ten minutes.
+- `activeTab`: access only the tab the user explicitly chooses to read, and take a screenshot of the visible tab (`tabs.captureVisibleTab`) only on user action — on Kindle Cloud Reader, or when the user invokes **Read screen region (OCR)** or **Read text in image** — so the text can be recognised on the device and the image discarded. On a Google Docs document, Tellry's script in that tab asks Docs for the open document's plain text (as Docs' own Download › Plain text) and reads same-origin canvas tiles locally for in-editor highlighting; no extra host permission is used for it.
+- `scripting`: inject Tellry's reader, OCR region selector, and highlighting code into that user-selected tab, and into pages the user added to the reading queue.
+- `offscreen`: play synthesized audio, run the on-device voice models, run bundled offline Tesseract OCR (Kindle pages, scanned PDFs, images, screen regions, and Google Docs canvas tiles), and encode MP3 exports in workers while the service worker is inactive.
 - `tts`: offer Chrome's installed system voices.
-- `contextMenus`: context-menu items to read the selection aloud, start reading from a point, open reader view, open a linked PDF, and add a page or link to the reading queue.
+- `contextMenus`: context-menu items to read the selection aloud, start reading from a point, open reader view, open Tellry's side panel, read text in a right-clicked image or drag-selected screen region (OCR), open a linked PDF, and add a page or link to the reading queue.
+- `sidePanel`: display Tellry's persistent side panel listening hub (Now Playing controls, live clickable sentence transcript, reading queue, and Continue Listening for saved reading positions) when opened by the user from the popup or context menu.
 - Optional host access: make speech requests only to the cloud voice provider selected by the user, or to a speech server at the address the user enters (on this computer or their own network). Optional access to other sites (`http://*/*`, `https://*/*`) is requested per site, only when the user adds a page to the reading queue that Tellry must open and read in the background, opens a PDF from a site in reader view, or points it at a server on their network. Each is requested only when the user chooses that engine or page. (On-device voice models download from Hugging Face, which needs no host permission.)
 
 **Remote code**
@@ -104,9 +110,14 @@ Tick three boxes: **Website content** (the page text Tellry reads, sent to a use
 3. Test with **System voices** for an immediate, network-free option.
 4. Cloud providers require the reviewer's own API key; select an engine, grant the optional host permission prompt, enter a key, and click **Read this page**.
 5. Select text, right-click, and choose **Read aloud from here** to test the context-menu flow.
-6. Right-click a page and choose **Add page to reading queue**, then play the queue from the popup: Chrome asks for access to that one site the first time.
-7. Open a PDF link with **Open in reader view** from the context menu: Chrome asks for access to that site.
-8. Kindle Cloud Reader support needs the reviewer's own Amazon account: open a book at read.amazon.com and press **Read this page**.
+6. Open **Side panel** from the popup (or right-click → **Open Tellry side panel**) while reading to verify the live clickable transcript, reading queue, and Continue Listening.
+7. Open a public Google Doc and click **Read this document** in the popup to verify in-tab playback and on-canvas sentence highlighting without creating a file download.
+8. Open **Reader view** from the popup and choose or drop a local EPUB, DOCX, Markdown, or PDF file (or paste text) to verify local parsing and playback.
+9. Right-click a page and choose **Read screen region (OCR)** (or right-click an image → **Read text in image**) to test offline on-device OCR.
+10. Open **Settings → Listening** to test pronunciation/skip rules (**Try it**), per-site speed/voice overrides, and sleep timer controls.
+11. Right-click a page and choose **Add page to reading queue**, then play the queue from the popup: Chrome asks for access to that one site the first time.
+12. Open a PDF link with **Open in reader view** from the context menu: Chrome asks for access to that site.
+13. Kindle Cloud Reader support needs the reviewer's own Amazon account: open a book at read.amazon.com and press **Read this page**.
 
 ## Release checklist
 
