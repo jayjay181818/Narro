@@ -15,14 +15,18 @@ const PANE_MARGIN = 80; // at most, for a pane: a short one keeps less
 const SAME_PLACE = 4; // px: a scroll asked for again within this of the last isn't asked for
 const SETTLE_MS = 1000; // how long a smooth scroll is given to get there
 
+const nextParent = (at) => at.assignedSlot || at.parentElement || (at.parentNode?.nodeType === 11 ? at.parentNode.host : null);
+
 /** The elements around `el` that scroll vertically, innermost first (the page itself isn't one). */
 export function scrollPanes(el, cache = null) {
   const panes = [];
   const doc = el?.ownerDocument;
-  for (let at = el; at && at !== doc.body && at !== doc.documentElement; at = at.parentElement) {
+  const win = doc?.defaultView;
+  if (!win) return panes;
+  for (let at = el; at && at !== doc.body && at !== doc.documentElement; at = nextParent(at)) {
     let scrolls = cache?.get(at);
     if (scrolls === undefined) {
-      scrolls = at.scrollHeight > at.clientHeight + 1 && SCROLLS.test(doc.defaultView.getComputedStyle(at).overflowY);
+      scrolls = at.scrollHeight > at.clientHeight + 1 && SCROLLS.test(win.getComputedStyle(at).overflowY);
       cache?.set(at, scrolls);
     }
     if (scrolls) panes.push(at);

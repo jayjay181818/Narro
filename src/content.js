@@ -232,9 +232,13 @@ function main() {
       CSS.highlights.delete('ai-reader-block');
       return;
     }
-    const block = document.createRange();
-    block.selectNodeContents(s.el);
-    CSS.highlights.set('ai-reader-block', new Highlight(block));
+    try {
+      const block = (s.el.ownerDocument ?? document).createRange();
+      block.selectNodeContents(s.el);
+      CSS.highlights.set('ai-reader-block', new Highlight(block));
+    } catch {
+      CSS.highlights.delete('ai-reader-block');
+    }
   }
 
   // `scroll`: follow the sentence if it's out of view (settings.autoScroll); not when only its marks
@@ -256,7 +260,13 @@ function main() {
     sentenceHl.priority = 1;
     CSS.highlights.set('ai-reader-sentence', sentenceHl);
     // A word shown in the sentence before isn't the ruler's line any more.
-    if (shownWordRange && s.range.comparePoint?.(shownWordRange.startContainer, shownWordRange.startOffset) !== 0) shownWordRange = null;
+    if (shownWordRange) {
+      try {
+        if (s.range.comparePoint?.(shownWordRange.startContainer, shownWordRange.startOffset) !== 0) shownWordRange = null;
+      } catch {
+        shownWordRange = null; // different document or shadow tree
+      }
+    }
     markRest(i);
     if (scroll && state.settings?.autoScroll) keepInView(s.range, s.el, {
       gentle, reduced: reducedMotion(),
