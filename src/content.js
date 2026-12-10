@@ -7,6 +7,8 @@ import { anchored, relocate } from './rebind.js';
 import { readerBlocks } from './reader-doc.js';
 import { getSettings, speechFields, GEMINI_VOICES, KITTEN_VOICES, KOKORO_VOICES, OPENAI_VOICES, SUPERTONIC_VOICES } from './settings.js';
 import { createKindleReader, isKindleUrl, visualSentenceAt } from './kindle.js';
+import { selectScreenRegion, findTargetImage, visibleImageRect, waitTwoFrames } from './ocr-overlay.js';
+import { ocrResultToSentences } from './ocr-text.js';
 import { docKey, docTitle, googleDocAt, readGoogleDoc, sameDoc } from './google-docs.js';
 import { chunkBounds, chunkEnd, chunkLimits, chunkText, sentenceAtFraction, sentenceEndFraction, startsNewBlock } from './chunks.js';
 import { pageKey, loadPosition, savePosition, clearPosition, findPosition } from './positions.js';
@@ -67,6 +69,8 @@ function main() {
     scope: null,
     stale: false, // the text being read changed on the page, or left it: reading paused, and starts again from the page
     heldBack: [], // a chat's last sentence left out as maybe still being written (text.js sentencesOf dropped)
+    ocrMode: false, // reading offline OCR text from a screen region or image (no DOM Ranges)
+    ocrBlocks: [], // recognised paragraphs, available to open in reader view
   };
   // The reading list as paragraphs (paragraphs.js), worked out again only when the list changes.
   let layoutCache = { sentences: null, paragraphs: [], offsets: [0] };
@@ -93,11 +97,20 @@ function main() {
   // download of it (google-docs.js), not from the page, which holds only Docs' menus and outline.
   // Nothing on the page can be marked as it's read.
   const docs = !kindle && !!googleDocAt(location.href);
-  // The sentences being read are the page's text, as Ranges that can be marked (not a Kindle page's
-  // pictures, nor a Google Doc's downloaded text).
-  const ranged = !kindle && !docs;
+  // Whether this page's own text has DOM Ranges (not Kindle, not Google Docs).
+  const pageRanged = !kindle && !docs;
+  // The sentences currently being read have DOM Ranges (false for Kindle, Google Docs, or OCR text).
+  const isRanged = () => pageRanged && !state.ocrMode;
   // The Google Doc (and its tab) the reading list came from (google-docs.js googleDocAt).
   let docsRead = null;
+  // Active screen-region drag overlay controller, and last right-clicked image for "Read text in image".
+  let overlayController = null;
+  let lastContextImage = null;
+  let lastOcrRetry = null;
+  document.addEventListener('contextmenu', (e) => {
+    const img = e.composedPath?.().find((node) => node?.tagName === 'IMG') || e.target?.closest?.('img') || null;
+    lastContextImage = img;
+  }, true);
 
   // Starts reading the page now showing, after a short pause so rapid page flips settle on the
   // last one. Resumes at the remembered sentence if it's the same page (e.g. after a resize).
@@ -128,7 +141,7 @@ function main() {
   // A contrast theme: Chrome paints every highlight in the system's colours, so the paragraph's
   // tint and the fading would look just like the sentence. They're left out while one is on.
   const forcedColours = globalThis.matchMedia?.(FORCED_COLOURS);
-  const reading = () => ranged && !!globalThis.CSS?.highlights?.has('ai-reader-sentence');
+  const reading = () => isRanged() && !!globalThis.CSS?.highlights?.has('ai-reader-sentence');
 
   function writeCss() {
     const css = pageCss(display, { fade: fade?.colours, words: showWords });
@@ -139,7 +152,7 @@ function main() {
     const before = display;
     display = displayOf(settings?.display);
     ui.setAccent(display.accent); // the player in Tellry's theme colour
-    const words = !!settings?.highlightWords && ranged;
+    const words = !!settings?.highlightWords && isRanged();
     if (!display.dim || before.dim !== display.dim) clearFade();
     if (!display.ruler) ruler?.hide();
     ruler?.style(display);
@@ -242,8 +255,8 @@ function main() {
   // reader may be looking: if it can be seen, nothing moves (follow-scroll.js).
   function highlight(i, { scroll = true, gentle = false } = {}) {
     const s = state.sentences[i];
-    if (kindle) return kindle.highlight(upcoming ? null : s);
-    if (!ranged || !s || !globalThis.CSS?.highlights) return;
+    if (kindle && !state.ocrMode) return kindle.highlight(upcoming ? null : s);
+    if (!isRanged() || !s || !globalThis.CSS?.highlights) return;
     if (!anchored(s)) {
       // Its Range may now cover other text: no marks rather than wrong ones (see checkMarks).
       CSS.highlights.delete('ai-reader-sentence');
@@ -403,8 +416,8 @@ function main() {
   // --- Reading list -----------------------------------------------------------------------------
 
   const pageLang = () => document.documentElement.lang || navigator.language || 'en';
-  // The language words are found in for word timings: Kindle pages are read as English (kindle.read).
-  const readingLang = () => (kindle ? 'en' : pageLang());
+  // The language words are found in for word timings: Kindle and offline OCR read English.
+  const readingLang = () => (kindle || state.ocrMode ? 'en' : pageLang());
 
   // The page's own text (reading-scope.js: a chat's messages, or the article), as the reading list.
   // On a chat, only the end of its last message is checked for a sentence still being written.
@@ -442,7 +455,7 @@ function main() {
   // Where reading starts on its own: the first sentence that can be seen (in the pane its text
   // scrolls in, on a chat), preferring one whose first line is in view to one cut off at the top.
   function firstVisibleSentence() {
-    if (!ranged) return 0; // a Google Doc: where its text is on the page can't be seen
+    if (!isRanged()) return 0; // a Google Doc or OCR text: where its text is on the page can't be seen
 
     const panes = new Map();
     const boxes = new Map();
@@ -461,7 +474,7 @@ function main() {
   }
 
   function selectionStart() {
-    if (!ranged) return -1;
+    if (!isRanged()) return -1;
     const sel = getSelection();
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return -1;
     const r = sel.getRangeAt(0);
@@ -492,7 +505,7 @@ function main() {
   function rememberPosition() {
     // On Kindle the page may already have turned under the old page's last sentence; the new
     // page's first sentence is saved when it starts.
-    if (!state.sentences[state.idx] || (kindle && upcoming) || state.selectionOnly) return;
+    if (!state.sentences[state.idx] || (kindle && upcoming) || state.selectionOnly || state.ocrMode) return;
     savePosition(chrome.storage.local, positionKey(), state.sentences, state.idx).catch(() => {});
   }
 
@@ -543,17 +556,17 @@ function main() {
     if (!connected()) return disconnected();
     if (state.preparing) return;
     holdLifeline();
-    if (kindle && i === state.sentences.length && i > 0 && state.settings?.autoTurnPages) return nextKindlePage();
+    if (kindle && !state.ocrMode && i === state.sentences.length && i > 0 && state.settings?.autoTurnPages) return nextKindlePage();
     // Reading on through a chat: what it says now after the sentence just read (refreshTail).
     if (!first && i > 0 && followsChat()) refreshTail(i - 1, { end: i >= state.sentences.length });
     if (i < 0 || i >= state.sentences.length) return finish();
     const quick = first || state.quick > 0;
     let end = chunkEnd(state.sentences, i, { first: quick, single: singleSentence(), limits: limits() });
     // A Google Doc's text is the tab's that was open when it was read.
-    if (docs && !docsStillOpen()) return docsMoved();
+    if (docs && !state.ocrMode && !docsStillOpen()) return docsMoved();
     state.idx = i;
     // The clip's text must still be on the page as it was found, or be found again (rebind.js).
-    if (ranged && !ensureBound(i, end)) return;
+    if (isRanged() && !ensureBound(i, end)) return;
     state.stale = false;
     voidDecision(); // reading moved on: a question about a backup no longer applies
     clearError();
@@ -756,11 +769,11 @@ function main() {
     absence = null;
   }
 
-  const followsChat = () => ranged && !!state.scope && !state.scope.selection && state.scope.chat;
+  const followsChat = () => isRanged() && !!state.scope && !state.scope.selection && state.scope.chat;
 
   function watchPage() {
     watchDocs();
-    const want = ranged && !!state.scope && typeof MutationObserver === 'function'
+    const want = isRanged() && !!state.scope && typeof MutationObserver === 'function'
       && (state.scope.site ? state.status !== 'idle' : state.status === 'paused');
     if (want && !observer) {
       observer = new MutationObserver(() => {
@@ -777,7 +790,7 @@ function main() {
   }
 
   function scheduleCheck() {
-    if (checkTimer || !ranged) return;
+    if (checkTimer || !isRanged()) return;
     checkTimer = setTimeout(checkMarks, CHECK_DELAY_MS);
   }
 
@@ -818,7 +831,7 @@ function main() {
   // Whether the clip being read (and the sentence marked) is still on the page where it was found.
   function checkMarks() {
     checkTimer = 0;
-    if (!ranged || state.status === 'idle' || state.preparing || state.stale || !state.chunk || !state.scope) return;
+    if (!isRanged() || state.status === 'idle' || state.preparing || state.stale || !state.chunk || !state.scope) return;
     const from = Math.min(state.chunk.start, state.idx);
     const to = Math.max(state.chunk.end, state.idx);
     if (intact(from, to)) {
@@ -1126,6 +1139,11 @@ function main() {
   // `selection`: read just this Range instead of the page.
   async function prepare({ selection = null } = {}) {
     preparation?.abort();
+    overlayController?.abort();
+    overlayController = null;
+    state.ocrMode = false;
+    state.ocrBlocks = [];
+    lastOcrRetry = null;
     const controller = new AbortController();
     preparation = controller;
     state.preparing = true;
@@ -1210,10 +1228,170 @@ function main() {
     if (resumed && i > 0) ui.setInfo('Resuming where you left off');
   }
 
+  // --- Offline OCR for a selected screen region or right-clicked image ---------------------------
+
+  async function runOcrCapture({ rect, kind = 'region', alreadyHidden = false }) {
+    if (!connected()) return disconnected();
+    cancelPick();
+    stop({ report: false });
+    const controller = new AbortController();
+    preparation = controller;
+    state.preparing = true;
+    state.ocrMode = true;
+    state.ocrBlocks = [];
+    state.sentences = [];
+    state.sourceInfo = '';
+    const statusLabel = kind === 'image' ? 'Recognising text in image…' : 'Recognising text in selection…';
+    const requestId = crypto.randomUUID();
+    let sent = false;
+    let capturedListener = null;
+    let abortListener = null;
+    reportStatus();
+    let startedPlayback = false;
+    try {
+      state.settings = await getSettings();
+      controller.signal.throwIfAborted();
+      state.rate = state.settings.rate;
+      const wasVisible = ui.visible;
+      ui.captureHidden(true);
+      ui.show();
+      ui.setInfo(statusLabel);
+      if (!alreadyHidden || wasVisible) await waitTwoFrames(window);
+      controller.signal.throwIfAborted();
+
+      capturedListener = (message) => {
+        if (message?.type === 'ocr-captured' && message.requestId === requestId) ui.captureHidden(false);
+      };
+      abortListener = () => {
+        ui.captureHidden(false);
+        if (sent) send({ type: 'ocr-cancel', requestId });
+      };
+      chrome.runtime.onMessage.addListener(capturedListener);
+      controller.signal.addEventListener('abort', abortListener, { once: true });
+
+      sent = true;
+      const result = await send({
+        type: 'ocr-capture-region',
+        requestId,
+        rect,
+        viewport: { width: innerWidth, height: innerHeight },
+      });
+      controller.signal.throwIfAborted();
+      ui.captureHidden(false);
+      if (result?.error) {
+        fail(result.error, { code: result.code === 'disconnected' ? 'disconnected' : 'ocr' });
+        return false;
+      }
+      const { blocks, sentences } = ocrResultToSentences(result, { lang: 'en' });
+      if (!sentences.length) {
+        fail(
+          kind === 'image'
+            ? 'No readable text found in this image.'
+            : 'No readable text found in the selected region. Try selecting a clearer area with larger text.',
+          { code: 'no-text' },
+        );
+        return false;
+      }
+      state.sentences = sentences;
+      state.ocrBlocks = blocks;
+      state.scope = null;
+      state.heldBack = [];
+      state.selectionOnly = false;
+      state.sourceInfo = kind === 'image' ? 'Image: local OCR' : 'Screen selection: local OCR';
+      if (preparation === controller) {
+        state.preparing = false;
+        preparation = null;
+      }
+      startedPlayback = true;
+      ui.show();
+      ui.setInfo('');
+      play(0);
+      ui.showNotice({
+        title: state.sourceInfo,
+        body: 'Recognised offline on this computer. You can also open the text in reader view.',
+        actions: [{ action: 'open-ocr-reader', label: 'Open in reader view' }],
+        dismissible: true,
+      });
+      return true;
+    } catch (error) {
+      if (controller.signal.aborted) return false;
+      fail(error?.message || 'Offline OCR failed.', { code: 'ocr' });
+      return false;
+    } finally {
+      if (capturedListener) chrome.runtime.onMessage.removeListener(capturedListener);
+      if (abortListener) controller.signal.removeEventListener('abort', abortListener);
+      ui.captureHidden(false);
+      if (preparation === controller) {
+        state.preparing = false;
+        preparation = null;
+        ui.render();
+        if (!startedPlayback) reportStatus();
+      }
+    }
+  }
+
+  async function startRegionOcr() {
+    if (!connected()) return disconnected();
+    cancelPick();
+    overlayController?.abort();
+    const controller = new AbortController();
+    overlayController = controller;
+    lastOcrRetry = () => startRegionOcr();
+    const wasVisible = ui.visible;
+    if (wasVisible) ui.captureHidden(true);
+    let rect = null;
+    try {
+      rect = await selectScreenRegion({ doc: document, win: window, signal: controller.signal });
+    } finally {
+      if (overlayController === controller) overlayController = null;
+    }
+    if (!rect) {
+      if (wasVisible) ui.captureHidden(false);
+      return;
+    }
+    await runOcrCapture({ rect, kind: 'region', alreadyHidden: true });
+  }
+
+  async function startImageOcr(srcUrl = '') {
+    if (!connected()) return disconnected();
+    cancelPick();
+    overlayController?.abort();
+    overlayController = null;
+    lastOcrRetry = () => startImageOcr(srcUrl);
+    const img = findTargetImage(document, {
+      srcUrl,
+      lastImage: lastContextImage,
+      viewport: { width: innerWidth, height: innerHeight },
+    });
+    if (!img) {
+      state.ocrMode = true;
+      ui.show();
+      showProblem("Tellry couldn't find that image on the page. Right-click directly on the image and try again.", { code: 'no-text' });
+      return;
+    }
+    const rect = await visibleImageRect(img, window);
+    if (!rect) {
+      state.ocrMode = true;
+      ui.show();
+      showProblem("That image isn't visible on the page. Scroll it into view and try again.", { code: 'no-text' });
+      return;
+    }
+    await runOcrCapture({ rect, kind: 'image' });
+  }
+
+  function openOcrInReader() {
+    if (!state.ocrBlocks.length) return;
+    send({
+      type: 'open-ocr-reader',
+      title: document.title || 'Recognised text',
+      blocks: state.ocrBlocks.map((text) => ({ kind: 'p', text })),
+    });
+  }
+
   // Reads the selected text and stops at its end.
   async function readSelection() {
     if (!connected()) return disconnected();
-    const selection = ranged ? selectedRange() : null;
+    const selection = pageRanged ? selectedRange() : null;
     if (!selection) {
       ui.show();
       showProblem(kindle ? "Kindle Cloud Reader pages can't be read by selection."
@@ -1228,6 +1406,8 @@ function main() {
   function stop({ report = true } = {}) {
     clearTimeout(newPageTimer);
     newPageTimer = null;
+    overlayController?.abort();
+    overlayController = null;
     preparation?.abort();
     upcoming?.controller.abort();
     upcoming = null;
@@ -1240,8 +1420,11 @@ function main() {
     voidDecision();
     ui.clearNotice(); // a note about a backup was about this reading
     if (!kindle || state.status !== 'idle') send({ type: 'stop' });
-    // Read again when reading starts again: a Kindle page may have turned, a Google Doc been edited.
-    if (!ranged) state.sentences = [];
+    // Read again when reading starts again: a Kindle page may have turned, a Google Doc been edited, or OCR finished.
+    if (!isRanged()) {
+      state.sentences = [];
+      state.ocrBlocks = [];
+    }
     setStatus('idle', { report });
     clearHighlight();
   }
@@ -1249,10 +1432,11 @@ function main() {
   function finish() {
     // Read to the end: the reading queue, if this page is its entry, moves on to the next. Before
     // stopping, so the queue hears "finished" before "idle" (which would pause it).
-    send({ type: 'reader-finished', outcome: 'finished', selection: state.selectionOnly });
+    send({ type: 'reader-finished', outcome: 'finished', selection: state.selectionOnly || state.ocrMode });
+    const wasOcr = state.ocrMode;
     stop();
     state.idx = 0;
-    if (!state.selectionOnly) forgetPosition(); // read to the end: next time starts afresh
+    if (!state.selectionOnly && !wasOcr) forgetPosition(); // read to the end: next time starts afresh
     ui.setInfo('Finished');
   }
 
@@ -1336,9 +1520,9 @@ function main() {
     if (state.picking) return cancelPick();
     // Keep the current reading list while reading so the position stays valid.
     if (state.status === 'idle' && !(await prepare())) return;
-    if (docs) {
-      // Where a Google Doc's sentences are on the page can't be seen: its paragraphs are on the
-      // player's position bar instead, ready to start from.
+    if (docs || state.ocrMode) {
+      // Where a Google Doc's or OCR text's sentences are on the page can't be seen: its paragraphs
+      // are on the player's position bar instead, ready to start from.
       ui.show();
       ui.setInfo(DOCS_PICK);
       return;
@@ -1362,8 +1546,8 @@ function main() {
   }
 
   function sentenceAtPoint(x, y) {
-    if (kindle) return visualSentenceAt(state.sentences, x, y);
-    if (docs) return -1;
+    if (kindle && !state.ocrMode) return visualSentenceAt(state.sentences, x, y);
+    if (!isRanged()) return -1;
     const pos = document.caretPositionFromPoint?.(x, y);
     let node = pos?.offsetNode;
     let offset = pos?.offset;
@@ -1488,7 +1672,9 @@ function main() {
   const controls = {
     toggle, next, prev,
     pick: startPick,
-    stop: () => { cancelPick(); stop(); ui.hide(); },
+    stop: () => { cancelPick(); state.ocrMode = false; lastOcrRetry = null; stop(); ui.hide(); },
+    'ocr-region': () => { startRegionOcr(); },
+    'ocr-image': (msg) => { startImageOcr(msg?.srcUrl || ''); },
     'from-selection': () => {
       if (docs) return readSelection(); // says why there's no selection to read from
       stop();
@@ -1524,7 +1710,7 @@ function main() {
       // The reading queue checks the tab still shows its page. Whether text is selected is for the
       // popup's "Read selection" where it can't look itself (Tellry's reader page), and whether this
       // is a PDF in Chrome's viewer (read in reader view instead).
-      const selected = ranged ? selectedRange()?.toString().trim() ?? '' : '';
+      const selected = pageRanged ? selectedRange()?.toString().trim() ?? '' : '';
       sendResponse({ pong: true, url: location.href, selection: !!selected, words: selected ? selected.split(/\s+/).length : 0, pdf: isPdf() });
       return;
     }
@@ -1589,7 +1775,7 @@ function main() {
         followWords(msg.time);
         followProgress(msg.time, msg.duration);
         runWordClock();
-        if (ranged && !anchored(state.sentences[state.idx])) scheduleCheck(); // the page drew it again
+        if (isRanged() && !anchored(state.sentences[state.idx])) scheduleCheck(); // the page drew it again
         break;
       case 'levels':
         ui.setLevels(msg.levels);
@@ -1603,7 +1789,7 @@ function main() {
       case 'word':
         state.word = { start: msg.start, end: msg.end };
         systemWord(msg.start, msg.end);
-        if (ranged && !anchored(state.sentences[state.idx])) scheduleCheck();
+        if (isRanged() && !anchored(state.sentences[state.idx])) scheduleCheck();
         break;
       case 'buffer':
         ui.setBuffer(msg);
@@ -1676,6 +1862,8 @@ function main() {
   document.querySelectorAll('#ai-reader-host').forEach((old) => old.remove()); // older versions
   document.addEventListener('narro-replaced', () => {
     cancelPick();
+    state.ocrMode = false;
+    lastOcrRetry = null;
     stop({ report: false });
     ui.hide();
   });
@@ -1686,7 +1874,7 @@ function main() {
     onToggle: toggle,
     onPrev: prev,
     onNext: next,
-    onClose: () => { cancelPick(); stop(); ui.hide(); },
+    onClose: () => { cancelPick(); state.ocrMode = false; lastOcrRetry = null; stop(); ui.hide(); },
     onPick: startPick,
     onSlower: () => setRate(state.rate - 0.1),
     onFaster: () => setRate(state.rate + 0.1),
@@ -1696,8 +1884,9 @@ function main() {
     onFallbackChoice: answerBackup,
     onStayWithBackup: stayWithBackup,
     onMainVoice: useMainVoice,
-    // Try again from the sentence that failed (a Kindle page is recognised again).
-    onRetry: () => (state.sentences.length ? play(state.idx) : start()),
+    onOpenOcrReader: openOcrInReader,
+    // Try again from the sentence that failed (a Kindle page or OCR capture is recognised again).
+    onRetry: () => (state.sentences.length ? play(state.idx) : state.ocrMode && lastOcrRetry ? lastOcrRetry() : start()),
     onSeekParagraph: seekParagraph,
     onFreeVoice: useFreeVoice,
     getState: () => state,
@@ -1714,7 +1903,7 @@ function main() {
         voice: s[engine]?.voice,
         category: state.error?.category,
         status: state.error?.status,
-        source: kindle ? 'kindle' : docs ? 'google-docs' : state.selectionOnly ? 'selection' : 'page',
+        source: kindle ? 'kindle' : docs ? 'google-docs' : state.ocrMode ? 'ocr' : state.selectionOnly ? 'selection' : 'page',
         online: navigator.onLine,
         date: new Date(),
       }, { knownModels: KNOWN_MODELS, knownVoices: KNOWN_VOICES }));

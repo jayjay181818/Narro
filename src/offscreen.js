@@ -3,6 +3,7 @@ import { synthesize, cacheKey, providerWordTimings, clipAlignment, cancelLocalSp
 import { previewText, previewKey, safeSampleUrl } from './previews.js';
 import { failureReason } from './fallback.js';
 import { recognizeKindle, cancelKindle } from './kindle-ocr.js';
+import { recognizeOcrImage, cancelOcr } from './ocr-engine.js';
 import { LEVEL_BANDS, bandLevels, quietestTime } from './levels.js';
 import { errorCode, httpStatus } from './diagnostics.js';
 import { synthesizeCounted, wavDurationMs, estimateMs, playedMilliseconds, newRecordId, usageModel } from './usage.js';
@@ -679,6 +680,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       break;
     case 'kindle-extract':
       recognizeKindle(msg).then(sendResponse, (error) => sendResponse({ error: error.message }));
+      return true;
+    case 'ocr-cancel':
+      cancelOcr(msg);
+      break;
+    case 'ocr-image':
+      recognizeOcrImage(msg).then(sendResponse, (error) => sendResponse({ error: error.message }));
       return true;
     case 'speak':
       speak(msg);

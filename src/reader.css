@@ -221,8 +221,8 @@ html { background: var(--reader-paper, var(--bg)); }
   flex: 1; min-width: 0; min-height: 34px; padding: 6px 10px; font: inherit; color: var(--fg);
   background: var(--bg); border: 1px solid var(--border-strong); border-radius: 8px;
 }
-.pdf-access { display: grid; gap: 10px; justify-items: start; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border-strong); }
-.pdf-access p { margin: 0; }
+.pdf-access, .pdf-ocr { display: grid; gap: 10px; justify-items: start; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border-strong); }
+.pdf-access p, .pdf-ocr p { margin: 0; }
 .pdf-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .pdf-progress progress { flex: 1 1 160px; accent-color: var(--accent); }
 .pdf-progress span { color: var(--muted); font-variant-numeric: tabular-nums; }

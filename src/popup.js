@@ -396,6 +396,25 @@ function setUpPageTools() {
     await Promise.resolve(chrome.tabs.create({ url: `${READER_PAGE}?pdf`, index })).catch(() => {});
     window.close();
   });
+  // Drag-to-select screenshot OCR on the active tab (runs locally via bundled Tesseract.js).
+  const ocrRegion = $('#ocr-region');
+  ocrRegion.disabled = !canRead(activeTab);
+  ocrRegion.title = ocrRegion.disabled
+    ? "Chrome doesn't let extensions read this page."
+    : 'Drag to select an area on this page and read its text aloud offline';
+  ocrRegion.addEventListener('click', async () => {
+    ocrRegion.disabled = true;
+    setStatus('Select a region on the page…');
+    const result = await chrome.runtime.sendMessage({ type: 'start-ocr-region', tabId: activeTab.id }).catch((error) => ({ error: error.message }));
+    ocrRegion.disabled = false;
+    if (result?.ok) {
+      setStatus('');
+      window.close();
+    } else {
+      const blocked = /cannot access|cannot be scripted|extensions gallery/i.test(result?.error ?? '');
+      setStatus(blocked ? "Chrome doesn't let extensions read this page." : result?.error ?? "Tellry couldn't start screen region OCR on this page.", true);
+    }
+  });
 }
 
 // A newer release (update-check.js): a line under the footer, drawn from what's stored before the

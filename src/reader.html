@@ -17,6 +17,7 @@
     <span class="reader-source" id="reader-source"></span>
     <span class="reader-actions">
       <button type="button" class="secondary" id="reader-original" hidden>Original page</button>
+      <button type="button" class="secondary" id="reader-ocr" hidden>Run offline OCR</button>
       <button type="button" class="secondary" id="reader-another" hidden>Open another PDF</button>
       <details class="reader-options" id="reader-options">
         <summary class="secondary">Text</summary>
@@ -81,6 +82,10 @@
     <div class="pdf-access" id="pdf-access" hidden>
       <p id="pdf-access-text"></p>
       <button type="button" class="primary" id="pdf-allow">Allow access</button>
+    </div>
+    <div class="pdf-ocr" id="pdf-ocr" hidden>
+      <p id="pdf-ocr-text">This PDF has no extractable text layer. Tellry can recognise its text offline on this computer.</p>
+      <button type="button" class="primary" id="pdf-run-ocr">Run offline OCR</button>
     </div>
     <div class="pdf-progress" id="pdf-progress" hidden>
       <progress aria-labelledby="pdf-progress-text"></progress>

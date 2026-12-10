@@ -14,6 +14,7 @@ import { planFallback, decideFallback, activeBackup, backToMain, consentFacts, c
 import MODELS from './models.json' with { type: 'json' };
 import { requestVoicePicker } from './voice-picker-request.js';
 import { captureKindle } from './kindle-capture.js';
+import { captureOcrRegion } from './ocr-capture.js';
 import { isKindleUrl } from './kindle-data.js';
 import { recordUsage, newRecordId, loadUsage, USAGE_LOCK } from './usage.js';
 import { pricing, budgetStatus, budgetOn, admit, budgetNotice, requiresBudgetCheck, stopsAtLimit, budgetSettings } from './spending.js';
@@ -33,6 +34,7 @@ import { isPdfUrl } from './pdf-text.js';
 
 let creatingOffscreen = null;
 const kindleRequests = new Map();
+const ocrRequests = new Map();
 
 // Keys in chrome.storage.session are for Tellry's pages and this worker only (Chrome's default); make
 // sure nothing has opened them to content scripts. Then move any keys an older Tellry left in the
@@ -89,7 +91,7 @@ async function ensureOffscreen() {
   const contexts = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
   if (contexts.length) return;
   creatingOffscreen ??= chrome.offscreen
-    .createDocument({ url: 'offscreen.html', reasons: ['AUDIO_PLAYBACK', 'WORKERS'], justification: 'Play synthesized speech; run local Kokoro and Kindle OCR workers; process Kindle page images' })
+    .createDocument({ url: 'offscreen.html', reasons: ['AUDIO_PLAYBACK', 'WORKERS'], justification: 'Play synthesized speech; run local Kokoro and offline OCR workers; process page images' })
     .finally(() => (creatingOffscreen = null));
   await creatingOffscreen;
 }
@@ -297,6 +299,12 @@ async function remoteControl(msg) {
 chrome.tabs.onRemoved.addListener((tabId) => {
   clearReaderState(tabId);
   queue.tabRemoved(tabId).catch(queueFailed);
+  for (const [key, request] of ocrRequests) {
+    if (request.tabId !== tabId) continue;
+    request.cancelled = true;
+    toOffscreen({ cmd: 'ocr-cancel', tabId, requestId: request.requestId }, { create: false }).catch(() => {});
+    ocrRequests.delete(key);
+  }
 });
 
 // The reading page holds a port open while reading. Chrome closes it when the page is refreshed,
@@ -676,6 +684,71 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     startReading(msg.tabId, msg.mode).then(sendResponse, (e) => sendResponse({ error: e.message }));
     return true;
   }
+  // The popup's "Read screen region (OCR)" button: Tellry's own pages only.
+  if (msg.type === 'start-ocr-region' && isNarroPage(sender)) {
+    startRegionOcr(msg.tabId).then(sendResponse, (e) => sendResponse({ error: e.message }));
+    return true;
+  }
+  // Rendered PDF page images from Tellry's reader view for offline OCR (pdf-ocr.js).
+  if (msg.type === 'ocr-page-image' && isNarroPage(sender)) {
+    if (typeof msg.requestId !== 'string' || !msg.requestId || msg.requestId.length > 80 || typeof msg.dataUrl !== 'string') {
+      sendResponse({ error: 'Invalid OCR page request.' });
+      return;
+    }
+    const tabId = sender.tab?.id ?? null;
+    const key = `${tabId ?? 'page'}:${msg.requestId}`;
+    const request = { cancelled: false, tabId, requestId: msg.requestId };
+    ocrRequests.set(key, request);
+    Promise.resolve().then(async () => {
+      if (request.cancelled) throw new Error('OCR cancelled.');
+      await ensureOffscreen();
+      if (request.cancelled) throw new Error('OCR cancelled.');
+      return sendOffscreen({ cmd: 'ocr-image', dataUrl: msg.dataUrl, tabId, requestId: msg.requestId });
+    }).then(sendResponse, (error) => sendResponse({ error: error.message })).finally(() => ocrRequests.delete(key));
+    return true;
+  }
+  // Screen-region and image OCR from a tab's top frame (ocr-overlay.js -> content.js).
+  if (msg.type === 'ocr-capture-region') {
+    if (!sender.tab || sender.frameId !== 0 || typeof msg.requestId !== 'string' || !msg.requestId || msg.requestId.length > 80) {
+      sendResponse({ error: 'Invalid screen region OCR request.' });
+      return;
+    }
+    const tabId = sender.tab.id;
+    const key = `${tabId}:${msg.requestId}`;
+    const request = { cancelled: false, tabId, requestId: msg.requestId };
+    ocrRequests.set(key, request);
+    captureOcrRegion(msg, sender).then(async (capture) => {
+      await toTab(tabId, { type: 'ocr-captured', requestId: msg.requestId });
+      if (request.cancelled) throw new Error('OCR cancelled.');
+      await ensureOffscreen();
+      if (request.cancelled) throw new Error('OCR cancelled.');
+      return sendOffscreen({
+        cmd: 'ocr-image',
+        dataUrl: capture.screenshot,
+        crop: capture.crop,
+        viewport: capture.viewport,
+        tabId,
+        requestId: msg.requestId,
+      });
+    }).then(sendResponse, (error) => sendResponse({ error: error.message })).finally(() => ocrRequests.delete(key));
+    return true;
+  }
+  if (msg.type === 'ocr-cancel') {
+    if ((!isNarroPage(sender) && (!sender.tab || sender.frameId !== 0)) || typeof msg.requestId !== 'string' || !msg.requestId || msg.requestId.length > 80) return;
+    const tabId = sender.tab?.id ?? null;
+    const key = `${tabId ?? 'page'}:${msg.requestId}`;
+    const request = ocrRequests.get(key);
+    if (request) request.cancelled = true;
+    toOffscreen({ cmd: 'ocr-cancel', tabId, requestId: msg.requestId }, { create: false })
+      .then((result) => sendResponse(result ?? { ok: true }), (error) => sendResponse({ error: error.message }));
+    return true;
+  }
+  // Open OCR text recognised on a tab in Tellry's reader view (sanitized through readerDocOf).
+  if (msg.type === 'open-ocr-reader') {
+    if (!sender.tab || sender.frameId !== 0 || !Array.isArray(msg.blocks)) return;
+    openOcrReader(sender.tab, sender.url, msg).then(sendResponse, (error) => sendResponse({ error: error.message }));
+    return true;
+  }
   if (msg.type === 'kindle-extract') {
     if (!sender.tab || sender.frameId !== 0 || !isKindleUrl(sender.url) || typeof msg.requestId !== 'string' || msg.requestId.length > 80) {
       sendResponse({ error: 'Invalid Kindle extraction request.' });
@@ -827,6 +900,39 @@ async function startReading(tabId, mode = 'toggle') {
   const page = await ensureContent(tabId);
   if (page?.pdf && tab) return openPdfReader(tab, page.url, { read: mode });
   return chrome.tabs.sendMessage(tabId, { type: 'control', action: mode });
+}
+
+async function startRegionOcr(tabId) {
+  if (!Number.isInteger(tabId)) return { error: 'No active tab.' };
+  await ensureContent(tabId);
+  return chrome.tabs.sendMessage(tabId, { type: 'control', action: 'ocr-region' });
+}
+
+async function startImageOcr(tabId, srcUrl) {
+  if (!Number.isInteger(tabId)) return { error: 'No active tab.' };
+  await ensureContent(tabId);
+  return chrome.tabs.sendMessage(tabId, { type: 'control', action: 'ocr-image', srcUrl: typeof srcUrl === 'string' ? srcUrl : '' });
+}
+
+async function openOcrReader(tab, senderUrl, { title = '', blocks = [] } = {}) {
+  const uniqueUrl = `https://ocr.tellry.local/${crypto.randomUUID()}`;
+  const id = await readerDocId(uniqueUrl);
+  const doc = readerDocOf({
+    id,
+    url: senderUrl || tab?.url || '',
+    title: typeof title === 'string' && title.trim() ? title : (tab?.title || 'Recognised text'),
+    lang: 'en',
+    blocks,
+  });
+  if (!doc) return { code: 'no-text' };
+  const kept = await keepReaderDoc(doc);
+  if (!kept.ok) return kept;
+  const createProps = { url: `${READER_PAGE}?doc=${id}` };
+  if (Number.isInteger(tab?.index)) createProps.index = tab.index + 1;
+  if (Number.isInteger(tab?.id)) createProps.openerTabId = tab.id;
+  if (Number.isInteger(tab?.windowId)) createProps.windowId = tab.windowId;
+  await chrome.tabs.create(createProps);
+  return { ok: true };
 }
 
 // --- Reader view --------------------------------------------------------------------------------
@@ -1123,6 +1229,8 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({ id: 'read-from-here', title: 'Read aloud from here', contexts: ['selection'] });
   chrome.contextMenus.create({ id: 'pick-start', title: 'Choose where to start reading…', contexts: ['page'] });
   chrome.contextMenus.create({ id: 'open-reader', title: 'Open in reader view', contexts: ['page'] });
+  chrome.contextMenus.create({ id: 'read-screen-region', title: 'Read screen region (OCR)', contexts: ['page'] });
+  chrome.contextMenus.create({ id: 'read-image', title: 'Read text in image', contexts: ['image'] });
   chrome.contextMenus.create({
     id: 'open-pdf-link', title: 'Open PDF in Tellry', contexts: ['link'],
     targetUrlPatterns: ['*://*/*.pdf', '*://*/*.PDF', '*://*/*.pdf?*', '*://*/*.PDF?*'],
@@ -1136,6 +1244,14 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (tab?.id == null) return;
   if (info.menuItemId === 'open-reader') {
     openReaderFromMenu(tab).catch(() => {});
+    return;
+  }
+  if (info.menuItemId === 'read-image') {
+    startImageOcr(tab.id, info.srcUrl).catch(() => {});
+    return;
+  }
+  if (info.menuItemId === 'read-screen-region') {
+    startRegionOcr(tab.id).catch(() => {});
     return;
   }
   if (info.menuItemId === 'open-pdf-link') {

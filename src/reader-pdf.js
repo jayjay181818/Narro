@@ -70,7 +70,8 @@ export function pdfProblem(result) {
     case 'too-large': return `${result.error || 'The PDF is too large.'} Tellry can't open PDFs that large.`;
     case 'invalid': return "This file can't be opened as a PDF. It may be damaged, not finished downloading, or not a PDF.";
     case 'password': return "This PDF is locked with a password, and Tellry can't open locked PDFs yet.";
-    case 'no-text': return "This PDF has no text Tellry can read: its pages are probably scanned pictures of text, which Tellry can't read.";
+    case 'no-text': return "This PDF has no text Tellry can read: its pages are probably scanned pictures of text. You can run offline OCR to recognise it on this computer.";
+    case 'ocr-no-text': return "Offline OCR couldn't find any readable text in this PDF.";
     case 'cancelled': return 'Stopped.';
     default: return `This PDF couldn't be opened${result?.error ? `: ${result.error}` : '.'}`;
   }
@@ -85,7 +86,17 @@ export function pdfProblem(result) {
  * reads this page. Resolves once the first PDF given is shown ('shown') or has failed (its problem's
  * code, once said).
  */
-export function setUpPdf({ url = '', file = '', read = '' } = {}, { show, say, loading, startReading, send = (msg) => chrome.runtime.sendMessage(msg) }) {
+export function setUpPdf(
+  { url = '', file = '', read = '' } = {},
+  {
+    show,
+    say,
+    loading,
+    startReading,
+    send = (msg) => chrome.runtime.sendMessage(msg),
+    loadPdfOcr = () => import(chrome.runtime.getURL('pdf-ocr.js')),
+  },
+) {
   const $ = (selector) => document.querySelector(selector);
   const panel = $('#reader-pdf');
   const fileInput = $('#pdf-file');
@@ -93,12 +104,18 @@ export function setUpPdf({ url = '', file = '', read = '' } = {}, { show, say, l
   const urlInput = $('#pdf-url');
   const access = $('#pdf-access');
   const allow = $('#pdf-allow');
+  const ocrBox = $('#pdf-ocr');
+  const runOcrButton = $('#pdf-run-ocr');
+  const barOcrButton = $('#reader-ocr');
   const progress = $('#pdf-progress');
+  const progressBar = progress?.querySelector('progress');
   const progressText = $('#pdf-progress-text');
 
   let requestId = '';
   let wanted = ''; // an address waiting for access to its site, or 'file-access' for Chrome's switch
   let readMode = ['toggle', 'pick'].includes(read) ? read : '';
+  let ocrTarget = null; // { kind: 'file' | 'url', file?, url?, title, shownUrl, source }
+  let ocrController = null;
 
   panel.hidden = false;
   const idle = (message) => {
@@ -112,7 +129,11 @@ export function setUpPdf({ url = '', file = '', read = '' } = {}, { show, say, l
     cancel();
     requestId = crypto.randomUUID();
     access.hidden = true;
+    if (ocrBox) ocrBox.hidden = true;
+    if (barOcrButton) barOcrButton.hidden = true;
     progress.hidden = false;
+    progressBar?.removeAttribute('value');
+    progressBar?.removeAttribute('max');
     progressText.textContent = text;
     loading(true);
     say('');
@@ -121,30 +142,102 @@ export function setUpPdf({ url = '', file = '', read = '' } = {}, { show, say, l
   function cancel() {
     if (requestId) send({ type: 'pdf-cancel', requestId }).catch(() => {});
     requestId = '';
+    if (ocrController) {
+      ocrController.abort();
+      ocrController = null;
+    }
   }
 
   // The offscreen document reads it. Resolves 'shown', 'replaced' (cancelled, or another PDF asked
   // for since: its answer is dropped) or the problem's code, once it's said.
-  async function readFrom(address, { title, url: shownUrl = '', source = '' }) {
+  async function readFrom(address, { title, url: shownUrl = '', source = '', file: chosenFile = null }) {
     const id = busy('Reading the PDF…');
+    ocrTarget = chosenFile
+      ? { kind: 'file', file: chosenFile, title, shownUrl, source }
+      : { kind: 'url', url: address, title, shownUrl, source };
     const result = await send({ type: 'pdf-read', url: address, requestId: id }).catch((error) => ({ error: error.message }));
     if (requestId !== id) return 'replaced';
     if (!result || result.error) {
       problem(result ?? {});
+      if (result?.code === 'no-text' && ocrBox && ocrTarget) ocrBox.hidden = false;
       return result?.code ?? 'failed';
     }
     const { blocks, truncated } = pdfBlocks(result);
     if (!blocks.length) {
       problem({ code: 'no-text' });
+      if (ocrBox && ocrTarget) ocrBox.hidden = false;
       return 'no-text';
     }
     // The text first, then done loading: reading waiting for it starts on the text.
     await show({ title, blocks, truncated, url: shownUrl }, { source });
     panel.hidden = true;
-    idle();
+    if (ocrBox) ocrBox.hidden = true;
+    if (result.mostlyImages && barOcrButton) {
+      barOcrButton.hidden = false;
+      idle(truncated ? undefined : 'Most pages in this PDF appear to be scanned images. Use Run offline OCR to recognise every page on this computer.');
+    } else {
+      if (barOcrButton) barOcrButton.hidden = true;
+      idle();
+    }
     if (readMode) startReading(readMode);
     readMode = '';
     return 'shown';
+  }
+
+  async function runOcr() {
+    const target = ocrTarget;
+    if (!target) return '';
+    cancel();
+    const controller = new AbortController();
+    ocrController = controller;
+    panel.hidden = false;
+    access.hidden = true;
+    if (ocrBox) ocrBox.hidden = true;
+    if (barOcrButton) barOcrButton.hidden = true;
+    progress.hidden = false;
+    progressBar?.removeAttribute('value');
+    progressBar?.removeAttribute('max');
+    progressText.textContent = 'Preparing offline OCR…';
+    loading(true);
+    say('');
+    try {
+      const { ocrPdfPages } = await loadPdfOcr();
+      if (controller.signal.aborted || ocrController !== controller) return 'cancelled';
+      const sourceData = target.kind === 'file' ? new Uint8Array(await target.file.arrayBuffer()) : target.url;
+      const base = typeof chrome?.runtime?.getURL === 'function' ? chrome.runtime.getURL('pdf/') : undefined;
+      const result = await ocrPdfPages(sourceData, {
+        signal: controller.signal,
+        base,
+        send,
+        onProgress: ({ page, total, text }) => {
+          if (ocrController !== controller) return;
+          if (progressBar) {
+            progressBar.max = total;
+            progressBar.value = page;
+          }
+          progressText.textContent = text;
+        },
+      });
+      if (ocrController !== controller) return 'replaced';
+      await show({ title: target.title, blocks: result.blocks, truncated: result.truncated, url: target.shownUrl }, { source: target.source });
+      panel.hidden = true;
+      ocrController = null;
+      idle();
+      if (readMode) startReading(readMode);
+      readMode = '';
+      return 'shown';
+    } catch (error) {
+      if (ocrController !== controller) return 'replaced';
+      ocrController = null;
+      if (controller.signal.aborted || error?.code === 'cancelled') {
+        idle(pdfProblem({ code: 'cancelled' }));
+        if (ocrBox) ocrBox.hidden = false;
+        return 'cancelled';
+      }
+      problem(error?.code ? error : { error: error?.message });
+      if (ocrBox) ocrBox.hidden = false;
+      return error?.code ?? 'failed';
+    }
   }
 
   async function openFile(chosen) {
@@ -152,7 +245,7 @@ export function setUpPdf({ url = '', file = '', read = '' } = {}, { show, say, l
     history.replaceState(null, '', `?pdf-file=${encodeURIComponent(name)}`);
     const address = URL.createObjectURL(chosen);
     try {
-      return await readFrom(address, { title: name.replace(/\.pdf$/i, ''), source: name });
+      return await readFrom(address, { title: name.replace(/\.pdf$/i, ''), source: name, file: chosen });
     } finally {
       URL.revokeObjectURL(address);
     }
@@ -244,9 +337,17 @@ export function setUpPdf({ url = '', file = '', read = '' } = {}, { show, say, l
       return attempt(openAddress(address));
     }, (error) => problem({ error: error.message }));
   });
+  runOcrButton?.addEventListener('click', () => {
+    attempt(runOcr());
+  });
+  barOcrButton?.addEventListener('click', () => {
+    attempt(runOcr());
+  });
   $('#pdf-cancel').addEventListener('click', () => {
+    const wasOcr = !!ocrController;
     cancel();
     idle(pdfProblem({ code: 'cancelled' }));
+    if (wasOcr && ocrBox && ocrTarget) ocrBox.hidden = false;
   });
   addEventListener('pagehide', cancel);
 
