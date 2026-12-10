@@ -6,6 +6,7 @@
 import { getSettings, updateSettings } from './settings.js';
 import { displayOf, readerOf, readerStyle, READER_LETTERS, READER_SIZE, READER_SPACING } from './reading-display.js';
 import { READER_DOC_PREFIX, isReaderDocId, readerDocId, readerDocOf, renderDoc } from './reader-doc.js';
+import { isOpenerSearch, parseOpenerParams } from './reader-files.js';
 import { setUpPdf } from './reader-pdf.js';
 import { READER_STATE_KEY } from './reader-state.js';
 import { followAccent } from './accent.js';
@@ -159,20 +160,21 @@ async function load() {
   const params = new URLSearchParams(location.search);
   const problem = params.get('problem');
   if (problem && Object.hasOwn(PROBLEMS, problem)) return say(PROBLEMS[problem]);
-  // A PDF: opened in this page (reader-pdf.js).
-  if (pdfPage) {
-    // Once a PDF is shown, the picker makes way for it: this brings it back, in a fresh page.
+  // A file, PDF, or pasted text: opened in this page (reader-pdf.js, reader-files.js).
+  if (openerPage) {
+    const opener = parseOpenerParams(location.search);
+    // Once a document is shown, the picker makes way for it: this brings it back, in a fresh page.
     const another = $('#reader-another');
-    another.onclick = () => { location.href = 'reader.html?pdf'; };
-    return setUpPdf({ url: params.get('pdf') ?? '', file: params.get('pdf-file') ?? '', read: params.get('read') ?? '' }, {
+    another.onclick = () => { location.href = opener.mode === 'open' ? 'reader.html?open' : 'reader.html?pdf'; };
+    return setUpPdf(opener, {
       say,
       loading,
       startReading,
-      show: async (opened, { source }) => {
+      show: async (opened, { source = '', heading = false } = {}) => {
         const id = await readerDocId(opened.url || `${location.origin}${location.pathname}${location.search}`);
         const doc = readerDocOf({ ...opened, id });
         if (!doc) throw new Error("its text couldn't be shown");
-        await show(doc, { source, heading: false });
+        await show(doc, { source, heading });
         another.hidden = false;
       },
     });
@@ -186,11 +188,11 @@ async function load() {
   await show(doc);
 }
 
-// (While a PDF is being read, the page waits for it: reader-pdf.js says when it's done, as a
-// second PDF asked for meanwhile may still be on its way.)
-const pdfPage = /[?&]pdf(-file)?(=|&|$)/.test(location.search);
+// (While a file or PDF is being read, the page waits for it: reader-pdf.js says when it's done, as
+// another file asked for meanwhile may still be on its way.)
+const openerPage = isOpenerSearch(location.search);
 load().then(() => {
-  if (!pdfPage) loading(false);
+  if (!openerPage) loading(false);
 }, (error) => {
   say(`This page couldn't be shown: ${error.message}`);
   loading(false);

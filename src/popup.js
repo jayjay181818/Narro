@@ -396,6 +396,16 @@ function setUpPageTools() {
     await Promise.resolve(chrome.tabs.create({ url: `${READER_PAGE}?pdf`, index })).catch(() => {});
     window.close();
   });
+  // A local document (EPUB, Word, Markdown, text, HTML, PDF) or pasted text, in reader view.
+  const file = $('#open-file');
+  if (file) {
+    file.disabled = false;
+    file.addEventListener('click', async () => {
+      const index = Number.isInteger(activeTab?.index) ? activeTab.index + 1 : undefined;
+      await Promise.resolve(chrome.tabs.create({ url: `${READER_PAGE}?open`, index })).catch(() => {});
+      window.close();
+    });
+  }
 }
 
 // A newer release (update-check.js): a line under the footer, drawn from what's stored before the
