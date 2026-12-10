@@ -6,9 +6,16 @@ FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d150
 # The toolchain from Ubuntu's archive as it was on 2026-12-01 (snapshot.ubuntu.com), which needs
 # ca-certificates first: gcc 13.3.0-6ubuntu2~24.04.1, glibc 2.39-0ubuntu8.12, autoconf 2.71-3,
 # automake 1:1.16.5-1.3ubuntu1, libtool 2.4.7-7build1, pkgconf 1.8.1-2build1.
+# Probe a single pool package from snapshot.ubuntu.com with a short timeout first; if the snapshot
+# pool backend is unreachable, fall back to Ubuntu 24.04's standard archive (build-espeak.mjs
+# --compare still verifies both rebuilt eSpeak files byte for byte against the npm package).
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates \
-    && apt-get --snapshot 20261201T000000Z update \
-    && DEBIAN_FRONTEND=noninteractive apt-get --snapshot 20261201T000000Z install -y --no-install-recommends \
-       build-essential autoconf automake libtool pkg-config \
-    && rm -rf /var/lib/apt/lists/*
+    && ( (apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=0 --snapshot 20261201T000000Z update \
+          && (cd /tmp && apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=0 --snapshot 20261201T000000Z download build-essential) \
+          && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2 --snapshot 20261201T000000Z install -y --no-install-recommends \
+             build-essential autoconf automake libtool pkg-config) \
+      || (apt-get update \
+          && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+             build-essential autoconf automake libtool pkg-config) ) \
+    && rm -rf /tmp/build-essential_*.deb /var/lib/apt/lists/*
