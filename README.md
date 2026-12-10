@@ -94,11 +94,15 @@ a small Piper voice needs about as much as Kokoro. Kokoro and Supertonic use Web
 
 ### Reading
 
-- **Follow words as they are spoken.** In Display, turn on word highlighting, choose colours, dim the surrounding text or add a reading ruler. Timing accuracy depends on the voice. Word highlighting, dimming and the ruler apply to page text. Kindle's image-based reader keeps its sentence overlay.
+- **Side panel listening hub.** Open Tellry's persistent Chrome side panel from the popup or right-click menu for Now Playing controls, a live clickable sentence transcript (click any sentence to jump there), the reading queue, and **Continue listening** for your saved pages.
+- **Follow words as they are spoken.** In Display, turn on word highlighting, choose colours, dim the surrounding text or add a reading ruler. Timing accuracy depends on the voice. Word highlighting, dimming and the ruler apply to page text; Kindle and Google Docs show a sentence highlight overlay on the page.
 - **Theme colour.** In Display, choose green, teal, blue, purple, pink or graphite for Tellry's own controls, the player and the toolbar icon. The highlight colours are a separate choice.
-- **Reader view and PDFs.** Choose **Open in reader view** from the popup. Adjust the font, size, spacing and line width under **Text**. PDFs need a text layer and must be unlocked. You can choose a local file or open a PDF from a site you grant access to.
+- **Reader view, PDFs and local documents.** Choose **Open in reader view** from the popup to read web pages, text-based or scanned PDFs (with offline OCR), local **EPUB**, **DOCX**, **Markdown**, **HTML**, and **plain text** files (via file picker or drag-and-drop), or pasted text/Markdown. Adjust the font, size, spacing and line width under **Text**.
+- **Broader website compatibility.** Reads content inside open Shadow DOM trees, slots, and same-origin iframes, with site-aware extraction for newsrooms, Wikipedia, Substack, Medium, GitHub, Reddit, Notion, Gmail, Outlook, and documentation sites while skipping cookie banners, newsletter boxes, and share chrome.
+- **Offline OCR beyond Kindle.** Recognise text entirely on your computer from scanned PDFs, right-clicked images (**Read text in image**), or any drag-selected area of a tab (**Read screen region (OCR)**), with one-click handoff to Reader view.
+- **Listening controls.** Under **Settings → Listening**, configure pronunciation and skip rules (with a live **Try it** preview; optionally skip URLs, citations, or parentheticals), a **sleep timer** (timed with optional gentle fade-out, end of paragraph, or end of page), and **per-site voice & speed overrides** from the popup or Settings.
 - **Reading queue.** Use **Add to queue** in the popup to read several pages in order. Move or remove pages in the queue. It is saved on this computer.
-- **Save an MP3.** Choose **Save as audio…** in the popup. Review the quote and press **Make the MP3**. A paid or unknown-cost voice requires your agreement. If the export stops after saving some clips, download that part and use **Quote the rest** to continue. System voices supply no audio file, and Kindle can only provide the page currently on screen. For MP3 export, use an article or text-based PDF and a voice that returns audio.
+- **Save an MP3.** Choose **Save as audio…** in the popup. Review the quote and press **Make the MP3**. A paid or unknown-cost voice requires your agreement. If the export stops after saving some clips, download that part and use **Quote the rest** to continue. System voices supply no audio file, and Kindle can only provide the page currently on screen. For MP3 export, use an article, Google Doc, or text-based document and a voice that returns audio.
 
 - **Sentence highlighting**, without changing the page. The page scrolls to follow along.
 - **Natural speech:** consecutive sentences are sent as one request, so the voice keeps its intonation. The first sentence is sent on its own, so speech starts quickly.
@@ -109,7 +113,7 @@ a small Piper voice needs about as much as Kokoro. Kokoro and Supertonic use Web
 - **Jump to a paragraph** from the player's position bar or from the toolbar popup, even when another tab is in front. Previous and next still move by a sentence.
 - **Move or minimise the player.** Click the move handle, or focus it and press Enter or Space, to choose the bottom centre or a corner. You can also drag the handle or move it with the arrow keys. Press Home or double-click the handle to forget this site's position. The player returns to your shared position from earlier versions, or to the bottom centre if you have none. The popup can also pause, resume and stop reading.
 - **Kindle Cloud Reader:** reads book pages with on-device OCR and turns pages automatically ([details](#kindle-cloud-reader)).
-- **Google Docs:** press **Read** on a document open in Docs to hear the document rather than Docs' menus ([details](#google-docs)).
+- **Google Docs:** press **Read** on a document open in Docs to hear the document in place with in-editor canvas highlighting ([details](#google-docs)).
 
 ### Usage, spending and backups
 
@@ -225,7 +229,8 @@ to keep Tellry loaded: it only works while developer mode is on.
 
 - **Text you have read aloud**: with a cloud voice, the text is sent to that provider (OpenAI, ElevenLabs or Google) under your account and their terms. With OpenRouter, it goes to OpenRouter and the model's provider. With the in-browser voices (Kokoro, Supertonic, Piper and Kitten TTS), nothing leaves your computer. System voices are the ones your browser and computer provide: most run on your computer, but some are online voices, marked "online" in the voice list, and those send the text to the company that provides them, such as Google or Microsoft. A local server receives the text at the address you configure, which can be another computer on your network.
 - **API keys.** In Settings, **Keep API keys** lets you remember keys on this device, keep them for the browser session, or protect them with a passphrase. Remember mode encrypts the keys with a device key held by the extension. Anyone using the same unlocked Chrome profile can use a remembered voice. Passphrase mode requires the passphrase after a browser restart. For a forgotten passphrase, reset the vault and re-enter your provider and saved-server keys. Each request to a cloud voice or a server of your own carries that provider's key, sent only to that provider.
-- **Kindle and PDFs.** On Kindle Cloud Reader, Tellry takes a screenshot of the book page you have open, recognises its text on your computer and discards the image. When you open a PDF from the web, Tellry requests it from the site that hosts it, with your cookies for that site, as your browser would. On Google Docs, Tellry asks Docs for the open document's plain text, as the account signed in on that tab, the same as Docs' own **Download › Plain text**. The document text is fetched into memory. Playback uses your selected voice.
+- **Kindle, OCR, PDFs, local files and Google Docs.** On Kindle Cloud Reader, scanned PDFs, right-clicked images, drag-selected screen regions, and Google Docs canvas highlighting, Tellry runs Tesseract text recognition entirely on your computer and discards the image immediately. Local EPUB, DOCX, Markdown, HTML, and text files opened in Reader view stay on your computer. When you open a PDF from the web, Tellry requests it from the site that hosts it, with your cookies for that site, as your browser would. On Google Docs, Tellry asks Docs for the open document's plain text, as the account signed in on that tab, the same as Docs' own **Download › Plain text**. The document text is fetched into memory. Playback uses your selected voice.
+- **Side panel transcript & sleep timer.** The active reading's live sentence transcript and any running sleep timer stay in browser session memory (`chrome.storage.session`) only and clear when reading stops or Chrome closes. They are never included in backups or Chrome sync.
 - **Model downloads.** The four in-browser engines fetch files at specific Hugging Face revisions. Tellry checks each file's size and SHA-256 against the values shipped with the extension before use, including files read from older caches.
 - **Reading positions**: Tellry stores a short fingerprint of the last sentence you heard on each page, plus its position, for up to 200 pages. These stay on your computer and don't include the text itself.
 - **Player placement.** Moving the player saves its position for that host name in local extension storage. Tellry keeps up to 100 such positions.
@@ -281,13 +286,17 @@ Kindle Cloud Reader shows book pages as images rather than text, so on `read.ama
 
 Docs draws a document on a canvas, so the page itself holds only Docs' menus. On a document open in
 Docs, **Read** gets the document's text from Docs' own plain-text download, in that tab, as the
-account signed in there, and reads that.
+account signed in there, and reads that in place without saving a file.
 
 - Play, pause, previous and next, the position bar, jumping to a paragraph and resuming where you
   stopped all work. Tellry skips list markers and comments it can recognise in the exported text.
-- Nothing in the document is highlighted, because there's no text on the page to mark. Open it in
-  **reader view** to follow the text as it's read. **Start from…** shows the document's paragraphs
-  on the player's bar, and Tellry can't see text selected in Docs.
+- **In-editor canvas highlighting:** Tellry highlights the current sentence directly on the visible
+  Google Docs canvas and scrolls smoothly with the editor (using Docs' annotated-canvas SVG runs
+  when present, or local offline OCR on the visible canvas tile, requiring no extra permissions).
+  You can also follow a live clickable sentence transcript in the **Side panel** or open the
+  document in **Reader view** for full word highlighting.
+- **Start from…** shows the document's paragraphs on the player's bar, and Tellry can't see text
+  selected in Docs.
 - A document you can't download, such as one whose owner turned downloading off, can't be read.
 - If you open another tab of the document while it's being read, reading stops. Press Play to read
   the tab that's open.
@@ -404,7 +413,7 @@ modules bundled by esbuild.
 
 ```mermaid
 flowchart LR
-  UI["Toolbar and settings<br/>(popup.html, options.html)"] -->|start, seek, pause, stop| BG
+  UI["Toolbar, side panel & settings<br/>(popup.html, sidepanel.html, options.html)"] -->|start, seek, pause, stop| BG
   KEYS["Shortcuts and<br/>context menu"] --> BG
   BG["background.js<br/>service worker"] <-->|sentences, playback events| CS
   subgraph TAB["The tab being read"]
@@ -413,7 +422,7 @@ flowchart LR
   BG <-->|speech requests, audio events| OFF["offscreen.js<br/>synthesizes and plays audio"]
   OFF --> LW["local-worker.js<br/>Kokoro, Supertonic, Piper, Kitten"]
   OFF --> CLOUD[("Cloud speech APIs<br/>OpenAI, ElevenLabs, Gemini, OpenRouter")]
-  OFF --> OCR["Tesseract OCR<br/>Kindle pages"]
+  OFF --> OCR["Tesseract OCR<br/>Kindle, scanned PDFs, images,<br/>screen regions, Docs canvas"]
 ```
 
 

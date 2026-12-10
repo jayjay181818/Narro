@@ -4,9 +4,29 @@ What changed in each version of Tellry, a fork of [Narro](https://github.com/swr
 to 1.3.1 are the original project's; see its releases for those. [FORK_CHANGES.md](FORK_CHANGES.md)
 explains the fork's changes in more depth.
 
-## Unreleased
+## 3.0.0 (10 December 2026)
 
-- Press **Read this document** in Tellry while a Google Doc is open to hear its text in the same tab. You can pause, resume or jump to a paragraph without saving a file. For sentence and word highlighting, open the document in Tellry’s reader view. Google’s download restrictions apply.
+- **Google Docs reading with in-editor highlighting**: Press **Read this document** while a Google Doc is open to hear it in the same tab without saving a file. Pause, resume, speed, and paragraph jumps work as usual, comments and list markers are skipped, and Google's download restrictions apply. Tellry now highlights the current sentence directly on the visible Docs canvas (using annotated SVG runs when present, or local offline OCR on the visible canvas tile with zero extra permissions) and scrolls smoothly with the editor. You can also follow along in the **Side panel** live transcript or open the document in **Reader view**.
+- **Side panel listening hub**: Open Tellry's persistent Chrome side panel from the toolbar popup or the right-click menu (**Open Tellry side panel**). See Now Playing controls, follow a live clickable sentence transcript (click any sentence to jump straight there), manage your reading queue, and jump back into saved pages with **Continue listening**.
+- **Broader website compatibility**: Reads text inside open Shadow DOM trees, slots, and same-origin iframes; adds site-aware rules for major newsrooms, Wikipedia, Substack, Medium, GitHub, Reddit, Notion, Gmail, Outlook, and documentation sites; automatically skips cookie banners, newsletter sign-up widgets, sticky headers, and share bars.
+- **More file formats in Reader view**: Open local **EPUB**, **DOCX**, **Markdown**, **HTML**, and **plain text** files directly in Reader view (including drag-and-drop), or paste text or Markdown straight in with headings and structure preserved.
+- **Offline OCR beyond Kindle**: Recognise text entirely on your computer with Tellry's bundled Tesseract engine (no network or CDN requests):
+  - **Scanned PDFs**: PDFs without a text layer in Reader view offer local page-by-page OCR.
+  - **Screen region OCR**: Choose **Read screen region (OCR)** from the popup or right-click menu, drag over any area of the tab, and hear it aloud or open it in Reader view.
+  - **Image OCR**: Right-click any image on a page and choose **Read text in image**.
+- **Listening controls** (**Settings → Listening**):
+  - **Pronunciation & skip rules**: Replace words or acronyms before speech, optionally skip URLs, bracketed citations (`[1]`), or parentheticals, and preview changes live with **Try it** without altering the page.
+  - **Sleep timer**: Pause or stop automatically after 5, 10, 15, 30, 45, or 60 minutes (with optional gentle fade-out and +5 min extend), or at the end of the current paragraph or page. Survives service-worker restarts.
+  - **Per-site voice & speed overrides**: Save a custom speed or voice for individual sites from the popup or **Settings → Listening**, respecting host permissions, key locks, and spending limits.
+  - **Global shortcuts**: Adds optional **Stop reading** and **Read selected text aloud** commands at `chrome://extensions/shortcuts`.
+- **Accessibility, onboarding & performance**: WCAG 2.1 AA focus/contrast and Windows High Contrast (`forced-colors`) improvements across every surface, responsive 320 px floating player wrapping, dedicated Voice Previews controls in Settings, a Quick-start guide (**Settings → Shortcuts & help**), and explicit ONNX/Transformers session and tensor disposal when local voice models unload.
+- **Reliability & security fixes**:
+  - Pressing Play after pausing between paragraphs continues from the next clip instead of replaying the previous paragraph.
+  - System voices (`chrome.tts`) clear Chrome's paused state before speaking a new sentence, preventing Play or jumping after a pause from stalling.
+  - Closing or reloading a tab mid-synthesis no longer starts an extra un-stoppable (or billable) clip.
+  - Raising your monthly spending limit mid-month resets warnings so each new limit gets its own 80% warning and limit-reached notice.
+  - Chrome sync keeps non-syncable saved servers (such as addresses missing `http://`) instead of deleting them or spreading invalid edits to other computers, and backups report any left-out server.
+  - Fixed an MV3 offscreen creation race when concurrent speech and OCR requests start together, and stopped paused tabs from reconnecting the MV3 keepalive port in an idle loop.
 
 ## 2.2.0 (7 December 2026)
 

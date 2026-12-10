@@ -13,6 +13,17 @@ describes which behaviours still need a real account.
 
 ## Summary
 
+### Tellry 3.0
+
+Version 3.0 brings six major additions alongside accessibility, onboarding, and audit fixes:
+
+- **Google Docs reading & in-editor canvas highlighting** (`src/google-docs.js`, `src/google-docs-highlight.js`): reads the active Google Doc in place from Docs' plain-text export without saving a file, and highlights each spoken sentence directly on the visible Docs canvas via annotated SVG runs or cached local offline OCR (zero extra permissions).
+- **Side panel listening hub** (`src/sidepanel.html`, `src/sidepanel.js`, `src/transcript-store.js`): persistent Chrome side panel with Now Playing controls, a live clickable sentence transcript stored only in session storage, the reading queue, and Continue Listening.
+- **Broader website compatibility** (`src/site-rules.js`, `src/text.js`): traverses open Shadow DOM roots, slots, and same-origin iframes; adds site-aware selectors and chrome-skipping rules (cookie banners, newsletter forms, share bars) across major publishers, docs sites, and rich web apps.
+- **More file formats in Reader view** (`src/doc-formats.js`, `src/zip-reader.js`, `src/epub-extract.js`, `src/docx-extract.js`, `src/markdown-extract.js`, `src/html-blocks.js`, `src/reader-files.js`): opens local EPUB, DOCX, Markdown, HTML, and plain text files (with drag-and-drop) plus pasted text/Markdown locally with zero external dependencies.
+- **Offline OCR beyond Kindle** (`src/ocr-engine.js`, `src/ocr-text.js`, `src/ocr-capture.js`, `src/ocr-overlay.js`, `src/pdf-ocr.js`): extends the bundled Tesseract worker to scanned PDFs without a text layer, right-clicked images, and drag-selected screen regions, with one-click Reader view handoff.
+- **Listening controls** (`src/speech-rules.js`, `src/sleep-timer.js`, `src/site-prefs.js`, `src/listening-section.js`): ReDoS-safe pronunciation and skip rules with a live Try-it preview, service-worker-resilient sleep timer with optional fade-out, per-site voice and speed overrides, and additional global keyboard shortcuts.
+
 ### A name of its own: Tellry, in 2.2
 
 The fork had kept the original's name, Narro, and the original is listed on the Chrome Web Store
@@ -341,14 +352,7 @@ none of the document's text, so Tellry used to read the menus. On a document ope
   opens while the text is on its way, that tab is read instead. If one opens while reading, the
   address is checked every second and before each sentence, so reading stops and says another tab
   (or document) is open. Play then reads that one.
-- **Not on the page.** Nothing in the document is marked as it's read. The editor's DOM has no
-  positioned text to mark, even with Docs' screen reader and braille support turned on (checked in
-  a signed-out browser on a public document). Marking the canvas would mean hooking Docs' own
-  drawing code or changing the user's Docs settings, so Tellry does neither. **Open in reader view**
-  shows the same text, marked as it's read. **Start from…** shows the
-  document's paragraphs on the player's bar to start from, instead of clicking the page. **Read
-  selection** can't see what's selected, because Docs draws the selection on the canvas too. It says
-  so and leaves the reading as it is.
+- **Highlighting on the canvas.** `src/google-docs-highlight.js` aligns each spoken sentence onto visible `.kix-page-paginated` containers inside a `pointer-events: none` closed Shadow DOM overlay, respecting the reader's sentence highlight colour, `forced-colors: active`, and auto-scroll preference. Tier 1 uses Docs' annotated-canvas `<svg><rect aria-label="…">` geometry immediately when present. When Docs renders plain canvas tiles (the default), Tier 2 reads untainted same-origin `canvas.kix-canvas-tile-content` tiles and indexes word boxes locally with Tellry's bundled Tesseract worker (`ocr-page-image`), caching per tile by a 32×32 canvas thumbnail signature so edits or zoom changes invalidate automatically. No extra permissions, clipboard hooks, or Docs settings changes are required. **Side panel** also shows a live clickable transcript, and **Open in reader view** shows the same text with full word highlighting. **Start from…** shows the document's paragraphs on the player's bar, and **Read selection** explains that Docs draws selections on the canvas.
 - **Reader view and Save as audio** use the same download, with the document's name from the tab's
   title (without " - Google Docs").
 - A document published to the web (`/document/d/e/…/pub`) and the `/mobilebasic` view have their
@@ -438,13 +442,12 @@ keys in the tests (`sk-test`, `sk-or-test`) are not real.
 - **Voice blends against LocalAI.** LocalAI's answer to a `+` blend (an HTTP 500 that it couldn't
   download a voice file of that name) is taken from a user's report, and comma blends were checked
   only against a stand-in that answers that way (`mock-speech-server.mjs --blends comma`).
-- **Google Docs signed in.** The built extension read a public document signed out, in a
-  throwaway headless Chrome 155 profile: Play, reader view and the export's text all came from the
-  download, which Docs redirected to `googleusercontent.com`. A private document, a signed-in or
+- **Google Docs signed in.** The built extension read and canvas-highlighted a public document signed out, in a
+  throwaway headless Chrome 155 profile (`scripts/smoke-google-docs.mjs dist --live`): Play, canvas highlight overlay, reader view and the export's text all worked without creating a download file. A private document, a signed-in or
   second account (`/u/1/`), a document with several tabs (`tab=`; on the one-tab document tried,
   any `tab=` gave the same text), a link-sharing key and a document whose owner turned off
-  downloading weren't tried. If signed-in downloads go by another route, reading fails with the
-  "check the internet connection" card. Nothing was heard: the voice was the system's, muted.
+  downloading weren't tried live. If signed-in downloads go by another route, reading fails with the
+  "check the internet connection" card.
 - **How the download writes comments and footnotes.** This comes from a third-party description
   (2017), not from a document of Tellry's own. If it's wrong, comments are read aloud. The
   document's own text is left out only where it looks exactly like that list: lines at the end
