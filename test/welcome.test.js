@@ -113,4 +113,7 @@ test('Shared stylesheets provide WCAG focus contrast and forced-colors rules', (
   }
   const ui = read('src/ui.css');
   assert.match(ui, /:focus-visible \{ outline: 2px solid var\(--green-text\);/);
+  const player = read('src/player.js');
+  assert.match(player, /@media \(max-width: 390px\)/, 'player should wrap cleanly on 320px viewports');
+  assert.match(player, /\.sleep\.active \{ border: 2px solid Highlight;/, 'sleep pill should have forced-colors styling');
 });

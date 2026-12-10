@@ -254,6 +254,11 @@ const STYLE = `
     .sep, .slower, .faster, .viz, .buffer { display: none; }
     .full { padding: 6px 8px 8px; }
   }
+  @media (max-width: 390px) {
+    .row { flex-wrap: wrap; row-gap: 4px; }
+    .info { flex: 1 1 100%; order: 10; height: auto; min-height: 22px; padding: 2px 4px; }
+    .pos, .para { min-width: 0; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .spin { animation: none; }
     .info, .buffer b, .ptrack { transition: none; }
@@ -263,6 +268,7 @@ const STYLE = `
     .full, .mini, .card, .menu { border: 1px solid CanvasText; box-shadow: none; }
     .card { border-left-width: 4px; }
     .play, .pick { border: 1px solid ButtonText; }
+    .sleep.active { border: 2px solid Highlight; color: Highlight; }
     .pick[aria-pressed="true"] { outline: 2px solid Highlight; box-shadow: none; }
     .menu button:hover { outline: 1px solid CanvasText; }
     .tick { color: CanvasText; }

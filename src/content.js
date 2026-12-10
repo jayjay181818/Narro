@@ -233,8 +233,10 @@ function main() {
     if (!display.dim || forcedColours?.matches) return clearFade();
     if (fade?.sentences !== state.sentences) buildFade();
     const { groups, groupOf } = fade;
-    if (fade.shown >= 0 && fade.shown !== i) groups[groupOf[fade.shown]]?.add(state.sentences[fade.shown].range);
-    if (groupOf[i] !== undefined) groups[groupOf[i]].delete(state.sentences[i].range);
+    const prevRange = fade.shown >= 0 && fade.shown !== i ? state.sentences[fade.shown]?.range : null;
+    if (prevRange) groups[groupOf[fade.shown]]?.add(prevRange);
+    const nextRange = state.sentences[i]?.range;
+    if (nextRange && groupOf[i] !== undefined) groups[groupOf[i]]?.delete(nextRange);
     fade.shown = i;
   }
 
@@ -285,9 +287,14 @@ function main() {
       scheduleCheck();
       return;
     }
-    const sentenceHl = new Highlight(s.range);
-    sentenceHl.priority = 1;
-    CSS.highlights.set('ai-reader-sentence', sentenceHl);
+    try {
+      const sentenceHl = new Highlight(s.range);
+      sentenceHl.priority = 1;
+      CSS.highlights.set('ai-reader-sentence', sentenceHl);
+    } catch {
+      CSS.highlights.delete('ai-reader-sentence');
+      return;
+    }
     // A word shown in the sentence before isn't the ruler's line any more.
     if (shownWordRange) {
       try {
@@ -373,9 +380,15 @@ function main() {
     const range = anchored(sentence) ? wordRange(sentence, at.offset, Math.min(sentence.text.length, at.offset + end - start)) : null;
     shownWordRange = range;
     if (range) {
-      const word = new Highlight(range);
-      word.priority = 2;
-      CSS.highlights.set('ai-reader-word', word);
+      try {
+        const word = new Highlight(range);
+        word.priority = 2;
+        CSS.highlights.set('ai-reader-word', word);
+      } catch {
+        CSS.highlights.delete('ai-reader-word');
+        shownWordRange = null;
+        return at.sentence;
+      }
       // The ruler moves down line by line with the words.
       if (display.ruler && ruler) ruler.follow(range, sentence.el);
       // So does the view, through a sentence too tall to be seen whole, unless the reader just
@@ -572,8 +585,15 @@ function main() {
   // Open while reading: when this page is refreshed or closed, Chrome closes the port and the
   // background stops the audio. Reconnects if the background restarted in the meantime.
   let lifeline = null;
+  let lifelineTimer = 0;
+  function needsLifeline() {
+    return state.preparing || state.status === 'playing' || state.status === 'loading';
+  }
   function holdLifeline() {
-    if (lifeline) return;
+    clearTimeout(lifelineTimer);
+    lifelineTimer = 0;
+    if (lifeline || !connected()) return;
+    const openedAt = Date.now();
     try {
       lifeline = chrome.runtime.connect({ name: 'reader' });
     } catch {
@@ -581,7 +601,18 @@ function main() {
     }
     lifeline.onDisconnect.addListener(() => {
       lifeline = null;
-      if (state.status !== 'idle' || state.preparing) holdLifeline();
+      // Only keep the MV3 port alive while audio is actively playing/loading or preparing.
+      // Reconnecting while paused wakes the service worker in an idle-restart loop.
+      if (!needsLifeline() || !connected()) return;
+      const elapsed = Date.now() - openedAt;
+      if (elapsed < 250) {
+        lifelineTimer = setTimeout(() => {
+          lifelineTimer = 0;
+          if (needsLifeline()) holdLifeline();
+        }, 250);
+      } else {
+        holdLifeline();
+      }
     });
   }
 
@@ -1083,6 +1114,7 @@ function main() {
     // only play it again from the start.
     if (state.endedSeq === state.seq) return play(state.chunk.end + 1, { first: false });
     setStatus('loading');
+    holdLifeline();
     const res = await send({ type: 'resume', seq: state.seq });
     if (!res?.resumed) play(state.idx); // audio was lost (e.g. offscreen page closed while paused)
   }
@@ -1713,8 +1745,10 @@ function main() {
       if (!state.picking) return;
       const i = onPlayer(e) ? -1 : sentenceAtPoint(e.clientX, e.clientY);
       if (kindle) kindle.preview(state.sentences[i]);
-      else if (i >= 0) CSS.highlights.set('ai-reader-pick', new Highlight(state.sentences[i].range));
-      else CSS.highlights.delete('ai-reader-pick');
+      else if (i >= 0 && state.sentences[i]?.range) {
+        try { CSS.highlights.set('ai-reader-pick', new Highlight(state.sentences[i].range)); }
+        catch { CSS.highlights.delete('ai-reader-pick'); }
+      } else CSS.highlights.delete('ai-reader-pick');
     });
   }, { passive: true });
 
