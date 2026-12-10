@@ -12,6 +12,7 @@
 // when Chrome allows Tellry file URLs ("Allow access to file URLs" on its details page). Otherwise a
 // PDF on this computer is chosen with the picker, which needs neither.
 import { MAX_READER_BLOCKS, MAX_READER_CHARS } from './reader-doc.js';
+import { formatProblem, isPdfFileHint, readLocalFile, readPastedText } from './reader-files.js';
 
 /**
  * A 'pdf-read' result ({ sentences: [{ text, blockIndex, page }] }) as the reader view's blocks:
@@ -77,40 +78,51 @@ export function pdfProblem(result) {
 }
 
 /**
- * Sets up the PDF panel. `url`: ?pdf's value ('' for none). `file`: ?pdf-file's (the name of a file
- * chosen before this page was reloaded). `read`: 'toggle' or 'pick' to start reading once the text is
- * in (asked for with Tellry's Read on the PDF's own tab).
- * `show(doc, { source })` shows { title, blocks, truncated, url }; `say(text)` shows a message;
- * `loading(on)` marks the page as still getting its text (see content.js); `startReading(mode)`
- * reads this page. Resolves once the first PDF given is shown ('shown') or has failed (its problem's
- * code, once said).
+ * Sets up the Reader view file/PDF/paste opener panel. `url`: ?pdf's value ('' for none).
+ * `file`: ?pdf-file's (the name of a PDF chosen before reload). `openFile`: ?open-file's (the name
+ * of another file chosen before reload). `read`: 'toggle' or 'pick' to start reading once the text
+ * is in (asked for with Tellry's Read on a PDF's own tab).
+ * `show(doc, { source, heading })` shows { title, lang, blocks, truncated, url }; `say(text)` shows
+ * a message; `loading(on)` marks the page as still getting its text (see content.js);
+ * `startReading(mode)` reads this page. Resolves once the first PDF given is shown ('shown') or has
+ * failed (its problem's code, once said).
  */
-export function setUpPdf({ url = '', file = '', read = '' } = {}, { show, say, loading, startReading, send = (msg) => chrome.runtime.sendMessage(msg) }) {
+export function setUpPdf({ url = '', file = '', openFile: rememberedFile = '', read = '' } = {}, { show, say, loading, startReading, send = (msg) => chrome.runtime.sendMessage(msg) }) {
   const $ = (selector) => document.querySelector(selector);
   const panel = $('#reader-pdf');
   const fileInput = $('#pdf-file');
   const urlForm = $('#pdf-address');
   const urlInput = $('#pdf-url');
+  const pasteForm = $('#reader-paste');
+  const pasteTitle = $('#paste-title');
+  const pasteText = $('#paste-text');
+  const pasteFormat = $('#paste-format');
   const access = $('#pdf-access');
   const allow = $('#pdf-allow');
   const progress = $('#pdf-progress');
   const progressText = $('#pdf-progress-text');
 
   let requestId = '';
+  let requestKind = ''; // 'pdf' | 'file'
+  let activeAbort = null;
   let wanted = ''; // an address waiting for access to its site, or 'file-access' for Chrome's switch
   let readMode = ['toggle', 'pick'].includes(read) ? read : '';
 
   panel.hidden = false;
   const idle = (message) => {
     requestId = '';
+    requestKind = '';
+    activeAbort = null;
     progress.hidden = true;
     loading(false);
     if (message !== undefined) say(message);
   };
   const problem = (result) => idle(pdfProblem(result));
-  function busy(text) {
+  function busy(text, kind = 'pdf') {
     cancel();
     requestId = crypto.randomUUID();
+    requestKind = kind;
+    activeAbort = new AbortController();
     access.hidden = true;
     progress.hidden = false;
     progressText.textContent = text;
@@ -119,14 +131,17 @@ export function setUpPdf({ url = '', file = '', read = '' } = {}, { show, say, l
     return requestId;
   }
   function cancel() {
-    if (requestId) send({ type: 'pdf-cancel', requestId }).catch(() => {});
+    if (activeAbort) activeAbort.abort();
+    if (requestId && requestKind === 'pdf') send({ type: 'pdf-cancel', requestId }).catch(() => {});
     requestId = '';
+    requestKind = '';
+    activeAbort = null;
   }
 
-  // The offscreen document reads it. Resolves 'shown', 'replaced' (cancelled, or another PDF asked
-  // for since: its answer is dropped) or the problem's code, once it's said.
+  // The offscreen document reads a PDF. Resolves 'shown', 'replaced' (cancelled, or another
+  // request started since: its answer is dropped) or the problem's code, once it's said.
   async function readFrom(address, { title, url: shownUrl = '', source = '' }) {
-    const id = busy('Reading the PDF…');
+    const id = busy('Reading the PDF…', 'pdf');
     const result = await send({ type: 'pdf-read', url: address, requestId: id }).catch((error) => ({ error: error.message }));
     if (requestId !== id) return 'replaced';
     if (!result || result.error) {
@@ -147,7 +162,7 @@ export function setUpPdf({ url = '', file = '', read = '' } = {}, { show, say, l
     return 'shown';
   }
 
-  async function openFile(chosen) {
+  async function openPdfFile(chosen) {
     const name = chosen.name || 'PDF file';
     history.replaceState(null, '', `?pdf-file=${encodeURIComponent(name)}`);
     const address = URL.createObjectURL(chosen);
@@ -156,6 +171,51 @@ export function setUpPdf({ url = '', file = '', read = '' } = {}, { show, say, l
     } finally {
       URL.revokeObjectURL(address);
     }
+  }
+
+  async function openFile(chosen) {
+    if (isPdfFileHint(chosen)) return openPdfFile(chosen);
+    const id = busy('Reading the file…', 'file');
+    const signal = activeAbort.signal;
+    const Parser = document.defaultView?.DOMParser ?? globalThis.DOMParser;
+    let result;
+    try {
+      result = await readLocalFile(chosen, { signal, DOMParser: Parser });
+    } catch (error) {
+      if (requestId !== id) return 'replaced';
+      idle(formatProblem(error));
+      return error?.code ?? 'failed';
+    }
+    if (requestId !== id) return 'replaced';
+    if (result.isPdf) return openPdfFile(chosen);
+    history.replaceState(null, '', `?open-file=${encodeURIComponent(result.source)}`);
+    await show(result.doc, { source: result.source, heading: true });
+    panel.hidden = true;
+    idle();
+    if (readMode) startReading(readMode);
+    readMode = '';
+    return 'shown';
+  }
+
+  async function openPasted() {
+    cancel();
+    access.hidden = true;
+    let result;
+    try {
+      result = await readPastedText({
+        text: pasteText?.value ?? '',
+        title: pasteTitle?.value ?? '',
+        format: pasteFormat?.value ?? 'auto',
+      });
+    } catch (error) {
+      idle(formatProblem(error));
+      return error?.code ?? 'failed';
+    }
+    history.replaceState(null, '', '?open');
+    await show(result.doc, { source: result.source, heading: true });
+    panel.hidden = true;
+    idle();
+    return 'shown';
   }
 
   async function openAddress(value) {
@@ -228,6 +288,12 @@ export function setUpPdf({ url = '', file = '', read = '' } = {}, { show, say, l
     event.preventDefault();
     attempt(openAddress(urlInput.value));
   });
+  if (pasteForm) {
+    pasteForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      attempt(openPasted());
+    });
+  }
   // Asked for on this click, before anything else: Chrome allows it only in answer to one.
   allow.addEventListener('click', () => {
     const address = wanted;
@@ -251,7 +317,8 @@ export function setUpPdf({ url = '', file = '', read = '' } = {}, { show, say, l
   addEventListener('pagehide', cancel);
 
   if (url) return attempt(openAddress(url));
-  if (file) say(`Choose “${file}” again to read it: Tellry doesn't keep files.`);
+  const remembered = file || rememberedFile;
+  if (remembered) say(`Choose “${remembered}” again to read it: Tellry doesn't keep files.`);
   idle();
   return Promise.resolve('');
 }
