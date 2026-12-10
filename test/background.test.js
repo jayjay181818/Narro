@@ -91,6 +91,17 @@ test('Usage: a system voice counts the time it spoke as heard, leaving out pause
   await local.set({ settings: { engine: 'gemini' } });
 });
 
+test('a system voice sentence asked for while paused starts: Chrome would hold it paused', async () => {
+  await local.set({ settings: { engine: 'system' } });
+  await send({ type: 'speak', seq: 3, text: 'The last sentence of a paragraph.' }, senders.tab(5));
+  await send({ type: 'pause' }, senders.tab(5)); // in the silence after it
+  await send({ type: 'speak', seq: 4, text: 'The next paragraph.' }, senders.tab(5)); // Play
+  const { text, held } = fake.spoken.at(-1);
+  assert.equal(text, 'The next paragraph.');
+  assert.equal(held, false);
+  await local.set({ settings: { engine: 'gemini' } });
+});
+
 // --- Spending ----------------------------------------------------------------------------------------
 
 test('Spending: clips are priced from models.json when recorded', async (t) => {
@@ -283,6 +294,41 @@ test('Stop: a Stop while the offscreen document is being made means the sentence
   assert.deepEqual(await speaking, { ok: true });
   const speaks = fake.runtimeMessages.slice(sentBefore).filter((m) => m.cmd === 'speak' || m.cmd === 'prefetch');
   assert.deepEqual(speaks, [], 'nothing sent to be spoken after Stop');
+});
+
+test('Stop: a tab closed while its next sentence is being set up means that sentence is never sent', async () => {
+  await local.set({ settings: { ...(local.peek('settings') ?? {}), engine: 'kokoro' } });
+  const disconnected = [];
+  const port = {
+    name: 'reader',
+    sender: { tab: { id: 5 } },
+    onDisconnect: { addListener: (listener) => disconnected.push(listener) },
+  };
+  for (const listener of fake.chrome.runtime.onConnect.listeners) listener(port);
+  await send({ type: 'speak', seq: 1, text: 'First sentence.' }, senders.tab(5));
+  const sentBefore = fake.runtimeMessages.length;
+  const speaking = send({ type: 'speak', seq: 2, text: 'Second sentence.' }, senders.tab(5));
+  const closing = Promise.all(disconnected.map((listener) => listener()));
+  await Promise.all([speaking, closing]);
+  const commands = fake.runtimeMessages.slice(sentBefore).map((m) => (m.cmd === 'speak' ? `speak#${m.seq}` : m.cmd)).filter(Boolean);
+  assert.ok(!commands.includes('speak#2'), `nothing spoken once the tab is gone: ${commands.join(', ')}`);
+});
+
+test('Stop: another tab closing doesn\'t stop the sentence this tab is setting up', async () => {
+  await local.set({ settings: { ...(local.peek('settings') ?? {}), engine: 'kokoro' } });
+  const disconnected = [];
+  const port = {
+    name: 'reader',
+    sender: { tab: { id: 6 } },
+    onDisconnect: { addListener: (listener) => disconnected.push(listener) },
+  };
+  for (const listener of fake.chrome.runtime.onConnect.listeners) listener(port);
+  const sentBefore = fake.runtimeMessages.length;
+  const speaking = send({ type: 'speak', seq: 3, text: 'Third sentence.' }, senders.tab(8));
+  const closing = Promise.all(disconnected.map((listener) => listener()));
+  await Promise.all([speaking, closing]);
+  const speaks = fake.runtimeMessages.slice(sentBefore).filter((m) => m.cmd === 'speak').map((m) => m.seq);
+  assert.deepEqual(speaks, [3]);
 });
 
 test('Callers: a page\'s content script can\'t send player events to a tab, or start reading in another tab', async () => {

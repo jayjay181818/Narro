@@ -42,6 +42,7 @@ function main() {
     idx: 0,
     seq: 0,
     chunk: null, // { start, end }: sentences in the clip being spoken
+    endedSeq: 0, // the last clip heard to the end: Play after a pause there reads on from the next one
     status: 'idle', // idle | loading | playing | paused
     rate: 1,
     settings: null,
@@ -934,6 +935,9 @@ function main() {
     if (state.status !== 'paused') return;
     if (state.decision) return ui.showNotice({ ...state.decision.card, dismissible: false }); // answer first
     if (state.stale) return recover(); // the paused clip's text isn't on the page any more
+    // Paused once the clip had ended (in the silence between paragraphs, say): the player would
+    // only play it again from the start.
+    if (state.endedSeq === state.seq) return play(state.chunk.end + 1, { first: false });
     setStatus('loading');
     const res = await send({ type: 'resume', seq: state.seq });
     if (!res?.resumed) play(state.idx); // audio was lost (e.g. offscreen page closed while paused)
@@ -1493,6 +1497,7 @@ function main() {
         ui.setBuffer(msg);
         break;
       case 'ended': {
+        state.endedSeq = msg.seq; // also when paused: Play then reads on from the next clip
         if (state.status === 'paused') break;
         const next = state.chunk.end + 1;
         if (!startsNewBlock(state.sentences, next)) {

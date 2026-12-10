@@ -75,6 +75,12 @@ export function createBackup(settings, { servers = false, now = Date.now(), vers
     const saved = readServers(copy);
     if (saved.profiles.length) backup.servers = { profiles: saved.profiles, active: saved.active };
     if (saved.changed) notes.push('A saved server address had a user name, password, query or fragment, which were left out.');
+    const left = saved.leftOut.length;
+    if (left) {
+      const inUse = saved.leftOut.some((p) => p.id === copy.activeLocalProfile) && saved.profiles.length
+        ? ` ${left === 1 ? "It's" : "One is"} the server in use, so the backup names another as in use.` : '';
+      notes.push(`${left === 1 ? "1 saved server was left out: it can't go in a backup as it's" : `${left} saved servers were left out: they can't go in a backup as they're`} saved (an address without http:// or https://, say).${inUse}`);
+    }
   }
   return { backup, notes };
 }

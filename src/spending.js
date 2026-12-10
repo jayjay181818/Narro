@@ -171,12 +171,14 @@ export function admit(status, engine) {
 const LEVELS = ['under', 'warning', 'reached'];
 
 /**
- * What to tell the reader when spending moves up a level, once a month per level: the text, and
- * the level to remember as told. `told` is the last told, as { month, level }.
+ * What to tell the reader when spending moves up a level, once a month per level and limit: the
+ * text, and what to remember as told. `told` is the last told, as { month, level, limitMicros }.
+ * A limit changed since (raised past what was spent, say) starts over: its own levels are told.
  */
 export function budgetNotice(status, told) {
   if (!status || status.level === 'under') return null;
-  const already = told?.month === status.month ? LEVELS.indexOf(told.level) : 0;
+  const sameLimit = told?.month === status.month && told.limitMicros === status.limitMicros;
+  const already = sameLimit ? LEVELS.indexOf(told.level) : 0;
   if (LEVELS.indexOf(status.level) <= already) return null;
   const spent = dollars(status.spentMicros);
   const limit = dollars(status.limitMicros);
@@ -188,7 +190,7 @@ export function budgetNotice(status, told) {
       : status.whenReached === 'fallback'
         ? `This month's ${limit} spending limit is reached (about ${spent}). Paid voices won't make new speech until next month; a free fallback voice reads on.${partial}`
         : `This month's ${limit} spending limit is reached (about ${spent}). Tellry keeps reading.${partial}`;
-  return { text, told: { month: status.month, level: status.level } };
+  return { text, told: { month: status.month, level: status.level, limitMicros: status.limitMicros } };
 }
 
 /**

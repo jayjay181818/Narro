@@ -70,6 +70,21 @@ test('saved servers stay out of a backup unless asked for', () => {
   assert.doesNotMatch(backupText(backup), /192\.168|tts\.example/);
 });
 
+test('a saved server a backup can\'t hold as it\'s saved is left out with a note, not silently', () => {
+  const desk = { id: 'default', name: 'Desk', baseUrl: 'http://localhost:8880/v1', model: 'kokoro', voice: 'af_heart', voices: '' };
+  const nas = { id: 'nas', name: 'NAS', baseUrl: '192.168.1.20:8880/v1', model: 'orpheus', voice: 'tara', voices: '' }; // no http://
+  const settings = { ...structuredClone(DEFAULT_SETTINGS), localServer: { baseUrl: desk.baseUrl, model: 'kokoro', voice: 'af_heart', voices: '' }, localServerProfiles: [desk, nas], activeLocalProfile: 'default' };
+  const { backup, notes } = createBackup(settings, { servers: true, now: NOW });
+  assert.deepEqual(backup.servers.profiles.map((p) => p.id), ['default']);
+  assert.deepEqual(notes, ["1 saved server was left out: it can't go in a backup as it's saved (an address without http:// or https://, say)."]);
+  const two = createBackup({ ...settings, localServerProfiles: [desk, nas, { ...nas, id: 'nas2' }] }, { servers: true, now: NOW });
+  assert.match(two.notes.join(' '), /^2 saved servers were left out: they can't go in a backup as they're saved/);
+  assert.deepEqual(createBackup({ ...settings, localServerProfiles: [desk] }, { servers: true, now: NOW }).notes, [], 'nothing to say');
+  const inUse = createBackup({ ...settings, localServer: { baseUrl: nas.baseUrl, model: 'orpheus', voice: 'tara', voices: '' }, activeLocalProfile: 'nas' }, { servers: true, now: NOW });
+  assert.equal(inUse.backup.servers.active, 'default');
+  assert.match(inUse.notes.join(' '), /saved \(an address without http:\/\/ or https:\/\/, say\)\. It's the server in use, so the backup names another as in use\.$/);
+});
+
 test('a backup holds every preference on the list, as set', () => {
   const { backup } = createBackup(richSettings(), { now: NOW });
   assert.deepEqual(Object.keys(backup.preferences).sort(), preferencePaths('backup').sort());

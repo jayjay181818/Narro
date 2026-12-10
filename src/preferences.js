@@ -325,22 +325,29 @@ function hasSecretParts(address) {
 }
 
 /**
- * The saved servers in a settings object, fit to leave it: { profiles, active, changed }. The
- * settings should have had syncProfiles applied, so the server in use is among them.
+ * The saved servers in a settings object, fit to leave it: { profiles, active, changed, leftOut }.
+ * `leftOut`: the saved servers, as saved, that can't leave as they are (checkServer: an address
+ * without http://, say), and any past MAX_SERVERS; they stay here, and whoever sends the rest says
+ * so. The settings should have had syncProfiles applied, so the server in use is among them.
  */
 export function readServers(settings) {
   const saved = Array.isArray(settings?.localServerProfiles) ? settings.localServerProfiles : [];
   const profiles = [];
+  const leftOut = [];
   let changed = false;
   for (const raw of saved) {
+    if (!raw || typeof raw !== 'object') continue;
     const [server, cleaned] = checkServer(raw);
-    if (!server || profiles.some((p) => p.id === server.id)) continue;
+    if (server && profiles.some((p) => p.id === server.id)) continue; // the same server again
+    if (!server || profiles.length === MAX_SERVERS) {
+      leftOut.push(raw);
+      continue;
+    }
     profiles.push(server);
     changed ||= cleaned;
-    if (profiles.length === MAX_SERVERS) break;
   }
   const active = profiles.some((p) => p.id === settings?.activeLocalProfile) ? settings.activeLocalProfile : profiles[0]?.id ?? '';
-  return { profiles, active, changed };
+  return { profiles, active, changed, leftOut };
 }
 
 /** Saved servers from outside, checked: { profiles, active, skipped }. */
