@@ -6,6 +6,7 @@ body { background: var(--bg); }
 /* Laid out but not shown until popup.js knows what decides where the buttons sit (see popup.js). */
 .popup[aria-busy="true"] { visibility: hidden; }
 .popup-top { display: flex; align-items: center; justify-content: space-between; }
+.popup-top-actions { display: flex; align-items: center; gap: 4px; }
 
 /* Read the selection or the page */
 .read-actions { display: grid; gap: 6px; }

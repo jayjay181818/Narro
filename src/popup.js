@@ -435,6 +435,7 @@ async function init() {
   today = new Date();
   settings = await getSettings();
   isMac = (await chrome.runtime.getPlatformInfo().catch(() => ({}))).os === 'mac';
+  $('#open-sidepanel').innerHTML = icon('sidepanel');
   $('#settings').innerHTML = icon('gear');
   $('#voice-chevron').innerHTML = icon('down');
   enhanceSelect($('#server'));
@@ -477,6 +478,22 @@ async function init() {
 
   render();
 
+  $('#open-sidepanel').addEventListener('click', () => {
+    if (!chrome.sidePanel?.open) {
+      setStatus('Side panel is not available in this browser.', true);
+      return;
+    }
+    const windowId = activeTab?.windowId;
+    if (windowId == null) {
+      setStatus("Tellry couldn't find a browser window to open the side panel.", true);
+      return;
+    }
+    // Called synchronously inside the click handler so Chrome keeps the user gesture.
+    Promise.resolve(chrome.sidePanel.open({ windowId })).then(
+      () => window.close(),
+      (error) => setStatus(error?.message || "Tellry couldn't open the side panel.", true),
+    );
+  });
   $('#settings').addEventListener('click', () => openSettings());
   $('#settings-link').addEventListener('click', () => openSettings(settings.engine === 'localServer' ? 'voices' : undefined));
   $('#read').addEventListener('click', () => startOnPage(words > 0 ? 'selection' : 'toggle'));
