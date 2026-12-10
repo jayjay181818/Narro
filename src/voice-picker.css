@@ -24,8 +24,8 @@
   display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 9px; border-radius: 999px; flex: none;
   border: 1px solid var(--border-strong, #cfcbc1); background: var(--bg, #fff); color: var(--fg, #1a1917); cursor: pointer; font: inherit; font-size: 12px; font-weight: 600;
 }
-.vp-preview[aria-pressed="true"] { border-color: var(--green, #4fb56e); color: var(--green, #4fb56e); }
-.vp-chip:focus-visible, .vp-preview:focus-visible, .vp-link:focus-visible, .vp-close:focus-visible { outline: 2px solid var(--green, #4fb56e); outline-offset: 2px; }
+.vp-preview[aria-pressed="true"] { border-color: var(--green-text, #2c7a44); color: var(--green-text, #2c7a44); }
+.vp-chip:focus-visible, .vp-preview:focus-visible, .vp-link:focus-visible, .vp-close:focus-visible { outline: 2px solid var(--green-text, #2c7a44); outline-offset: 2px; }
 .vp-wave { display: inline-flex; gap: 2px; align-items: center; height: 12px; }
 .vp-wave i { display: block; width: 2px; height: 4px; border-radius: 2px; background: currentColor; }
 .vp-preview[aria-pressed="true"] .vp-wave i { animation: vp-wave .9s ease-in-out infinite; }
@@ -95,4 +95,12 @@ dialog.voice-dialog::backdrop { background: rgba(26, 25, 23, .45); }
 .chain-acts button.secondary { height: 28px; font-size: 12px; }
 .chain-icon { width: 28px; height: 28px; border: 1px solid var(--border-strong, #cfcbc1); border-radius: 8px; background: var(--bg, #fff); color: inherit; font: inherit; cursor: pointer; }
 .chain-icon:disabled { opacity: .4; cursor: default; }
-.chain-icon:focus-visible { outline: 2px solid var(--green, #4fb56e); outline-offset: 2px; }
+.chain-icon:focus-visible { outline: 2px solid var(--green-text, #2c7a44); outline-offset: 2px; }
+
+@media (forced-colors: active) {
+  .vp-chip[aria-pressed="true"], .vp-preview[aria-pressed="true"] {
+    background: Highlight; color: HighlightText; border-color: Highlight;
+  }
+  .vp-list, .vp-dialog, dialog.voice-dialog, .chain li { border: 1px solid CanvasText; }
+  .vp-voice:has(input:checked) { outline: 2px solid Highlight; }
+}

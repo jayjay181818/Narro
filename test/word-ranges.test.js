@@ -7,7 +7,7 @@ globalThis.Node = dom.window.Node;
 globalThis.NodeFilter = dom.window.NodeFilter;
 globalThis.document = dom.window.document;
 const { buildSentences, sentencesIn } = await import('../src/text.js');
-const { wordRange, textPositions } = await import('../src/word-ranges.js');
+const { wordRange, textPositions, sentenceIntact } = await import('../src/word-ranges.js');
 const { wordSpans: segmentWords } = await import('../src/word-timing.js');
 
 function page(html) {
@@ -65,4 +65,12 @@ test('no Range when the text is not on the page, or the offsets are out of bound
   const range = document.createRange();
   range.selectNodeContents(document.querySelector('p'));
   assert.equal(textPositions(range, 'Something else entirely'), null);
+});
+
+test('sentenceIntact preserves inline whitespace next to skipped footnote markers', () => {
+  const [sentence] = page('<p><span>Hello</span> <sup>1</sup><span>world.</span></p>');
+  assert.equal(sentence.text, 'Hello world.');
+  assert.equal(sentenceIntact(sentence), true);
+  assert.equal(wordRange(sentence, 0, 5).toString(), 'Hello');
+  assert.equal(wordRange(sentence, 6, 11).toString(), 'world');
 });

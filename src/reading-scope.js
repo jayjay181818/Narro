@@ -8,7 +8,8 @@
 // editor in part of the page, however large, is read by selecting its text).
 
 import { chatSite, messageBodies, readOptions } from './chat.js';
-import { EDITABLE, extractBlocks, findContentRoot } from './text.js';
+import { siteReadOptions, siteRoots, siteRule } from './site-rules.js';
+import { composedClosest, EDITABLE, extractBlocks, findContentRoot } from './text.js';
 
 const isShown = (el) => !el.closest('[hidden], [aria-hidden="true"]') && (!el.checkVisibility || el.checkVisibility({ visibilityProperty: true }));
 
@@ -34,8 +35,25 @@ export function automaticText(doc = document, location = doc.defaultView?.locati
     const roots = bodies.length ? bodies : chatFallback(doc);
     return { blocks: extractBlocks(roots, options), roots, options, site, chat: bodies.length > 0 };
   }
-  const root = findContentRoot(doc, { skipEditable: true });
-  const editing = doc.designMode === 'on' || !!root.closest(EDITABLE);
-  const options = editing ? { skipClipped: true } : { skipEditable: true, skipClipped: true };
-  return { blocks: extractBlocks(root, options), roots: [root], options, site: null, chat: false };
+  const rule = siteRule(location, doc);
+  if (rule) {
+    const options = siteReadOptions(rule);
+    const picked = siteRoots(doc, rule, options);
+    if (picked.length) {
+      return { blocks: extractBlocks(picked, options), roots: picked, options, site: null, siteRule: rule, chat: false };
+    }
+    if (rule.strictRoots) {
+      return { blocks: [], roots: [], options, site: null, siteRule: rule, chat: false };
+    }
+    const root = findContentRoot(doc, options);
+    const editing = doc.designMode === 'on' || (options.skipEditable && !!composedClosest(root, EDITABLE));
+    const fallbackOptions = editing ? { ...options, skipEditable: false } : options;
+    return { blocks: extractBlocks(root, fallbackOptions), roots: [root], options: fallbackOptions, site: null, siteRule: rule, chat: false };
+  }
+  const root = findContentRoot(doc, { skipEditable: true, skipBoilerplate: true, includeIframes: true });
+  const editing = doc.designMode === 'on' || !!composedClosest(root, EDITABLE);
+  const options = editing
+    ? { skipClipped: true, skipBoilerplate: true, includeIframes: true }
+    : { skipEditable: true, skipClipped: true, skipBoilerplate: true, includeIframes: true };
+  return { blocks: extractBlocks(root, options), roots: [root], options, site: null, siteRule: null, chat: false };
 }

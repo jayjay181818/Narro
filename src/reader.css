@@ -221,8 +221,35 @@ html { background: var(--reader-paper, var(--bg)); }
   flex: 1; min-width: 0; min-height: 34px; padding: 6px 10px; font: inherit; color: var(--fg);
   background: var(--bg); border: 1px solid var(--border-strong); border-radius: 8px;
 }
-.pdf-access { display: grid; gap: 10px; justify-items: start; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border-strong); }
-.pdf-access p { margin: 0; }
+.reader-paste {
+  display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--border);
+}
+.paste-heading { font-weight: 600; }
+.reader-paste input[type="text"], .reader-paste textarea, .reader-paste select {
+  font: inherit; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--border-strong); border-radius: 8px;
+}
+.reader-paste input[type="text"] { min-height: 34px; padding: 6px 10px; }
+.reader-paste textarea { padding: 8px 10px; resize: vertical; min-height: 110px; line-height: 1.45; }
+.paste-controls {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
+}
+.paste-format-label {
+  display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px;
+}
+.reader-paste select { min-height: 32px; padding: 4px 8px; cursor: pointer; }
+.pdf-access, .pdf-ocr { display: grid; gap: 10px; justify-items: start; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border-strong); }
+.pdf-access p, .pdf-ocr p { margin: 0; }
 .pdf-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .pdf-progress progress { flex: 1 1 160px; accent-color: var(--accent); }
 .pdf-progress span { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+@media (forced-colors: active) {
+  .reader-bar, .reader-panel, .pdf-access, .pdf-ocr, .reader-paste input[type="text"],
+  .reader-paste textarea, .reader-paste select, .pdf-row input {
+    border: 1px solid CanvasText;
+  }
+  .reader-bar :focus-visible, .reader-panel :focus-visible, .reader-pdf :focus-visible {
+    outline: 2px solid Highlight; outline-offset: 2px;
+  }
+}

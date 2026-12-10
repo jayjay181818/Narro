@@ -613,3 +613,109 @@ test("the player takes Tellry's theme colour inside its own shadow tree; green l
     }
   }
 });
+
+test('speechRules transform TTS text without touching visible DOM and skip empty sentences cleanly', async () => {
+  const context = fixture({
+    stored: {
+      settings: {
+        engine: 'system',
+        speechRules: {
+          skipUrls: true,
+          skipCitations: true,
+          skipParentheses: false,
+          replacements: [{ id: 'r1', find: 'Harbour', replace: 'Harbor', matchCase: true, wholeWord: true, enabled: true }],
+        },
+      },
+    },
+  });
+  try {
+    // Inject a sentence that becomes empty after skipCitations right after the heading.
+    const p = context.window.document.createElement('p');
+    p.textContent = '[1]';
+    context.window.document.querySelector('h1').after(p);
+
+    context.message({ type: 'control', action: 'toggle' });
+    await wait(50);
+    assert.equal(context.spoken().at(-1), 'Harbor notes', 'replacement applied to spoken text');
+    assert.equal(context.window.document.querySelector('h1').textContent, 'Harbour notes', 'DOM text stays untouched');
+
+    // Advancing past the first sentence skips "[1]" (empty after rules) straight to "Boats left early.".
+    const seq = context.messages.filter((m) => m.type === 'speak').at(-1).seq;
+    context.message({ type: 'tts-event', seq, event: 'ended' });
+    await wait(300);
+    assert.equal(context.spoken().at(-1), 'Boats left early.');
+    assert.ok(context.spoken().every((t) => t.length > 0), 'never sends an empty TTS request');
+  } finally {
+    context.message({ type: 'control', action: 'stop' });
+    context.dom.window.close();
+  }
+});
+
+test('sleep timer: end-of-paragraph pauses at block boundary and end-of-page stops without advancing queue', async () => {
+  const context = fixture();
+  try {
+    await reading(context);
+    const root = context.root();
+    // Open sleep menu and choose End of paragraph.
+    context.click(root.querySelector('.sleep'));
+    assert.equal(root.querySelector('#sleep-menu').hidden, false);
+    context.message({ type: 'sleep-timer-changed', timer: { mode: 'paragraph' } });
+    assert.equal(root.querySelector('.sleep-pill').textContent, 'End ¶');
+
+    // Finish paragraph 1 (sentence 0 = "Harbour notes"; sentence 1 starts a new block).
+    const seq0 = context.messages.filter((m) => m.type === 'speak').at(-1).seq;
+    context.message({ type: 'tts-event', seq: seq0, event: 'ended' });
+    await wait(300);
+    assert.equal(context.spoken().length, 1, 'paused cleanly before next paragraph');
+    assert.ok(context.messages.some((m) => m.type === 'sleep-timer-clear'));
+
+    // Jump to the last sentence, set End of page, and finish it: must NOT send reader-finished.
+    context.message({ type: 'control', action: 'seek-paragraph', paragraphIndex: 3 });
+    await wait(30);
+    context.click(root.querySelector('.next'));
+    await wait(30);
+    context.click(root.querySelector('.next'));
+    await wait(30);
+    assert.equal(context.spoken().at(-1), 'Lamps were lit.');
+    context.message({ type: 'sleep-timer-changed', timer: { mode: 'page' } });
+    const seqLast = context.messages.filter((m) => m.type === 'speak').at(-1).seq;
+    context.message({ type: 'tts-event', seq: seqLast, event: 'ended' });
+    await wait(50);
+    assert.equal(context.messages.filter((m) => m.type === 'reader-finished').length, 0, 'queue does not advance on end-of-page sleep timer');
+  } finally {
+    context.message({ type: 'control', action: 'stop' });
+    context.dom.window.close();
+  }
+});
+
+test('extra page shortcuts adjust speed, jump paragraphs, and toggle sleep timer menu', async () => {
+  const context = fixture();
+  try {
+    await reading(context);
+    const root = context.root();
+    const pressShortcut = (code) => context.window.document.dispatchEvent(new context.window.KeyboardEvent('keydown', {
+      code, altKey: true, shiftKey: true, bubbles: true, cancelable: true,
+    }));
+
+    pressShortcut('ArrowUp');
+    assert.equal(root.querySelector('.rate').textContent, '1.1×');
+    pressShortcut('ArrowDown');
+    assert.equal(root.querySelector('.rate').textContent, '1.0×');
+
+    pressShortcut('BracketRight');
+    await wait(30);
+    assert.equal(root.querySelector('.para').textContent, '¶ 2 / 4');
+    pressShortcut('BracketLeft');
+    await wait(30);
+    assert.equal(root.querySelector('.para').textContent, '¶ 1 / 4');
+
+    assert.equal(root.querySelector('#sleep-menu').hidden, true);
+    pressShortcut('KeyT');
+    assert.equal(root.querySelector('#sleep-menu').hidden, false);
+    pressShortcut('KeyT');
+    assert.equal(root.querySelector('#sleep-menu').hidden, true);
+  } finally {
+    context.message({ type: 'control', action: 'stop' });
+    context.dom.window.close();
+  }
+});

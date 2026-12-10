@@ -477,3 +477,67 @@ test('the popup opens in the saved theme colour, logo included, and green adds n
   await wait(60);
   assert.equal(page.$('#tellry-accent').textContent, accentCss('pink'));
 });
+
+test('popup per-site override bar saves and resets custom settings for the active host', async () => {
+  const profile = await browserProfile({ settings: { engine: 'kokoro', rate: 1.3 } });
+  const page = await openPage('popup.html', { profile, tab: { id: 7, url: 'https://en.wikipedia.org/wiki/Audio', windowId: 1, title: 'Audio' } });
+  await wait();
+  assert.equal(page.$('#site-bar').hidden, false);
+  assert.equal(page.$('#site-label').textContent, 'This site: en.wikipedia.org');
+  assert.equal(page.$('#site-save').hidden, false);
+  assert.equal(page.$('#site-reset').hidden, true);
+
+  page.$('#site-save').click();
+  await wait();
+  const afterSave = (await profile.local.get('settings')).settings;
+  assert.equal(afterSave.siteOverrides.length, 1);
+  assert.equal(afterSave.siteOverrides[0].host, 'en.wikipedia.org');
+  assert.equal(afterSave.siteOverrides[0].rate, 1.3);
+  assert.equal(page.$('#site-label').textContent, 'Custom for en.wikipedia.org');
+  assert.equal(page.$('#site-reset').hidden, false);
+
+  page.$('#site-reset').click();
+  await wait();
+  const afterReset = (await profile.local.get('settings')).settings;
+  assert.equal(afterReset.siteOverrides.length, 0);
+  assert.equal(page.$('#site-save').hidden, false);
+});
+
+test('popup sleep timer controls send set, extend, and clear messages and show live status', async () => {
+  let active = null;
+  const page = await openPage('popup.html', {
+    reply: (msg) => {
+      if (msg.type === 'sleep-timer-set') {
+        active = msg.mode === 'minutes' ? { mode: 'minutes', minutes: msg.minutes, endsAt: Date.now() + msg.minutes * 60_000, fadeOut: true } : { mode: msg.mode };
+        return { ok: true, timer: active };
+      }
+      if (msg.type === 'sleep-timer-extend') {
+        active = { mode: 'minutes', minutes: 20, endsAt: Date.now() + 20 * 60_000, fadeOut: true };
+        return { ok: true, timer: active };
+      }
+      if (msg.type === 'sleep-timer-clear') {
+        active = null;
+        return { ok: true, timer: null };
+      }
+      return {};
+    },
+  });
+  await wait();
+  assert.equal(page.$('#sleep-presets').hidden, false);
+  assert.equal(page.$('#sleep-active').hidden, true);
+
+  page.$('[data-sleep-min="15"]').click();
+  await wait();
+  assert.equal(page.$('#sleep-presets').hidden, true);
+  assert.equal(page.$('#sleep-active').hidden, false);
+  assert.match(page.$('#sleep-status').textContent, /^Sleep: 1[45]:\d\d$/);
+
+  page.$('#sleep-extend').click();
+  await wait();
+  assert.match(page.$('#sleep-status').textContent, /^Sleep: (19|20):\d\d$/);
+
+  page.$('#sleep-cancel').click();
+  await wait();
+  assert.equal(page.$('#sleep-presets').hidden, false);
+  assert.equal(page.$('#sleep-status').textContent, 'Sleep timer');
+});

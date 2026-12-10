@@ -9,6 +9,11 @@ export const PAGE_SHORTCUTS = [
   { action: 'prev', label: 'Previous sentence', keys: 'Alt+Shift+Left', code: 'ArrowLeft' },
   { action: 'next', label: 'Next sentence', keys: 'Alt+Shift+Right', code: 'ArrowRight' },
   { action: 'stop', label: 'Stop', keys: 'Alt+Shift+S', code: 'KeyS' },
+  { action: 'faster', label: 'Faster', keys: 'Alt+Shift+Up', code: 'ArrowUp' },
+  { action: 'slower', label: 'Slower', keys: 'Alt+Shift+Down', code: 'ArrowDown' },
+  { action: 'prev-paragraph', label: 'Previous paragraph', keys: 'Alt+Shift+BracketLeft', code: 'BracketLeft' },
+  { action: 'next-paragraph', label: 'Next paragraph', keys: 'Alt+Shift+BracketRight', code: 'BracketRight' },
+  { action: 'sleep-timer', label: 'Sleep timer', keys: 'Alt+Shift+T', code: 'KeyT' },
 ];
 
 // Chrome's key names → [macOS label, other label, macOS name, other name] (names are for tooltips).
@@ -18,6 +23,7 @@ const KEYS = {
   Left: ['←', '←', 'Left arrow', 'Left arrow'], Right: ['→', '→', 'Right arrow', 'Right arrow'],
   Up: ['↑', '↑', 'Up arrow', 'Up arrow'], Down: ['↓', '↓', 'Down arrow', 'Down arrow'],
   Comma: [',', ',', 'Comma', 'Comma'], Period: ['.', '.', 'Period', 'Period'], Space: ['Space', 'Space', 'Space', 'Space'],
+  BracketLeft: ['[', '[', 'Left bracket', 'Left bracket'], BracketRight: [']', ']', 'Right bracket', 'Right bracket'],
 };
 // macOS shortcuts come back as symbols ("⌥⇧R"); map each symbol to its key name.
 const MAC_SYMBOLS = { '⌥': 'Alt', '⇧': 'Shift', '⌘': 'Command', '⌃': 'MacCtrl', '←': 'Left', '→': 'Right', '↑': 'Up', '↓': 'Down' };

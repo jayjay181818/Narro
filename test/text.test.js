@@ -129,3 +129,10 @@ test('reads text inside a display: contents wrapper, which checkVisibility() cal
   const s = buildSentences(page('<main><div style="display: contents"><p>Read me.</p></div><div style="display: none"><p>Not me.</p></div></main>'));
   assert.deepEqual(texts(s), ['Read me.']);
 });
+
+test('preserves whitespace between sibling inline elements without creating empty blocks', () => {
+  const s = buildSentences(page('<p><span>Hello</span> <span>world</span>\n<em>today.</em></p> <p><a>One</a> <a>two.</a></p>'));
+  assert.deepEqual(texts(s), ['Hello world today.', 'One two.']);
+  assert.equal(s[0].range.toString().replace(/\s+/g, ' '), 'Hello world today.');
+  assert.equal(s[1].range.toString().replace(/\s+/g, ' '), 'One two.');
+});

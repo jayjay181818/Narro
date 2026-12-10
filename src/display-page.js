@@ -10,10 +10,12 @@ const TRANSPARENT = /^(?:transparent|rgba\(0, 0, 0, 0\)|.*\/ 0\))$/;
  * nearest one that isn't transparent; the page's Canvas if none is).
  */
 export function fadeColours(el) {
-  const text = getComputedStyle(el).color;
+  const win = el?.ownerDocument?.defaultView ?? globalThis;
+  const text = win.getComputedStyle(el).color;
   let background = 'Canvas';
-  for (let node = el; node && node.nodeType === Node.ELEMENT_NODE; node = node.parentElement) {
-    const colour = getComputedStyle(node).backgroundColor;
+  const next = (node) => node.assignedSlot || node.parentElement || (node.parentNode?.nodeType === 11 ? node.parentNode.host : null);
+  for (let node = el; node && node.nodeType === 1; node = next(node)) {
+    const colour = win.getComputedStyle(node).backgroundColor;
     if (colour && !TRANSPARENT.test(colour)) {
       background = colour;
       break;

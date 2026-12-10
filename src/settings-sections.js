@@ -16,6 +16,7 @@
 // are saved with the page's others.
 
 import { FALLBACK_SECTION } from './fallback-section.js';
+import { LISTENING_SECTION } from './listening-section.js';
 import { setUpReadingDisplay } from './display-settings.js';
 import { setUpQueue } from './queue-ui.js';
 import { setUpExport } from './export-ui.js';
@@ -27,6 +28,8 @@ export const EXTRA_SECTIONS = [
   // How the page looks while it's read: highlight colours, fading, the ruler (options.html has its
   // fields; display-settings.js draws the preview).
   { id: 'display', label: 'Display', icon: 'eye', before: 'keys', mount: (panel, context) => setUpReadingDisplay(panel, context) },
+  // Pronunciation & skip rules, per-site voice/speed overrides, sleep timer defaults (before Display).
+  LISTENING_SECTION,
   // Pages to read one after another (options.html has its controls; queue-ui.js binds them).
   { id: 'queue', label: 'Reading queue', icon: 'queue', before: 'keys', mount: (panel) => setUpQueue(panel, { mode: 'page' }) },
   // A page as an MP3 file (options.html has its fields; export-ui.js binds them and draws the files).

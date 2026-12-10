@@ -2,13 +2,22 @@
 // a DOM Range, for highlighting the word being spoken. The sentence's own Range gives the text
 // nodes; text.js leaves some of their text out of what's read (footnote markers, hidden spans), so
 // the spoken characters are matched against the page's in order, skipping what isn't read.
-import { readText, unreadTest } from './text.js';
+import { isNodeConnected, readText, unreadTest } from './text.js';
 
 // Text under these is never read (see text.js SKIP_TAGS and isSkipped), so it can't be matched.
 // For a sentence text.js made, its own test (unreadTest) is used instead: the same rules it was
 // read with, so its words aren't anchored in a visually hidden copy of the same text.
 const UNREAD = 'script, style, noscript, template, sup, rp, rt, [hidden], [aria-hidden="true"]';
-const unreadByTag = (node) => !!node.parentElement?.closest(UNREAD);
+const unreadByTag = (node) => {
+  if (!node) return true;
+  const parent = node.parentElement;
+  if (parent?.tagName === 'DETAILS' && !parent.open) return true;
+  if (parent?.closest?.(UNREAD)) return true;
+  for (let el = parent; el; el = el.parentElement) {
+    if (el.parentElement?.tagName === 'DETAILS' && !el.parentElement.open && el.tagName !== 'SUMMARY') return true;
+  }
+  return false;
+};
 // How many page characters may be passed over in a row before giving up: the sentence's text
 // can't be found in its range, so no word highlight rather than a wrong one.
 const MAX_SKIPPED = 400;
@@ -20,6 +29,7 @@ function textNodes(range, unread) {
   const root = range.commonAncestorContainer;
   if (root.nodeType === 3) return unread(root) ? [] : [root];
   const doc = root.ownerDocument;
+  if (!doc) return [];
   const walker = doc.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */);
   const nodes = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -71,7 +81,7 @@ export function nodesOnPage(sentence) {
   let last = null;
   for (const { node } of positions) {
     if (node === last) continue;
-    if (!node.isConnected) return false;
+    if (!isNodeConnected(node)) return false;
     last = node;
   }
   return true;
@@ -102,7 +112,8 @@ export function wordRange(sentence, from, to) {
   if (!positions) return null;
   const first = positions[from];
   const last = positions[to - 1];
-  if (!first.node.isConnected || !last.node.isConnected) return null;
+  if (!isNodeConnected(first.node) || !isNodeConnected(last.node)) return null;
+  if (first.node.ownerDocument !== last.node.ownerDocument || first.node.getRootNode() !== last.node.getRootNode()) return null;
   const range = first.node.ownerDocument.createRange();
   try {
     range.setStart(first.node, first.offset);
@@ -122,13 +133,13 @@ export function sentenceIntact(sentence) {
   const { range, anchor: a } = sentence ?? {};
   if (!range || !a) return false;
   if (range.startContainer !== a.sc || range.startOffset !== a.so || range.endContainer !== a.ec || range.endOffset !== a.eo) return false;
-  if (!a.sc.isConnected || !a.ec.isConnected || !nodesOnPage(sentence)) return false;
+  if (!isNodeConnected(a.sc) || !isNodeConnected(a.ec) || !nodesOnPage(sentence)) return false;
   // An insertion between two original nodes leaves all cached characters intact.
   // Check what would be read now, allowing the same omissions as extractBlocks.
   const normalize = (text) => text.replace(/\s+/g, ' ').trim();
   if (normalize(range.toString()) !== sentence.text) {
     const unread = unreadFor(sentence);
-    const visible = readText(range, (node) => !node.data.trim() || unread(node));
+    const visible = readText(range, unread);
     if (normalize(visible) !== sentence.text) return false;
   }
   const known = positionsCache.get(sentence);

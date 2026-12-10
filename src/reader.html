@@ -17,7 +17,8 @@
     <span class="reader-source" id="reader-source"></span>
     <span class="reader-actions">
       <button type="button" class="secondary" id="reader-original" hidden>Original page</button>
-      <button type="button" class="secondary" id="reader-another" hidden>Open another PDF</button>
+      <button type="button" class="secondary" id="reader-ocr" hidden>Run offline OCR</button>
+      <button type="button" class="secondary" id="reader-another" hidden>Open another</button>
       <details class="reader-options" id="reader-options">
         <summary class="secondary">Text</summary>
         <div class="reader-panel">
@@ -63,24 +64,43 @@
       <button type="button" class="primary" id="reader-read" disabled>Read aloud</button>
     </span>
   </nav>
-  <!-- Opening a PDF (reader-pdf.js): a file from this computer, or a web address. -->
+  <!-- Opening a file, a web PDF, or pasted text (reader-pdf.js, reader-files.js). -->
   <aside class="reader-pdf" id="reader-pdf" aria-labelledby="pdf-open-title" lang="en" dir="ltr" hidden>
-    <h2 id="pdf-open-title">Open a PDF</h2>
-    <p class="pdf-note">Tellry shows the PDF's text here, to read it aloud. A file you choose stays on this computer.</p>
+    <h2 id="pdf-open-title">Open a file or paste text</h2>
+    <p class="pdf-note">Open a PDF, EPUB, Word (.docx), Markdown, text, or HTML file — or paste text below. Everything stays on this computer.</p>
     <div class="pdf-choose">
-      <label class="primary pdf-file-button">Choose a PDF file…<input type="file" id="pdf-file" accept=".pdf,application/pdf"></label>
+      <label class="primary pdf-file-button">Choose a file…<input type="file" id="pdf-file" accept=".pdf,.epub,.docx,.md,.markdown,.txt,.html,.htm,application/pdf,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown,text/plain,text/html"></label>
       <span class="pdf-drop">or drop one on this page</span>
     </div>
     <form class="pdf-address" id="pdf-address">
-      <label for="pdf-url">Or open one from the web</label>
+      <label for="pdf-url">Or open a PDF from the web</label>
       <span class="pdf-row">
         <input type="url" id="pdf-url" placeholder="https://example.com/report.pdf" autocomplete="off" spellcheck="false">
         <button type="submit" class="secondary">Open</button>
       </span>
     </form>
+    <form class="reader-paste" id="reader-paste">
+      <label class="paste-heading" for="paste-text">Or paste text</label>
+      <input type="text" id="paste-title" aria-label="Title (optional)" placeholder="Title (optional)" autocomplete="off">
+      <textarea id="paste-text" rows="6" placeholder="Paste an article, notes, or Markdown here…"></textarea>
+      <div class="paste-controls">
+        <label class="paste-format-label" for="paste-format">Format
+          <select id="paste-format">
+            <option value="auto" selected>Auto-detect Markdown</option>
+            <option value="text">Plain text</option>
+            <option value="markdown">Markdown</option>
+          </select>
+        </label>
+        <button type="submit" class="primary" id="paste-open">Open pasted text</button>
+      </div>
+    </form>
     <div class="pdf-access" id="pdf-access" hidden>
       <p id="pdf-access-text"></p>
       <button type="button" class="primary" id="pdf-allow">Allow access</button>
+    </div>
+    <div class="pdf-ocr" id="pdf-ocr" hidden>
+      <p id="pdf-ocr-text">This PDF has no extractable text layer. Tellry can recognise its text offline on this computer.</p>
+      <button type="button" class="primary" id="pdf-run-ocr">Run offline OCR</button>
     </div>
     <div class="pdf-progress" id="pdf-progress" hidden>
       <progress aria-labelledby="pdf-progress-text"></progress>

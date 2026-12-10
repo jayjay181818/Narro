@@ -14,7 +14,10 @@
   <main class="popup" aria-busy="true">
     <header class="popup-top">
       <h1 class="wordmark"><img class="logo" src="icons/tellry.svg" width="26" height="26" alt=""> Tellry</h1>
-      <button type="button" class="icon-btn" id="settings" aria-label="All settings" title="All settings"></button>
+      <div class="popup-top-actions">
+        <button type="button" class="icon-btn" id="open-sidepanel" aria-label="Open side panel" title="Open side panel"></button>
+        <button type="button" class="icon-btn" id="settings" aria-label="All settings" title="All settings"></button>
+      </div>
     </header>
 
     <!-- Keys locked while the voice in use needs one (key-unlock.js). -->
@@ -52,9 +55,17 @@
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4"/></svg>
         Open a PDF…
       </button>
+      <button type="button" class="btn small" id="open-file" disabled>
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 19.5V6a2 2 0 0 1 2-2h5l2 2h5a2 2 0 0 1 2 2v11.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5z"/></svg>
+        Open file or text…
+      </button>
       <button type="button" class="btn small" id="save-audio" disabled>
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>
         Save as audio…
+      </button>
+      <button type="button" class="btn small" id="ocr-region" disabled>
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v2M16 20h2a2 2 0 0 0 2-2v-2M9 12h6M12 9v6"/></svg>
+        Read screen region (OCR)
       </button>
     </div>
 
@@ -106,6 +117,30 @@
         <button type="button" class="chip" aria-pressed="false" data-preset="1.5">1.5×</button>
         <button type="button" class="chip" aria-pressed="false" data-preset="2">2×</button>
         <output class="rate-out" for="rate" id="rate-out"></output>
+      </div>
+    </div>
+
+    <!-- Per-site voice & speed override for this tab's host (site-prefs.js). -->
+    <div class="site-bar" id="site-bar" hidden>
+      <span class="site-label" id="site-label"></span>
+      <div class="site-actions">
+        <button type="button" class="link-button" id="site-save">Save for this site</button>
+        <button type="button" class="link-button" id="site-reset" hidden>Reset</button>
+      </div>
+    </div>
+
+    <!-- Sleep timer (sleep-timer.js): quick presets or live countdown with +5m / Cancel. -->
+    <div class="sleep-bar" id="sleep-bar">
+      <span class="sleep-head"><span class="sleep-icon" id="sleep-icon"></span><span id="sleep-status">Sleep timer</span></span>
+      <div class="sleep-controls" id="sleep-presets" role="group" aria-label="Sleep timer presets">
+        <button type="button" class="chip" data-sleep-min="15">15m</button>
+        <button type="button" class="chip" data-sleep-min="30">30m</button>
+        <button type="button" class="chip" data-sleep-mode="paragraph" title="Pause at end of paragraph">¶</button>
+        <button type="button" class="chip" data-sleep-mode="page" title="Stop at end of page">Page</button>
+      </div>
+      <div class="sleep-controls" id="sleep-active" hidden>
+        <button type="button" class="chip" id="sleep-extend">+5m</button>
+        <button type="button" class="chip" id="sleep-cancel">Cancel</button>
       </div>
     </div>
 

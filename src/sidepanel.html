@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tellry — Listening Hub</title>
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="queue.css">
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <div class="sp-shell">
+    <!-- Persistent header: brand, live status pill, quick settings -->
+    <header class="sp-header">
+      <h1 class="wordmark">
+        <img class="logo" src="icons/tellry.svg" width="24" height="24" alt="">
+        <span>Tellry</span>
+      </h1>
+      <div class="sp-header-right">
+        <span class="sp-status-pill" id="sp-status-pill" data-status="idle" role="status" aria-live="polite">
+          <span class="sp-status-dot" aria-hidden="true"></span>
+          <span id="sp-status-text">Idle</span>
+        </span>
+        <button type="button" class="icon-btn" id="sp-settings" aria-label="All settings" title="All settings"></button>
+      </div>
+    </header>
+
+    <!-- Feedback / error line -->
+    <p class="hint status sp-feedback" id="sp-feedback" role="status" aria-live="polite"></p>
+
+    <!-- Now Playing bar: active tab title, source badge, transport, speed, counter, jump to tab -->
+    <section class="sp-now" id="sp-now" aria-label="Now playing" hidden>
+      <div class="sp-now-head">
+        <div class="sp-now-meta">
+          <span class="tag sp-source-badge" id="sp-source-badge">Web page</span>
+          <h2 class="sp-now-title" id="sp-now-title" dir="auto"></h2>
+        </div>
+        <button type="button" class="btn small ghost sp-jump-tab" id="sp-jump-tab" title="Switch to the tab that's reading"></button>
+      </div>
+
+      <p class="sp-counter" id="sp-counter"></p>
+
+      <div class="sp-controls-row">
+        <div class="sp-transport" role="group" aria-label="Playback controls">
+          <button type="button" class="icon-btn" id="sp-prev" aria-label="Previous sentence" title="Previous sentence"></button>
+          <button type="button" class="round play" id="sp-toggle" aria-label="Pause reading" title="Pause reading"></button>
+          <button type="button" class="icon-btn" id="sp-next" aria-label="Next sentence" title="Next sentence"></button>
+          <button type="button" class="round sp-stop" id="sp-stop" aria-label="Stop reading" title="Stop reading"></button>
+        </div>
+
+        <div class="sp-speed" role="group" aria-label="Reading speed">
+          <button type="button" class="icon-btn sp-speed-btn" id="sp-slower" aria-label="Slower" title="Slower">−</button>
+          <output class="sp-rate" id="sp-rate" aria-label="Current speed">1.0×</output>
+          <button type="button" class="icon-btn sp-speed-btn" id="sp-faster" aria-label="Faster" title="Faster">+</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab navigation -->
+    <nav class="sp-tabs" role="tablist" aria-label="Listening hub sections" id="sp-tablist">
+      <button type="button" role="tab" class="sp-tab" id="tab-transcript" aria-controls="panel-transcript" aria-selected="true" tabindex="0" data-tab="transcript">
+        <span class="sp-tab-icon" id="tab-icon-transcript"></span>
+        <span>Transcript</span>
+      </button>
+      <button type="button" role="tab" class="sp-tab" id="tab-queue" aria-controls="panel-queue" aria-selected="false" tabindex="-1" data-tab="queue">
+        <span class="sp-tab-icon" id="tab-icon-queue"></span>
+        <span>Queue</span>
+        <span class="sp-tab-badge" id="sp-queue-badge" hidden></span>
+      </button>
+      <button type="button" role="tab" class="sp-tab" id="tab-recent" aria-controls="panel-recent" aria-selected="false" tabindex="-1" data-tab="recent">
+        <span class="sp-tab-icon" id="tab-icon-recent"></span>
+        <span>Recent</span>
+      </button>
+    </nav>
+
+    <!-- Tab panels -->
+    <main class="sp-body">
+      <!-- ==================== Transcript ==================== -->
+      <section class="sp-panel sp-transcript-panel" id="panel-transcript" role="tabpanel" aria-labelledby="tab-transcript">
+        <div class="sp-transcript-bar" id="sp-transcript-bar" hidden>
+          <button type="button" class="chip sp-follow-btn" id="sp-follow-toggle" aria-pressed="true" title="Automatically scroll to follow playback">
+            Follow
+          </button>
+          <button type="button" class="btn small primary sp-back-btn" id="sp-back-current" hidden>
+            Back to current sentence
+          </button>
+        </div>
+
+        <p class="sp-truncated-note" id="sp-truncated-note" hidden></p>
+
+        <div class="sp-empty" id="sp-transcript-empty">
+          <h2 class="sp-empty-title">Listen and follow along</h2>
+          <p class="sp-empty-desc">Open a web page, Google Doc, or Kindle book and press Read to follow along with a live clickable transcript here.</p>
+          <button type="button" class="btn primary" id="sp-read-active">Read active tab</button>
+        </div>
+
+        <div class="sp-empty sp-loading-state" id="sp-transcript-loading" hidden>
+          <p class="sp-empty-title">Preparing transcript…</p>
+          <p class="sp-empty-desc">Tellry is gathering sentences from the active tab.</p>
+        </div>
+
+        <div class="sp-transcript-scroll" id="sp-transcript-scroll" hidden>
+          <div class="sp-transcript-content" id="sp-transcript-content" aria-label="Live reading transcript"></div>
+        </div>
+      </section>
+
+      <!-- ==================== Queue ==================== -->
+      <section class="sp-panel sp-queue-panel" id="panel-queue" role="tabpanel" aria-labelledby="tab-queue" hidden>
+        <div class="sp-queue-inner">
+          <div class="queue-controls">
+            <button type="button" class="btn small primary" id="sp-queue-add-tab">Add current tab</button>
+            <button type="button" class="btn small primary" id="queue-play" disabled>Play</button>
+            <button type="button" class="btn small" id="queue-skip-page" disabled>Skip</button>
+            <button type="button" class="btn small" id="queue-stop" disabled>Stop</button>
+          </div>
+          <div class="queue-access" id="queue-access" hidden>
+            <p id="queue-access-text"></p>
+            <button type="button" class="btn small primary" id="queue-allow">Allow access</button>
+          </div>
+          <ol class="queue-list" aria-label="Pages in the queue"></ol>
+          <p class="note queue-empty">Nothing in the queue yet. Add the current tab or paste a page address below.</p>
+          <form class="queue-add" id="queue-add-form">
+            <label for="queue-url">Add a page by its address</label>
+            <span class="queue-add-row">
+              <input type="url" id="queue-url" placeholder="https://example.com/article" autocomplete="off" spellcheck="false" required>
+              <button type="submit" class="btn small" disabled>Add</button>
+            </span>
+          </form>
+          <p class="note queue-message" role="status"></p>
+          <div class="queue-clear">
+            <button type="button" class="link-button" id="queue-clear-finished" disabled>Clear finished</button>
+            <button type="button" class="link-button" id="queue-clear-all" disabled>Clear all</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== Recent (Continue Listening) ==================== -->
+      <section class="sp-panel sp-recent-panel" id="panel-recent" role="tabpanel" aria-labelledby="tab-recent" hidden>
+        <div class="sp-recent-inner">
+          <p class="note sp-recent-intro">Continue listening where you left off.</p>
+          <div class="sp-empty" id="sp-recent-empty" hidden>
+            <h2 class="sp-empty-title">No recent pages yet</h2>
+            <p class="sp-empty-desc">Pages you start reading with Tellry appear here with your saved progress so you can jump back in anytime.</p>
+          </div>
+          <ol class="sp-recent-list" id="sp-recent-list" aria-label="Continue listening"></ol>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

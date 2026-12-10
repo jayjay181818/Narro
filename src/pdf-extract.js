@@ -78,7 +78,9 @@ export async function extractPdfText(data, { pages: range = '', by = 'index', la
         ? 'This PDF has no text to read: its pages are probably scanned images.'
         : 'These pages have no text to read: they are probably scanned images.');
     }
-    return { numPages: pdf.numPages, labels, pages, sentences };
+    const emptyPages = pages.filter((p) => !p.blocks.length).length;
+    const mostlyImages = pages.length >= 2 && emptyPages > pages.length / 2;
+    return { numPages: pdf.numPages, labels, pages, sentences, emptyPages, mostlyImages };
   } catch (error) {
     if (signal?.aborted && error.code !== 'cancelled') throw pdfError('cancelled', 'Reading the PDF was cancelled.');
     throw error;

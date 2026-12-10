@@ -862,3 +862,41 @@ test('how a server writes voice blends syncs with it; a server sending voices as
   assert.equal(two.model, 'kokoro-v2');
   assert.equal(Object.hasOwn(two, 'blend'), false);
 });
+
+test('Listening controls: speechRules, siteOverrides, and sleepFadeOut sync cleanly without keys, and oversized arrays drop gracefully under quota', async () => {
+  const sync = sharedSync();
+  const a = await computer({
+    speechRules: {
+      skipUrls: true,
+      skipCitations: true,
+      skipParentheses: false,
+      replacements: [{ id: 'r1', find: 'API', replace: 'A P I', matchCase: true, wholeWord: true, enabled: true }],
+    },
+    siteOverrides: [
+      { host: 'docs.google.com', rate: 1.5, voice: { engine: 'openai', options: { model: 'gpt-realtime-2.1-mini', voice: 'cedar', apiKey: KEY } } },
+    ],
+    sleepFadeOut: false,
+  });
+  const b = await computer();
+  await on(a, sync);
+  await on(b, sync, { prefer: 'synced' });
+
+  const item = sync.peek(SYNC_ITEM);
+  assert.doesNotMatch(JSON.stringify(item), /CANARY|apiKey/);
+  assert.equal(b.settings().speechRules.skipUrls, true);
+  assert.equal(b.settings().speechRules.replacements[0].find, 'API');
+  assert.equal(b.settings().siteOverrides[0].host, 'docs.google.com');
+  assert.equal(b.settings().siteOverrides[0].rate, 1.5);
+  assert.equal(b.settings().siteOverrides[0].voice.options.voice, 'cedar');
+  assert.equal(b.settings().sleepFadeOut, false);
+
+  // Oversized replacements array is dropped rather than failing the whole sync item on quota.
+  const hugeRules = Array.from({ length: 180 }, (_, i) => ({
+    id: `r-${i}`, find: `pattern_${i}_${'x'.repeat(20)}`, replace: `replacement_${i}_${'y'.repeat(20)}`, matchCase: false, wholeWord: true, enabled: true,
+  }));
+  await a.change((s) => { s.speechRules.replacements = hugeRules; s.rate = 1.9; });
+  const res = await step(a, sync);
+  assert.equal(res.error, null);
+  assert.equal(sync.peek(SYNC_ITEM).prefs.rate, 1.9);
+  assert.ok((await status(a)).left.includes('speechRules.replacements'));
+});

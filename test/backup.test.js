@@ -232,7 +232,43 @@ test('how the page looks while it is read travels as Tellry\'s own choices; what
     'a colour, a typeface or an address as typed, or a size off its steps, is never taken');
   // Never a page, an address, a document or a file: the reading queue, the reader view's documents
   // and PDFs, and Save as audio's quotes, receipts and files are kept apart from the settings.
-  for (const path of preferencePaths('backup')) assert.doesNotMatch(path, /queue|history|url|address|pdf|doc|export|quote|receipt|file/i, path);
+  // (speechRules.skipUrls is a boolean toggle controlling whether spoken URLs are skipped, not a URL.)
+  for (const path of preferencePaths('backup')) {
+    if (path === 'speechRules.skipUrls') continue;
+    assert.doesNotMatch(path, /queue|history|url|address|pdf|doc|export|quote|receipt|file/i, path);
+  }
+});
+
+test('speechRules, siteOverrides, and sleepFadeOut travel safely in backups without API keys or dangling servers', () => {
+  const settings = {
+    ...structuredClone(DEFAULT_SETTINGS),
+    speechRules: {
+      skipUrls: true,
+      skipCitations: true,
+      skipParentheses: false,
+      replacements: [{ id: 'r1', find: 'API', replace: 'A P I', matchCase: true, wholeWord: true, enabled: true }],
+    },
+    siteOverrides: [
+      { host: 'en.wikipedia.org', rate: 1.4, voice: { engine: 'openai', options: { model: 'gpt-realtime-2.1-mini', voice: 'cedar', apiKey: KEY } } },
+      { host: 'local.example.com', rate: 1.8, voice: { engine: 'localServer', profile: 'default', options: { model: 'kokoro', voice: 'af_heart' } } },
+      { host: 'server-only.example.com', voice: { engine: 'localServer', profile: 'default', options: { model: 'kokoro', voice: 'af_heart' } } },
+    ],
+    sleepFadeOut: false,
+  };
+  const { backup } = createBackup(settings, { servers: false, now: NOW });
+  const text = backupText(backup);
+  assert.doesNotMatch(text, /CANARY|apiKey/);
+  assert.equal(backup.preferences['speechRules.skipUrls'], true);
+  assert.equal(backup.preferences['speechRules.replacements'].length, 1);
+  assert.equal(backup.preferences.sleepFadeOut, false);
+  // Without servers, localServer voices are stripped from siteOverrides while preserving rate overrides.
+  assert.deepEqual(backup.preferences.siteOverrides, [
+    { host: 'en.wikipedia.org', rate: 1.4, voice: { engine: 'openai', options: { model: 'gpt-realtime-2.1-mini', voice: 'cedar' } } },
+    { host: 'local.example.com', rate: 1.8 },
+  ]);
+  const parsed = parseBackup(text);
+  assert.deepEqual(parsed.preferences.siteOverrides, backup.preferences.siteOverrides);
+  assert.deepEqual(parsed.preferences['speechRules.replacements'], backup.preferences['speechRules.replacements']);
 });
 
 // --- Restoring --------------------------------------------------------------------------------------
