@@ -17,7 +17,7 @@ import { ENGINES } from './settings.js';
 export const ERROR_CATEGORIES = [
   'keys-locked', 'keys-unreadable', 'key-missing', 'key-rejected', 'out-of-credit', 'rate-limited',
   'offline', 'unreachable', 'timed-out', 'service-error', 'bad-request', 'voice-blend', 'voice-unavailable',
-  'playback', 'no-text', 'kindle', 'google-docs', 'disconnected', 'budget-reached', 'budget-unavailable', 'unknown',
+  'playback', 'no-text', 'kindle', 'google-docs', 'ocr', 'disconnected', 'budget-reached', 'budget-unavailable', 'unknown',
 ];
 
 /**
@@ -41,6 +41,7 @@ const CODES = {
   'no-text': 'no-text',
   kindle: 'kindle',
   'google-docs': 'google-docs', // google-docs.js DocError: Docs didn't send a document's text
+  ocr: 'ocr', // offline OCR capture or recognition failed
   disconnected: 'disconnected',
   'budget-reached': 'budget-reached', // spending.js: this month's limit stops paid voices
   'budget-unavailable': 'budget-unavailable', // spending.js: the limit couldn't be checked, so nothing paid was sent
@@ -143,6 +144,7 @@ export function recoveryFor(category, { engine, name = 'the voice', serverCost }
     'no-text': ['info', 'Nothing to read here', '', []],
     kindle: ['error', "This Kindle page couldn't be read", '', [retry]],
     'google-docs': ['error', "This Google Doc couldn't be read", '', [retry]],
+    ocr: ['error', "This text couldn't be recognised", '', [retry]],
     disconnected: ['info', 'Tellry was updated', "This page's player stopped. Start reading again from Tellry's toolbar button.", []],
     // A server (`serverCost`, local-profiles.js) is held back unless it was marked free.
     'budget-reached': engine === 'localServer' && serverCost !== 'paid'
@@ -158,7 +160,7 @@ export function recoveryFor(category, { engine, name = 'the voice', serverCost }
 // --- The report ----------------------------------------------------------------------------------
 
 const PLATFORMS = ['Windows', 'macOS', 'Linux', 'Chrome OS', 'ChromeOS', 'Android'];
-const SOURCES = ['page', 'selection', 'kindle', 'google-docs'];
+const SOURCES = ['page', 'selection', 'kindle', 'google-docs', 'ocr'];
 const VERSION = /^\d{1,4}(\.\d{1,5}){0,3}$/;
 // Model names and voice ids from Tellry's own lists look like these; one typed in by hand is checked
 // against the list it must be on, so the pattern only keeps out the odd characters.
@@ -192,7 +194,7 @@ export function diagnosticFacts(input = {}, { knownModels = {}, knownVoices = {}
   return facts;
 }
 
-const SOURCE_NAMES = { page: 'a web page', selection: 'selected text', kindle: 'a Kindle page', 'google-docs': 'a Google Doc' };
+const SOURCE_NAMES = { page: 'a web page', selection: 'selected text', kindle: 'a Kindle page', 'google-docs': 'a Google Doc', ocr: 'an image or screen region' };
 
 /** The report as text, from diagnosticFacts' result: what Copy puts on the clipboard. */
 export function diagnosticsText(facts) {

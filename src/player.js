@@ -23,7 +23,7 @@ const ENGINE_NAMES = {
 // Problems whose message is Tellry's own explanation, shown as the card's text. For the others the
 // message may carry a server's words: they are shown apart, under "What OpenAI said" (or whichever
 // voice it was), and never copied into a report.
-const OWN_WORDS = new Set(['no-text', 'kindle', 'google-docs']);
+const OWN_WORDS = new Set(['no-text', 'kindle', 'google-docs', 'ocr']);
 // Problems whose card already says it all: their message isn't shown again.
 const SAID_IN_FULL = new Set(['keys-locked', 'keys-unreadable', 'key-missing', 'disconnected']);
 
@@ -866,6 +866,7 @@ export function createPlayer(h) {
       if (action === 'fallback-use' || action === 'fallback-skip') h.onFallbackChoice?.(action === 'fallback-use' ? 'use' : 'skip');
       else if (action === 'fallback-stay') h.onStayWithBackup?.();
       else if (action === 'main-voice') h.onMainVoice?.();
+      else if (action === 'open-ocr-reader') h.onOpenOcrReader?.();
       return;
     }
     closeCard();
@@ -873,7 +874,7 @@ export function createPlayer(h) {
     if (action === 'retry') h.onRetry();
     else if (action === 'free-voice') h.onFreeVoice();
   }
-  const NOTICE_ACTIONS = new Set(['ok', 'fallback-use', 'fallback-skip', 'fallback-stay', 'main-voice']);
+  const NOTICE_ACTIONS = new Set(['ok', 'fallback-use', 'fallback-skip', 'fallback-stay', 'main-voice', 'open-ocr-reader']);
 
   // Dismissing a note that a backup reads clears it; a question stays open, one click away.
   $('.dismiss').addEventListener('click', () => (problem?.dismissible ? ui.clearNotice() : closeCard({ restoreFocus: true })));

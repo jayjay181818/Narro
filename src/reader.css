@@ -238,8 +238,8 @@ html { background: var(--reader-paper, var(--bg)); }
   display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px;
 }
 .reader-paste select { min-height: 32px; padding: 4px 8px; cursor: pointer; }
-.pdf-access { display: grid; gap: 10px; justify-items: start; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border-strong); }
-.pdf-access p { margin: 0; }
+.pdf-access, .pdf-ocr { display: grid; gap: 10px; justify-items: start; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border-strong); }
+.pdf-access p, .pdf-ocr p { margin: 0; }
 .pdf-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .pdf-progress progress { flex: 1 1 160px; accent-color: var(--accent); }
 .pdf-progress span { color: var(--muted); font-variant-numeric: tabular-nums; }

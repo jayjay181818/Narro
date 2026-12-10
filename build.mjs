@@ -115,7 +115,7 @@ const contexts = await Promise.all([
   esbuild.context({ ...common, entryPoints: ['src/update-frame.js'], outdir: out, format: 'iife' }),
   esbuild.context({ ...common, entryPoints: ['src/background.js', 'src/options.js', 'src/popup.js', 'src/reader.js', 'src/sidepanel.js'], outdir: out, format: 'esm' }),
   esbuild.context({ ...common, entryPoints: ['src/offscreen.js'], outdir: out, format: 'esm' }),
-  esbuild.context({ ...common, entryPoints: ['src/pdf-extract.js'], outdir: out, format: 'esm', minify: true }),
+  esbuild.context({ ...common, entryPoints: ['src/pdf-extract.js', 'src/pdf-ocr.js'], outdir: out, format: 'esm', minify: true }),
   esbuild.context({ ...common, entryPoints: ['src/pdf-worker.js'], outfile: `${out}/pdf/pdf.worker.min.mjs`, format: 'esm', minify: true }),
   // The MP3 encoder for exports holds lamejs (LGPL-3.0): kept in a file of its own, unminified.
   esbuild.context({ ...common, entryPoints: ['src/export-worker.js'], outdir: out, format: 'esm', legalComments: 'inline' }),
