@@ -32,6 +32,7 @@ import { createExportHandler, EXPORT_QUOTE_ALARM } from './export-flow.js';
 import { authorizeClip, exportCredentials } from './export-authority.js';
 import { READER_DOC_PREFIX, READER_DOCS_KEY, MAX_READER_DOCS, isReaderDocId, readerDocId, readerDocOf } from './reader-doc.js';
 import { isPdfUrl } from './pdf-text.js';
+import { googleDocAt } from './google-docs.js';
 import {
   SLEEP_TIMER_KEY, SLEEP_TIMER_ALARM, SLEEP_EXTEND_MINUTES, SLEEP_FADE_MS,
   normalizeSleepTimer, createSleepTimer, extendSleepTimer, isSleepTimerExpired,
@@ -94,7 +95,15 @@ const pagesGone = new Map();
 const timesGone = (tabId) => pagesGone.get(tabId) ?? 0;
 
 async function ensureOffscreen() {
+  if (creatingOffscreen) {
+    await creatingOffscreen;
+    return;
+  }
   const contexts = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
+  if (creatingOffscreen) {
+    await creatingOffscreen;
+    return;
+  }
   if (contexts.length) return;
   creatingOffscreen ??= chrome.offscreen
     .createDocument({ url: 'offscreen.html', reasons: ['AUDIO_PLAYBACK', 'WORKERS'], justification: 'Play synthesized speech; run local Kokoro and offline OCR workers; process page images' })
@@ -106,7 +115,7 @@ const sendOffscreen = (msg) => chrome.runtime.sendMessage({ target: 'offscreen',
 
 async function toOffscreen(msg, { create = true } = {}) {
   if (create) await ensureOffscreen();
-  else if (!(await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })).length) return null;
+  else if (creatingOffscreen || !(await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })).length || creatingOffscreen) return null;
   return sendOffscreen(msg);
 }
 
@@ -770,8 +779,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     startRegionOcr(msg.tabId).then(sendResponse, (e) => sendResponse({ error: e.message }));
     return true;
   }
-  // Rendered PDF page images from Tellry's reader view for offline OCR (pdf-ocr.js).
-  if (msg.type === 'ocr-page-image' && isNarroPage(sender)) {
+  // Rendered PDF page images from Tellry's reader view (pdf-ocr.js), or visible Google Docs
+  // canvas tiles from the top frame of a Google Doc (google-docs-highlight.js).
+  const allowPageOcr = isNarroPage(sender) || (sender.tab && sender.frameId === 0 && !!googleDocAt(sender.url || sender.tab.url));
+  if (msg.type === 'ocr-page-image' && allowPageOcr) {
     if (typeof msg.requestId !== 'string' || !msg.requestId || msg.requestId.length > 80 || typeof msg.dataUrl !== 'string') {
       sendResponse({ error: 'Invalid OCR page request.' });
       return;

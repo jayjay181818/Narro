@@ -10,6 +10,7 @@ import { createKindleReader, isKindleUrl, visualSentenceAt } from './kindle.js';
 import { selectScreenRegion, findTargetImage, visibleImageRect, waitTwoFrames } from './ocr-overlay.js';
 import { ocrResultToSentences } from './ocr-text.js';
 import { docKey, docTitle, googleDocAt, readGoogleDoc, sameDoc } from './google-docs.js';
+import { createDocsHighlighter } from './google-docs-highlight.js';
 import { chunkBounds, chunkEnd, chunkLimits, chunkText, sentenceAtFraction, sentenceEndFraction, startsNewBlock } from './chunks.js';
 import { pageKey, loadPosition, savePosition, clearPosition, findPosition } from './positions.js';
 import { PAGE_SHORTCUTS } from './shortcuts.js';
@@ -111,7 +112,7 @@ function main() {
   }) : null;
   // A document in Google Docs' editor, which draws it on a canvas: its text comes from Docs' own
   // download of it (google-docs.js), not from the page, which holds only Docs' menus and outline.
-  // Nothing on the page can be marked as it's read.
+  // In-editor sentence highlighting aligns spoken sentences onto visible pages (google-docs-highlight.js).
   const docs = !kindle && !!googleDocAt(location.href);
   // Whether this page's own text has DOM Ranges (not Kindle, not Google Docs).
   const pageRanged = !kindle && !docs;
@@ -159,6 +160,7 @@ function main() {
   const forcedColours = globalThis.matchMedia?.(FORCED_COLOURS);
   const reading = () => isRanged() && !!globalThis.CSS?.highlights?.has('ai-reader-sentence');
 
+  let docsHighlighter = null;
   function writeCss() {
     const css = pageCss(display, { fade: fade?.colours, words: showWords });
     if (style.textContent !== css) style.textContent = css;
@@ -183,6 +185,7 @@ function main() {
       } else clearWord();
     }
     writeCss();
+    docsHighlighter?.refreshStyle();
     // Mid-reading: the sentence being read gets the new marks now, not at the next one.
     if (reading()) markRest(state.idx);
   }
@@ -275,9 +278,22 @@ function main() {
   // `scroll`: follow the sentence if it's out of view (settings.autoScroll); not when only its marks
   // are put back after the page drew it again. `gentle`: reading starts or jumps here, where the
   // reader may be looking: if it can be seen, nothing moves (follow-scroll.js).
+  docsHighlighter = docs
+    ? createDocsHighlighter({
+      send: (msg) => send(msg),
+      getDisplay: () => display,
+      autoScroll: () => !!state.settings?.autoScroll,
+      reducedMotion: () => reducedMotion(),
+    })
+    : null;
+
   function highlight(i, { scroll = true, gentle = false } = {}) {
     const s = state.sentences[i];
     if (kindle && !state.ocrMode) return kindle.highlight(upcoming ? null : s);
+    if (docs && !state.ocrMode) {
+      docsHighlighter?.highlight(i, state.sentences, { scroll });
+      return;
+    }
     if (!isRanged() || !s || !globalThis.CSS?.highlights) return;
     if (!anchored(s)) {
       // Its Range may now cover other text: no marks rather than wrong ones (see checkMarks).
@@ -323,6 +339,7 @@ function main() {
 
   function clearHighlight() {
     kindle?.clear();
+    docsHighlighter?.clear();
     CSS.highlights?.delete('ai-reader-sentence');
     CSS.highlights?.delete('ai-reader-block');
     clearFade();

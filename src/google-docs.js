@@ -6,8 +6,8 @@
 // downloading off for viewers). Fetching creates no download file. Playback uses the selected voice.
 //
 // What the download adds to the document: comments, as [a], [b]… after the text they're on, and
-// their words at the end; those are left out. Footnotes are kept as Docs writes them. Nothing on the
-// page shows which sentence is being read: there is no text there to mark (see FORK_CHANGES.md).
+// their words at the end; those are left out. Footnotes are kept as Docs writes them. In-editor
+// sentence highlighting overlays the visible canvas pages separately (google-docs-highlight.js).
 //
 // No chrome.* APIs: content.js passes in the page's address and fetch.
 

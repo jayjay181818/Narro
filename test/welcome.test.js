@@ -44,9 +44,11 @@ test('Welcome onboarding: selects engine, saves setting, previews voice, and ope
   const controller = initWelcome(doc, {
     chrome: fakeChrome,
     getSettings: async () => structuredClone(stored),
-    updateSettings: async (patch) => {
-      stored = { ...stored, ...patch };
-      return structuredClone(stored);
+    updateSettings: async (change) => {
+      assert.equal(typeof change, 'function', 'updateSettings takes a mutator callback');
+      const next = structuredClone(stored);
+      change(next);
+      stored = next;
     },
   });
 

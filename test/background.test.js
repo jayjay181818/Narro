@@ -450,3 +450,49 @@ test('Global commands: stop-reading stops the reading tab', async () => {
   assert.ok(fake.sentToTabs.slice(before).some((m) => m.tabId === 42 && m.msg.type === 'control' && m.msg.action === 'stop'));
   await fake.chrome.storage.session.remove('readerState');
 });
+
+test('Offscreen creation race: concurrent callers wait for createDocument even if getContexts sees the new document early', async () => {
+  const realGetContexts = fake.chrome.runtime.getContexts;
+  const realCreateDocument = fake.chrome.offscreen.createDocument;
+  const realSendMessage = fake.chrome.runtime.sendMessage;
+  let created = false;
+  let finishedCreate = false;
+  let resolveCreate;
+  const sentBeforeReady = [];
+
+  fake.chrome.runtime.getContexts = async () => (created ? [{ contextType: 'OFFSCREEN_DOCUMENT' }] : []);
+  fake.chrome.offscreen.createDocument = () => {
+    created = true; // Chrome registers the context before offscreen.js finishes module evaluation
+    return new Promise((resolve) => {
+      resolveCreate = () => {
+        finishedCreate = true;
+        resolve();
+      };
+    });
+  };
+  fake.chrome.runtime.sendMessage = async (msg) => {
+    if (msg?.target === 'offscreen' && !finishedCreate) sentBeforeReady.push(msg.cmd);
+    return realSendMessage(msg);
+  };
+
+  try {
+    await local.set({ settings: { engine: 'localServer', localServer: { baseUrl: 'http://127.0.0.1:8880', model: 'kokoro', voice: 'af_heart' } } });
+    const docsSender = { ...senders.tab(55), frameId: 0, url: 'https://docs.google.com/document/d/synthetic-editor-fixture-12345/edit' };
+    const pOcr = send({ type: 'ocr-page-image', requestId: 'race-1', dataUrl: 'data:image/png;base64,AA==' }, docsSender);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(created, true, 'ocr-page-image starts offscreen creation');
+    const pCached = send({ type: 'cached', texts: ['Hello world.'] }, docsSender);
+    const pSpeak = send({ type: 'speak', seq: 99, text: 'Hello world.' }, docsSender);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.deepEqual(await pCached, { index: -1 }, 'create:false calls return immediately without messaging a booting offscreen doc');
+    assert.deepEqual(sentBeforeReady, [], 'no offscreen message may fire before createDocument settles');
+    resolveCreate();
+    await Promise.all([pOcr, pSpeak]);
+    assert.deepEqual(sentBeforeReady, []);
+  } finally {
+    fake.chrome.runtime.getContexts = realGetContexts;
+    fake.chrome.offscreen.createDocument = realCreateDocument;
+    fake.chrome.runtime.sendMessage = realSendMessage;
+    await local.set({ settings: { engine: 'gemini' } });
+  }
+});
