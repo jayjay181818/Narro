@@ -7,7 +7,7 @@
 // Pure logic over sentences as text.js makes them ({ text, range, blockIndex, el, root, key, read,
 // anchor }); the page itself is only touched to make Ranges.
 
-import { anchorOf } from './text.js';
+import { anchorOf, isNodeConnected } from './text.js';
 import { nodesOnPage, textPositions, unreadFor } from './word-ranges.js';
 
 /**
@@ -19,7 +19,7 @@ import { nodesOnPage, textPositions, unreadFor } from './word-ranges.js';
 export function anchored(sentence) {
   const { range, anchor: a } = sentence ?? {};
   return !!range && !!a && range.startContainer === a.sc && range.startOffset === a.so && range.endContainer === a.ec
-    && range.endOffset === a.eo && a.sc.isConnected && a.ec.isConnected && nodesOnPage(sentence);
+    && range.endOffset === a.eo && isNodeConnected(a.sc) && isNodeConnected(a.ec) && nodesOnPage(sentence);
 }
 
 // Sentences named by the same key (one chat message), or all those without one.
@@ -81,6 +81,7 @@ function bind(sentence, target, offset) {
     if (!positions) return null;
     const first = positions[offset];
     const last = positions[offset + sentence.text.length - 1];
+    if (!first || !last || first.node.ownerDocument !== last.node.ownerDocument || first.node.getRootNode() !== last.node.getRootNode()) return null;
     range = first.node.ownerDocument.createRange();
     range.setStart(first.node, first.offset);
     range.setEnd(last.node, last.offset + 1);
