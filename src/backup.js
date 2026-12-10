@@ -69,6 +69,11 @@ export function createBackup(settings, { servers = false, now = Date.now(), vers
     backup.preferences.fallbacks = backup.preferences.fallbacks.filter((target) => target.engine !== 'localServer');
     notes.push(`${onServers.length === 1 ? 'A backup voice on a saved server was' : `${onServers.length} backup voices on saved servers were`} left out, as saved servers aren't included.`);
   }
+  if (!servers && Array.isArray(backup.preferences.siteOverrides)) {
+    backup.preferences.siteOverrides = backup.preferences.siteOverrides
+      .map((entry) => (entry.voice?.engine === 'localServer' ? (entry.rate !== undefined ? { host: entry.host, rate: entry.rate } : null) : entry))
+      .filter(Boolean);
+  }
   if (servers) {
     const copy = structuredClone(settings ?? {});
     if (copy.localServer || Array.isArray(copy.localServerProfiles)) syncProfiles(copy); // the server in use is saved too
@@ -142,6 +147,14 @@ function restorable(preview, { preferences = true, servers = true } = {}) {
     const kept = rest.fallbacks.filter((target) => target.engine !== 'localServer' || ids.has(target.profile));
     left = rest.fallbacks.length - kept.length;
     rest.fallbacks = kept;
+  }
+  if (Array.isArray(rest.siteOverrides)) {
+    const ids = new Set(serverPart?.profiles.map((p) => p.id) ?? []);
+    rest.siteOverrides = rest.siteOverrides
+      .map((entry) => (entry.voice?.engine === 'localServer' && !ids.has(entry.voice.profile)
+        ? (entry.rate !== undefined ? { host: entry.host, rate: entry.rate } : null)
+        : entry))
+      .filter(Boolean);
   }
   return { serverPart, engine, rest, left };
 }

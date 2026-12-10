@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shortcutKeys } from '../src/shortcuts.js';
+import { shortcutKeys, PAGE_SHORTCUTS } from '../src/shortcuts.js';
 
 const labels = (keys) => keys.map((key) => key.label);
 const names = (keys) => keys.map((key) => key.name);
@@ -31,4 +31,18 @@ test('a single key name is not split into letters', () => {
 test('an unassigned shortcut has no keys', () => {
   assert.deepEqual(shortcutKeys('', true), []);
   assert.deepEqual(shortcutKeys(undefined, false), []);
+});
+
+test('PAGE_SHORTCUTS includes speed, paragraph navigation, and sleep timer with key caps', () => {
+  const actions = PAGE_SHORTCUTS.map((s) => [s.action, s.code]);
+  assert.ok(actions.some(([a, c]) => a === 'faster' && c === 'ArrowUp'));
+  assert.ok(actions.some(([a, c]) => a === 'slower' && c === 'ArrowDown'));
+  assert.ok(actions.some(([a, c]) => a === 'prev-paragraph' && c === 'BracketLeft'));
+  assert.ok(actions.some(([a, c]) => a === 'next-paragraph' && c === 'BracketRight'));
+  assert.ok(actions.some(([a, c]) => a === 'sleep-timer' && c === 'KeyT'));
+
+  assert.deepEqual(labels(shortcutKeys('Alt+Shift+BracketLeft', false)), ['Alt', 'Shift', '[']);
+  assert.deepEqual(names(shortcutKeys('Alt+Shift+BracketRight', true)), ['Option', 'Shift', 'Right bracket']);
+  assert.deepEqual(labels(shortcutKeys('Alt+Shift+Up', true)), ['⌥', '⇧', '↑']);
+  assert.deepEqual(labels(shortcutKeys('Alt+Shift+Down', false)), ['Alt', 'Shift', '↓']);
 });

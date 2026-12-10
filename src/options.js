@@ -1076,6 +1076,8 @@ async function testLocalServer({ blend: trying } = {}) {
 const CHROME_SHORTCUTS = [
   ['play-pause', 'Play / pause on any page'],
   ['pick-start', 'Choose where to start'],
+  ['stop-reading', 'Stop reading'],
+  ['read-selection', 'Read selection'],
 ];
 function keyCaps(keys) {
   return keys.map(({ label, name }) => {

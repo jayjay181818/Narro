@@ -14,6 +14,7 @@ import { barSegments, layoutKey, paragraphIndexAt, readingFraction, segmentFills
 import { recoveryFor } from './diagnostics.js';
 import { serverCost } from './local-profiles.js';
 import { anchoredResize, clampPosition, fromStored, isStored, nudge, presetOf, presetSpot, siteKey, storedPlacement, toStored } from './player-placement.js';
+import { SLEEP_PRESETS, formatSleepTimer, formatSleepTimerBadge } from './sleep-timer.js';
 
 const ENGINE_NAMES = {
   openai: 'OpenAI', elevenlabs: 'ElevenLabs', gemini: 'Gemini', openrouter: 'OpenRouter', kokoro: 'Kokoro',
@@ -72,6 +73,7 @@ const ICONS = {
   lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0v2z"/></svg>',
   info: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>',
   tick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
 };
 
 // The Position menu's places (player-placement.js PRESETS), in its order, as they're named.
@@ -136,6 +138,13 @@ const STYLE = `
   /* Choosing where to start is the main thing to do besides play, so it shares the play button's green. */
   .pick { border-radius: 50%; background: var(--green); color: var(--ink); }
   .pick[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--green); }
+  .sleep.active {
+    width: auto; padding: 0 8px; gap: 4px; display: inline-flex; align-items: center;
+    background: var(--field); border: 1px solid var(--border-strong); border-radius: 999px; color: var(--green-text);
+  }
+  .sleep.active:hover { background: var(--hover); }
+  .sleep-pill { font-size: 11.5px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .menu-sep { height: 1px; margin: 4px 6px; background: var(--border); }
   .small { width: 26px; height: 26px; }
   .small svg { width: 14px; height: 14px; }
   .rate { min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 650; }
@@ -298,6 +307,7 @@ const TEMPLATE = `
       <span class="viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       <span class="buffer" role="meter" aria-label="Buffered speech" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0"><b></b></span>
       <span class="info"><span class="text"></span></span>
+      <button type="button" class="icon sleep" aria-label="Sleep timer" aria-haspopup="menu" aria-expanded="false" aria-controls="sleep-menu" title="Sleep timer">${ICONS.moon}<span class="sleep-pill" hidden></span></button>
       <button type="button" class="pick" aria-label="Choose where to start" aria-pressed="false" title="Choose where to start: click any sentence"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2h2v4h-2zm0 16h2v4h-2zM2 11h4v2H2zm16 0h4v2h-4zm-6-4a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></button>
       <button type="button" class="icon settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7c-.6.3-1.2.6-1.7 1l-2.5-1-2 3.4L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1c.5.4 1.1.7 1.7 1l.4 2.7h4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
       <button type="button" class="icon min" aria-label="Minimise player" title="Minimise"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17h12v2H6z"/></svg></button>
@@ -317,6 +327,15 @@ const TEMPLATE = `
   <div class="menu" id="place-menu" role="menu" aria-label="Position" hidden>
     <div class="menu-head" aria-hidden="true"><span class="menu-title">Position</span><span class="menu-note"></span></div>
     ${PLACES.map(([name, label]) => `<button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-preset="${name}"><span class="tick">${ICONS.tick}</span>${label}</button>`).join('')}
+  </div>
+  <div class="menu sleep-menu" id="sleep-menu" role="menu" aria-label="Sleep timer" hidden>
+    <div class="menu-head" aria-hidden="true"><span class="sleep-menu-title">Sleep timer</span><span class="menu-note sleep-menu-note"></span></div>
+    ${SLEEP_PRESETS.map((m) => `<button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-sleep-minutes="${m}"><span class="tick">${ICONS.tick}</span>${m} min</button>`).join('')}
+    <button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-sleep-mode="paragraph"><span class="tick">${ICONS.tick}</span>End of paragraph</button>
+    <button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" data-sleep-mode="page"><span class="tick">${ICONS.tick}</span>End of page</button>
+    <div class="menu-sep sleep-active-only" hidden></div>
+    <button type="button" role="menuitem" tabindex="-1" class="sleep-active-only" data-sleep-action="extend" hidden><span class="tick"></span>+5 min</button>
+    <button type="button" role="menuitem" tabindex="-1" class="sleep-active-only" data-sleep-action="clear" hidden><span class="tick"></span>Cancel timer</button>
   </div>
   <span id="grip-help" class="sr">Use the arrow keys to move the player; hold Shift for bigger steps. Press Enter for Position, to put it at the bottom centre or in a corner. Home puts it back in its usual place.</span>
   <div class="sr announce" aria-live="assertive" aria-atomic="true"></div>`;
@@ -392,9 +411,12 @@ export function createPlayer(h) {
   let minimized = false;
   let moved = false; // moved before the saved position loaded: that one doesn't apply
   const grips = $$('.grip'); // the full player's handle and the minimised one's
-  const menu = $('.menu'); // Position, opened from either handle
-  const placeItems = $$('.menu [data-preset]');
+  const menu = $('#place-menu'); // Position, opened from either handle
+  const placeItems = $$('#place-menu [data-preset]');
   let menuOpener = null; // the handle it was opened from
+  const sleepBtn = $('.sleep');
+  const sleepMenu = $('#sleep-menu');
+  let sleepTick = null;
 
   function viewport() {
     const standards = document.compatMode === 'CSS1Compat';
@@ -441,6 +463,7 @@ export function createPlayer(h) {
     }
     positionCard();
     positionMenu();
+    positionSleepMenu();
   }
 
   // Saves this site's position (null forgets it) at once, not after a pause: the page may be
@@ -587,6 +610,7 @@ export function createPlayer(h) {
 
   function openMenu(opener) {
     closeCard();
+    closeSleepMenu();
     // Only a place chosen here is ticked: where it was dragged to is none of them, even near one.
     const current = presetOf(saved);
     for (const item of placeItems) item.setAttribute('aria-checked', String(item.dataset.preset === current));
@@ -643,6 +667,116 @@ export function createPlayer(h) {
   });
   root.addEventListener('pointerdown', (e) => {
     if (!menu.hidden && !e.composedPath().some((el) => el === menu || grips.includes(el))) closeMenu();
+    if (!sleepMenu.hidden && !e.composedPath().some((el) => el === sleepMenu || el === sleepBtn)) closeSleepMenu();
+  });
+
+  // --- Sleep timer menu & live countdown pill ---
+
+  function positionSleepMenu() {
+    if (sleepMenu.hidden || !host.isConnected) return;
+    const vp = viewport();
+    const r = host.getBoundingClientRect();
+    const from = sleepBtn.getBoundingClientRect();
+    const width = sleepMenu.offsetWidth;
+    const left = clampPosition({ left: from.right - width, top: 0 }, { width, height: 0 }, vp, 12).left;
+    sleepMenu.style.left = `${Math.round(left - r.left)}px`;
+    sleepMenu.classList.toggle('below', r.top < vp.height - r.bottom);
+  }
+
+  function paintSleepUi() {
+    const timer = h.getState()?.sleepTimer ?? null;
+    const badge = formatSleepTimerBadge(timer);
+    const label = formatSleepTimer(timer);
+    sleepBtn.classList.toggle('active', !!timer);
+    const pill = $('.sleep-pill');
+    pill.textContent = badge;
+    pill.hidden = !timer;
+    sleepBtn.setAttribute('aria-label', timer ? `Sleep timer: ${label}` : 'Sleep timer');
+    sleepBtn.title = timer ? `Sleep timer: ${label}` : 'Sleep timer';
+    $('.sleep-menu-note').textContent = timer ? (timer.mode === 'minutes' ? `${label} left` : label) : 'Off';
+    for (const item of $$('#sleep-menu [data-sleep-minutes]')) {
+      const checked = timer?.mode === 'minutes' && timer.minutes === Number(item.dataset.sleepMinutes);
+      item.setAttribute('aria-checked', String(checked));
+    }
+    for (const item of $$('#sleep-menu [data-sleep-mode]')) {
+      item.setAttribute('aria-checked', String(timer?.mode === item.dataset.sleepMode));
+    }
+    for (const el of $$('#sleep-menu .sleep-active-only')) el.hidden = !timer;
+    const wantTick = ui.visible && timer?.mode === 'minutes';
+    if (wantTick && !sleepTick) sleepTick = setInterval(paintSleepUi, 1000);
+    else if (!wantTick && sleepTick) {
+      clearInterval(sleepTick);
+      sleepTick = null;
+    }
+  }
+
+  function sleepMenuItems() {
+    return $$('#sleep-menu button').filter((btn) => !btn.hidden);
+  }
+
+  function openSleepMenu() {
+    if (isDisabled(sleepBtn)) return;
+    if (minimized) setMinimized(false);
+    closeCard();
+    closeMenu();
+    paintSleepUi();
+    sleepBtn.setAttribute('aria-expanded', 'true');
+    sleepMenu.hidden = false;
+    positionSleepMenu();
+    const items = sleepMenuItems();
+    (items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items[0])?.focus();
+  }
+
+  function closeSleepMenu({ focusBtn = false } = {}) {
+    if (sleepMenu.hidden) return;
+    sleepMenu.hidden = true;
+    sleepBtn.setAttribute('aria-expanded', 'false');
+    if (focusBtn && host.isConnected && !minimized) sleepBtn.focus();
+  }
+
+  onPress(sleepBtn, () => {
+    if (sleepMenu.hidden) openSleepMenu();
+    else closeSleepMenu({ focusBtn: true });
+  });
+
+  sleepMenu.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    if (btn.dataset.sleepMinutes) {
+      h.onSleepTimerSet?.({ mode: 'minutes', minutes: Number(btn.dataset.sleepMinutes) });
+    } else if (btn.dataset.sleepMode) {
+      h.onSleepTimerSet?.({ mode: btn.dataset.sleepMode });
+    } else if (btn.dataset.sleepAction === 'extend') {
+      h.onSleepTimerExtend?.(5);
+    } else if (btn.dataset.sleepAction === 'clear') {
+      h.onSleepTimerClear?.();
+    }
+    closeSleepMenu({ focusBtn: true });
+  });
+
+  sleepMenu.addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeSleepMenu({ focusBtn: true });
+      return;
+    }
+    if (e.key === 'Tab') {
+      closeSleepMenu({ focusBtn: true });
+      return;
+    }
+    const items = sleepMenuItems();
+    const at = items.indexOf(focused());
+    const last = items.length - 1;
+    const to = { ArrowDown: at < last ? at + 1 : 0, ArrowUp: at > 0 ? at - 1 : last, Home: 0, End: last }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    items[to]?.focus();
+  });
+
+  sleepMenu.addEventListener('focusout', (e) => {
+    const to = e.relatedTarget;
+    if (!to || (!sleepMenu.contains(to) && to !== sleepBtn)) closeSleepMenu();
   });
 
   // --- Minimise and show again, keeping the edge nearest the window's side where it was ---
@@ -653,6 +787,7 @@ export function createPlayer(h) {
     const vp = viewport();
     const before = rectOf();
     closeMenu();
+    closeSleepMenu();
     if (min) closeCard();
     minimized = min;
     $('.full').hidden = min;
@@ -902,6 +1037,7 @@ export function createPlayer(h) {
     if (e.composedPath().includes(host)) return;
     closeCard();
     closeMenu();
+    closeSleepMenu();
   }, true);
 
   // --- Voice visualizer ---
@@ -994,6 +1130,9 @@ export function createPlayer(h) {
       const hadFocus = !!focused();
       closeCard();
       closeMenu();
+      closeSleepMenu();
+      clearInterval(sleepTick);
+      sleepTick = null;
       cancelAnimationFrame(vizFrame);
       vizFrame = 0;
       // The player comes back full size next time, where it was saved.
@@ -1008,6 +1147,11 @@ export function createPlayer(h) {
     },
     captureHidden(hidden) {
       host.style.visibility = hidden ? 'hidden' : '';
+    },
+    toggleSleepMenu() {
+      if (!ui.visible) return;
+      if (sleepMenu.hidden) openSleepMenu();
+      else closeSleepMenu({ focusBtn: true });
     },
     render() {
       const s = h.getState();
@@ -1049,7 +1193,9 @@ export function createPlayer(h) {
       setDisabled($('.slower'), !!s.disconnected || s.rate <= 0.5 + 1e-9);
       setDisabled($('.faster'), !!s.disconnected || s.rate >= 3 - 1e-9);
       setDisabled($('.pick'), !!s.disconnected);
+      setDisabled(sleepBtn, !!s.disconnected);
       setDisabled($('.settings'), !!s.disconnected);
+      paintSleepUi();
       for (const button of $$('.actions button')) setDisabled(button, !!s.disconnected);
       renderBar(s, layout, busy);
 

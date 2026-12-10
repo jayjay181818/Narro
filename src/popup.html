@@ -109,6 +109,30 @@
       </div>
     </div>
 
+    <!-- Per-site voice & speed override for this tab's host (site-prefs.js). -->
+    <div class="site-bar" id="site-bar" hidden>
+      <span class="site-label" id="site-label"></span>
+      <div class="site-actions">
+        <button type="button" class="link-button" id="site-save">Save for this site</button>
+        <button type="button" class="link-button" id="site-reset" hidden>Reset</button>
+      </div>
+    </div>
+
+    <!-- Sleep timer (sleep-timer.js): quick presets or live countdown with +5m / Cancel. -->
+    <div class="sleep-bar" id="sleep-bar">
+      <span class="sleep-head"><span class="sleep-icon" id="sleep-icon"></span><span id="sleep-status">Sleep timer</span></span>
+      <div class="sleep-controls" id="sleep-presets" role="group" aria-label="Sleep timer presets">
+        <button type="button" class="chip" data-sleep-min="15">15m</button>
+        <button type="button" class="chip" data-sleep-min="30">30m</button>
+        <button type="button" class="chip" data-sleep-mode="paragraph" title="Pause at end of paragraph">¶</button>
+        <button type="button" class="chip" data-sleep-mode="page" title="Stop at end of page">Page</button>
+      </div>
+      <div class="sleep-controls" id="sleep-active" hidden>
+        <button type="button" class="chip" id="sleep-extend">+5m</button>
+        <button type="button" class="chip" id="sleep-cancel">Cancel</button>
+      </div>
+    </div>
+
     <p class="hint" id="reading-hint" hidden>Changes to voice or speed apply while it reads.</p>
     <p class="hint status" id="status" role="status" aria-live="polite"></p>
 

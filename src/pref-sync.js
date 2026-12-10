@@ -200,8 +200,9 @@ function itemToWrite(remote, merged, servers, keep, now, quota) {
     delete item.servers;
     left.push('servers');
   }
-  const byLength = Object.keys(merged).filter((path) => typeof merged[path] === 'string' && !(path in keep))
-    .sort((a, b) => merged[b].length - merged[a].length);
+  const byLength = Object.keys(merged)
+    .filter((path) => (typeof merged[path] === 'string' || Array.isArray(merged[path])) && !(path in keep))
+    .sort((a, b) => JSON.stringify(merged[b]).length - JSON.stringify(merged[a]).length);
   for (const path of byLength) {
     if (size() <= quota) break;
     delete prefs[path];

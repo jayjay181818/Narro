@@ -34,6 +34,22 @@ body { background: var(--bg); }
 .speed { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
 .rate-out { margin-left: auto; font-weight: 650; font-variant-numeric: tabular-nums; }
 
+/* Per-site override & sleep timer strips */
+.site-bar, .sleep-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 10px; background: var(--field); border: 1px solid var(--border); border-radius: 10px;
+  font-size: 12px;
+}
+.site-label { color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.site-bar.active .site-label { color: var(--green-text); font-weight: 600; }
+.site-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.sleep-head { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 500; min-width: 0; font-variant-numeric: tabular-nums; }
+.sleep-bar.active .sleep-head { color: var(--green-text); font-weight: 650; }
+.sleep-icon { display: grid; flex: none; }
+.sleep-icon svg { width: 15px; height: 15px; }
+.sleep-controls { display: flex; align-items: center; gap: 4px; flex: none; }
+.sleep-controls .chip { padding: 3px 7px; font-size: 11.5px; }
+
 .status { min-height: 0; }
 .status:empty { display: none; }
 .status.error { color: var(--error); font-weight: 600; }
