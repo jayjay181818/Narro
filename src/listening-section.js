@@ -16,23 +16,36 @@ import { h, idPrefix, addSectionStyles, say, listeners } from './section-kit.js'
 const DEFAULT_SAMPLE = 'See https://example.com/guide [1] (optional) for API details.';
 
 const LISTENING_CSS = `
-.listening-section .ls-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.listening-section .ls-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .listening-section .ls-item {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px;
-  border: 1px solid var(--border); border-radius: 8px; background: var(--field);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 9px; padding: 9px 11px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--field);
+  transition: border-color .14s ease, opacity .14s ease;
+}
+.listening-section .ls-item:hover { border-color: var(--border-strong); }
+.listening-section .ls-item > input[type="checkbox"] {
+  width: 15px; height: 15px; margin: 0; accent-color: var(--green); cursor: pointer; flex: none;
 }
 .listening-section .ls-item.disabled { opacity: .6; }
+.listening-section .ls-item .btn.danger {
+  background: transparent; color: var(--error); border-color: color-mix(in srgb, var(--error) 42%, var(--border)); box-shadow: none;
+}
+.listening-section .ls-item .btn.danger:hover:not(:disabled) {
+  background: var(--error); color: var(--danger-fg); border-color: var(--error);
+}
 .listening-section .ls-rule-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 260px; min-width: 0; }
-.listening-section .ls-rule-fields input[type="text"] { flex: 1 1 120px; min-width: 90px; }
+.listening-section .ls-rule-fields input[type="text"] { flex: 1 1 120px; min-width: 90px; background: var(--bg); }
 .listening-section .ls-arrow { color: var(--muted); font-weight: 600; flex: none; }
 .listening-section .ls-rule-flags { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
-.listening-section .ls-flag { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-weight: 500; }
-.listening-section .ls-flag input { width: 14px; height: 14px; margin: 0; accent-color: var(--green); }
-.listening-section .ls-form-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.listening-section .ls-flag { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 500; }
+.listening-section .ls-flag input { width: 14px; height: 14px; margin: 0; accent-color: var(--green); cursor: pointer; }
+.listening-section .ls-form-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .listening-section .ls-form-row .field { flex: 1 1 160px; min-width: 0; }
 .listening-section .ls-try-out {
-  padding: 10px 12px; border-radius: 8px; background: var(--field); border: 1px solid var(--border);
-  font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 38px;
+  padding: 10px 12px; border-radius: 9px;
+  background: color-mix(in srgb, var(--info-bg) 45%, var(--field));
+  border: 1px solid var(--border); border-left: 3px solid var(--green);
+  font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 40px;
 }
 .listening-section .ls-try-out.empty { color: var(--muted); font-style: italic; }
 .listening-section .ls-site-meta { flex: 1 1 200px; min-width: 0; display: grid; gap: 2px; }

@@ -15,17 +15,18 @@ const out = join(here, 'out');
 mkdirSync(out, { recursive: true });
 
 const run = (cmd, args) => execFileSync(cmd, args, { cwd: here, stdio: 'inherit' });
-const remotion = join(here, 'node_modules', '.bin', 'remotion');
+const remotionCli = join(here, 'node_modules', '@remotion', 'cli', 'remotion-cli.js');
+const runRemotion = (args) => run(process.execPath, [remotionCli, ...args]);
 const browser = process.env.REMOTION_BROWSER ? ['--browser-executable', process.env.REMOTION_BROWSER] : [];
 
 // The icon comes from the extension's own, so the video never shows an old one.
 copyFileSync(join(root, 'icons', 'tellry.svg'), join(here, 'public', 'tellry.svg'));
 
-run(remotion, ['render', 'src/index.jsx', 'Demo', join(out, 'demo-render.mp4'), '--codec', 'h264', '--crf', '27', '--x264-preset', 'slow', '--muted', ...browser]);
+runRemotion(['render', 'src/index.jsx', 'Demo', join(out, 'demo-render.mp4'), '--codec', 'h264', '--crf', '27', '--x264-preset', 'slow', '--muted', ...browser]);
 // Remotion writes no audio with --muted; -an makes sure, and +faststart lets the page start playing early.
 run('ffmpeg', ['-v', 'error', '-y', '-i', join(out, 'demo-render.mp4'), '-map', '0:v:0', '-c', 'copy', '-an', '-movflags', '+faststart', join(docs, 'demo.mp4')]);
-run(remotion, ['still', 'src/index.jsx', 'Poster', join(docs, 'demo-poster.jpg'), '--image-format', 'jpeg', '--jpeg-quality', '88', ...browser]);
-run(remotion, ['still', 'src/index.jsx', 'ReadmePoster', join(docs, 'demo-readme.jpg'), '--image-format', 'jpeg', '--jpeg-quality', '88', ...browser]);
+runRemotion(['still', 'src/index.jsx', 'Poster', join(docs, 'demo-poster.jpg'), '--image-format', 'jpeg', '--jpeg-quality', '88', ...browser]);
+runRemotion(['still', 'src/index.jsx', 'ReadmePoster', join(docs, 'demo-readme.jpg'), '--image-format', 'jpeg', '--jpeg-quality', '88', ...browser]);
 
 const mb = (file) => `${(statSync(file).size / 1e6).toFixed(2)} MB`;
 console.log(`docs/demo.mp4 ${mb(join(docs, 'demo.mp4'))}, demo-poster.jpg ${mb(join(docs, 'demo-poster.jpg'))}, demo-readme.jpg ${mb(join(docs, 'demo-readme.jpg'))}`);

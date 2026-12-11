@@ -13,6 +13,14 @@ describes which behaviours still need a real account.
 
 ## Summary
 
+### Tellry 3.1
+
+Version 3.1 refreshes Tellry's visual polish across every surface and hardens the 3.0 architecture after adversarial audits and live multi-site testing:
+
+- **Visual refresh across all surfaces** (`src/ui.css`, `src/popup.css`, `src/sidepanel.css`, `src/options.css`, `src/player.js`, `src/reader.css`, `src/welcome.css`, `src/queue.css`, `src/reading-display.css`, `src/voice-picker.css`, `src/listening-section.js`, `src/section-styles.js`): refined surface depth, Geist display headings, translucent frosted floating player, compact toolbar popup fitting within Chrome's 600 px height without scrolling, polished Side Panel reading typography, and refreshed demo video and Chrome Web Store artwork.
+- **Parser, OCR & Docs hardening** (`src/zip-reader.js`, `src/pdf-ocr.js`, `src/ocr-engine.js`, `src/markdown-extract.js`, `src/docx-extract.js`, `src/html-blocks.js`, `src/doc-formats.js`, `src/google-docs-highlight.js`, `src/background.js`): backpressured bounded ZIP inflation, bundled PDF.js JPEG 2000/JBIG2 decoder fallbacks, strict pre-allocation OCR canvas caps, single-use tab+URL-bound screen-region OCR grants, serialized Reader document eviction, linear-time Markdown link scanning, OOXML hidden-text filtering, scientific superscript preservation, content-derived paste resume keys, and improved Google Docs canvas highlight tracking.
+- **Privacy, sync, speech rules & live-site fixes** (`src/preferences.js`, `src/backup-section.js`, `src/positions.js`, `src/speech-rules.js`, `src/content.js`, `src/sidepanel.js`, `src/offscreen.js`, `src/site-rules.js`, `src/text.js`): local-only per-site overrides with backup restore consent gating, Incognito suppression and preview-free reading positions, drift-free word highlighting under speech rules, same-origin iframe highlighting, sleep-timer mid-fade renewal recovery, and live-site extraction fixes across major docs and newsrooms.
+
 ### Tellry 3.0
 
 Version 3.0 brings six major additions alongside accessibility, onboarding, and audit fixes:

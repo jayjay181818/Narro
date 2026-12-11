@@ -93,16 +93,20 @@ const STYLE = `
   /* Tellry's colours, as in the redesign: ink and paper with the logo's green. */
   .full, .mini, .card, .menu {
     --bg: #ffffff; --fg: #1a1917; --muted: #625f59; --field: #f7f6f2; --hover: #efede7;
-    --border: #e4e1d9; --border-strong: #cfcbc1; --track: #e4e1d9; --green: #4fb56e; --green-text: #2c7a44;
+    --border: #e3dfd6; --border-strong: #c9c4b8; --track: #dbd7ce; --green: #4fb56e; --green-text: #2c7a44;
     --ink: #1a1917; --focus: #2c7a44; --error: #b93d0b; --lock: #8a6a00;
-    --shadow: 0 12px 32px rgba(26, 25, 23, .16);
+    --glass: rgba(255, 255, 255, .93); --rim: inset 0 1px 0 rgba(255, 255, 255, .68);
+    --shadow: 0 16px 40px rgba(26, 25, 23, .16), 0 3px 10px rgba(26, 25, 23, .08);
     font: 13px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--fg); text-align: left;
+    -webkit-font-smoothing: antialiased;
   }
   @media (prefers-color-scheme: dark) {
     .full, .mini, .card, .menu {
-      --bg: #1a1917; --fg: #f7f6f2; --muted: #a8a49c; --field: #24221f; --hover: #2c2a26;
-      --border: #34312d; --border-strong: #4a4640; --track: #3a3732; --green-text: #7fd39a;
-      --focus: #7fd39a; --error: #fb923c; --lock: #e0b84a; --shadow: 0 12px 32px rgba(0, 0, 0, .5);
+      --bg: #1a1917; --fg: #f7f6f2; --muted: #a8a49c; --field: #252320; --hover: #2f2c28;
+      --border: #33302b; --border-strong: #4e4a44; --track: #3e3a35; --green-text: #7fd39a;
+      --focus: #7fd39a; --error: #fb923c; --lock: #e0b84a;
+      --glass: rgba(26, 25, 23, .92); --rim: inset 0 1px 0 rgba(255, 255, 255, .07);
+      --shadow: 0 18px 44px rgba(0, 0, 0, .54), 0 3px 10px rgba(0, 0, 0, .3);
     }
   }
   @media (prefers-contrast: more) {
@@ -114,9 +118,11 @@ const STYLE = `
 
   button {
     all: unset; box-sizing: border-box; cursor: pointer; display: grid; place-items: center; flex: none;
-    width: 32px; height: 32px; border-radius: 8px; color: inherit;
+    width: 32px; height: 32px; border-radius: 9px; color: inherit;
+    transition: background .14s ease, color .14s ease, transform .1s ease, box-shadow .14s ease, filter .14s ease;
   }
   button.icon:hover, .grip:hover { background: var(--hover); }
+  button:active:not([aria-disabled="true"]) { transform: scale(.94); }
   button:focus-visible, summary:focus-visible, .info:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
   button[aria-disabled="true"] { opacity: .4; cursor: default; }
   button.icon[aria-disabled="true"]:hover { background: none; }
@@ -124,8 +130,9 @@ const STYLE = `
 
   /* --- Full player --- */
   .full {
-    display: grid; gap: 4px; width: min(640px, calc(100vw - 24px)); padding: 6px 10px 8px;
-    background: var(--bg); border: 1px solid var(--border-strong); border-radius: 18px; box-shadow: var(--shadow);
+    display: grid; gap: 5px; width: min(640px, calc(100vw - 24px)); padding: 7px 11px 8px;
+    background: var(--glass); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    border: 1px solid var(--border-strong); border-radius: 20px; box-shadow: var(--shadow), var(--rim);
     touch-action: none; user-select: none;
   }
   .row { display: flex; align-items: center; gap: 2px; min-width: 0; }
@@ -133,16 +140,33 @@ const STYLE = `
   .grip svg { width: 15px; height: 15px; }
   .dragging, .dragging * { cursor: grabbing !important; }
   /* The Tellry logo's colours: green with ink (white on this green would be too low-contrast). */
-  .play { width: 38px; height: 38px; border-radius: 50%; background: var(--green); color: var(--ink); }
-  .play:hover, .pick:hover { filter: brightness(1.06); }
-  /* Choosing where to start is the main thing to do besides play, so it shares the play button's green. */
-  .pick { border-radius: 50%; background: var(--green); color: var(--ink); }
-  .pick[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--green); }
-  .sleep.active {
-    width: auto; padding: 0 8px; gap: 4px; display: inline-flex; align-items: center;
-    background: var(--field); border: 1px solid var(--border-strong); border-radius: 999px; color: var(--green-text);
+  .play {
+    width: 38px; height: 38px; border-radius: 50%; background: var(--green); color: var(--ink);
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--green) 36%, transparent);
   }
-  .sleep.active:hover { background: var(--hover); }
+  .play:hover { filter: brightness(1.05); box-shadow: 0 4px 12px color-mix(in srgb, var(--green) 42%, transparent); }
+  /* Choosing where to start: softly accented until active so Play stays the single bold focal button. */
+  .pick {
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--green) 16%, transparent);
+    color: var(--green-text);
+    border: 1px solid color-mix(in srgb, var(--green) 34%, transparent);
+  }
+  .pick:hover {
+    background: color-mix(in srgb, var(--green) 24%, transparent);
+    border-color: color-mix(in srgb, var(--green) 52%, transparent);
+  }
+  .pick[aria-pressed="true"] {
+    background: var(--green); color: var(--ink); border-color: var(--green);
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--green);
+  }
+  .sleep.active {
+    width: auto; padding: 0 9px; gap: 4px; display: inline-flex; align-items: center;
+    background: color-mix(in srgb, var(--green) 14%, var(--field));
+    border: 1px solid color-mix(in srgb, var(--green) 42%, var(--border));
+    border-radius: 999px; color: var(--green-text);
+  }
+  .sleep.active:hover { background: color-mix(in srgb, var(--green) 20%, var(--field)); }
   .sleep-pill { font-size: 11.5px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .menu-sep { height: 1px; margin: 4px 6px; background: var(--border); }
   .small { width: 26px; height: 26px; }
@@ -185,8 +209,10 @@ const STYLE = `
 
   /* --- Minimised: play with progress, the handle, and the way back --- */
   .mini {
-    display: flex; align-items: center; gap: 2px; padding: 4px; background: var(--bg);
-    border: 1px solid var(--border-strong); border-radius: 999px; box-shadow: var(--shadow); touch-action: none; user-select: none;
+    display: flex; align-items: center; gap: 2px; padding: 4px;
+    background: var(--glass); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    border: 1px solid var(--border-strong); border-radius: 999px; box-shadow: var(--shadow), var(--rim);
+    touch-action: none; user-select: none;
   }
   .ring { --p: 0%; position: relative; width: 42px; height: 42px; border-radius: 50%; background: conic-gradient(var(--green-text) var(--p), var(--track) 0); color: var(--ink); }
   .ring::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: var(--green); }
@@ -195,7 +221,9 @@ const STYLE = `
   /* --- Position: the handle's menu of places, above the player (below it near the top of the window) --- */
   .menu {
     position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 1; width: 190px; max-width: calc(100vw - 24px);
-    display: grid; gap: 1px; padding: 6px; background: var(--bg); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow);
+    display: grid; gap: 1px; padding: 6px;
+    background: var(--glass); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    border: 1px solid var(--border-strong); border-radius: 13px; box-shadow: var(--shadow), var(--rim);
   }
   .menu.below { bottom: auto; top: calc(100% + 8px); }
   .menu-head { padding: 2px 8px 6px; font-weight: 650; font-size: 12.5px; }
@@ -265,7 +293,7 @@ const STYLE = `
   }
   /* Windows high contrast and other forced colours: system colours, and borders where fills carry meaning. */
   @media (forced-colors: active) {
-    .full, .mini, .card, .menu { border: 1px solid CanvasText; box-shadow: none; }
+    .full, .mini, .card, .menu { border: 1px solid CanvasText; box-shadow: none; background: Canvas; backdrop-filter: none; -webkit-backdrop-filter: none; }
     .card { border-left-width: 4px; }
     .play, .pick { border: 1px solid ButtonText; }
     .sleep.active { border: 2px solid Highlight; color: Highlight; }

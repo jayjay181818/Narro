@@ -11,20 +11,22 @@
   background: var(--bg, #fff); color: var(--fg, #1a1917); cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600;
 }
 .vp-chip[aria-pressed="true"] { background: var(--primary-bg, #1a1917); color: var(--primary-fg, #f7f6f2); border-color: var(--primary-bg, #1a1917); }
-.vp-list { margin: 0; padding: 4px; max-height: 320px; overflow: auto; border: 1px solid var(--border, #e4e1d9); border-radius: 10px; background: var(--bg, #fff); }
+.vp-list { margin: 0; padding: 4px; max-height: 320px; overflow: auto; border: 1px solid var(--border, #e3dfd6); border-radius: 11px; background: var(--bg, #fff); }
 .vp-group { padding: 8px 8px 4px; font-size: 11.5px; font-weight: 650; color: var(--muted, #6b6862); text-transform: uppercase; letter-spacing: .04em; }
-.vp-voice { display: flex; align-items: center; gap: 8px; padding: 2px 4px 2px 8px; border-radius: 8px; }
+.vp-voice { display: flex; align-items: center; gap: 8px; padding: 2px 4px 2px 8px; border-radius: 8px; transition: background .12s ease; }
 .vp-voice:hover { background: var(--field, #f7f6f2); }
-.vp-voice:has(input:checked) { background: color-mix(in srgb, var(--green, #4fb56e) 12%, transparent); }
+.vp-voice:has(input:checked) { background: color-mix(in srgb, var(--green, #4fb56e) 13%, transparent); }
 .vp-voice label { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; cursor: pointer; padding: 5px 0; }
 .vp-voice input { grid-row: span 2; accent-color: var(--green, #4fb56e); width: 16px; height: 16px; margin: 0; }
 .vp-name { font-weight: 600; overflow-wrap: anywhere; }
 .vp-desc { font-size: 12px; color: var(--muted, #6b6862); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vp-preview {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 9px; border-radius: 999px; flex: none;
-  border: 1px solid var(--border-strong, #cfcbc1); background: var(--bg, #fff); color: var(--fg, #1a1917); cursor: pointer; font: inherit; font-size: 12px; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 29px; padding: 0 9px; border-radius: 999px; flex: none;
+  border: 1px solid color-mix(in srgb, var(--border-strong, #8d887f) 65%, var(--border, #e3dfd6)); background: var(--bg, #fff); color: var(--fg, #1a1917); cursor: pointer; font: inherit; font-size: 12px; font-weight: 600;
+  transition: border-color .14s ease, color .14s ease, background .14s ease;
 }
-.vp-preview[aria-pressed="true"] { border-color: var(--green-text, #2c7a44); color: var(--green-text, #2c7a44); }
+.vp-preview:hover { border-color: var(--border-strong, #8d887f); background: var(--field, #f7f6f2); }
+.vp-preview[aria-pressed="true"] { border-color: var(--green-text, #2c7a44); color: var(--green-text, #2c7a44); background: var(--info-bg, #eef7f1); }
 .vp-chip:focus-visible, .vp-preview:focus-visible, .vp-link:focus-visible, .vp-close:focus-visible { outline: 2px solid var(--green-text, #2c7a44); outline-offset: 2px; }
 .vp-wave { display: inline-flex; gap: 2px; align-items: center; height: 12px; }
 .vp-wave i { display: block; width: 2px; height: 4px; border-radius: 2px; background: currentColor; }
@@ -55,13 +57,13 @@
 
 /* The chooser dialog (voice-picker.js), the same in the popup and on the settings page. */
 dialog.voice-dialog {
-  width: calc(100vw - 24px); max-width: 520px; max-height: calc(100vh - 24px); padding: 14px;
-  background: var(--bg, #fff); color: var(--fg, #1a1917); border: 1px solid var(--border-strong, #cfcbc1); border-radius: 14px; box-shadow: var(--shadow, 0 12px 32px rgba(26, 25, 23, .14));
+  width: calc(100vw - 24px); max-width: 520px; max-height: calc(100vh - 24px); padding: 15px;
+  background: var(--bg, #fff); color: var(--fg, #1a1917); border: 1px solid var(--border, #e3dfd6); border-radius: 16px; box-shadow: var(--shadow, 0 16px 38px rgba(26, 25, 23, .14));
 }
 dialog.voice-dialog[open] { display: flex; flex-direction: column; gap: 10px; }
-dialog.voice-dialog::backdrop { background: rgba(26, 25, 23, .45); }
+dialog.voice-dialog::backdrop { background: rgba(26, 25, 23, .45); backdrop-filter: blur(2px); }
 .voice-dialog .dialog-head { display: flex; align-items: center; justify-content: space-between; }
-.voice-dialog .dialog-head h2 { margin: 0; font-size: 16px; }
+.voice-dialog .dialog-head h2 { margin: 0; font-family: 'Geist', system-ui, sans-serif; font-size: 16.5px; font-weight: 600; letter-spacing: -0.015em; }
 .voice-dialog .dialog-engine { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; font-size: 12.5px; color: var(--muted, #625f59); }
 /* Model on its own line; a language and weights (Kitten TTS 2) side by side, or a language alone
    (Supertonic) across, so the voices keep room in a popup. */

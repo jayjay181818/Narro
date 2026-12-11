@@ -67,6 +67,8 @@ html, body {
 .sp-status-pill[data-status="playing"] .sp-status-dot,
 .sp-status-pill[data-status="loading"] .sp-status-dot {
   background: var(--green);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 24%, transparent);
+  animation: live-pulse 2s ease-in-out infinite;
 }
 
 .sp-status-pill[data-status="paused"] {
@@ -92,9 +94,9 @@ html, body {
 .sp-now {
   flex: none;
   display: grid;
-  gap: 8px;
-  padding: 12px 14px;
-  background: var(--field);
+  gap: 9px;
+  padding: 13px 14px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--info-bg) 58%, var(--field)), var(--field));
   border-bottom: 1px solid var(--border);
 }
 
@@ -109,20 +111,22 @@ html, body {
   flex: 1;
   min-width: 0;
   display: grid;
-  gap: 4px;
+  gap: 5px;
 }
 
 .sp-source-badge {
   justify-self: start;
   font-size: 11px;
   color: var(--green-text);
-  border-color: color-mix(in srgb, var(--green) 40%, var(--border));
-  background: var(--bg);
+  border-color: color-mix(in srgb, var(--green) 38%, var(--border));
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
 }
 
 .sp-now-title {
-  font-size: 14px;
-  font-weight: 650;
+  font-family: 'Geist', system-ui, -apple-system, sans-serif;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   line-height: 1.3;
   overflow: hidden;
   display: -webkit-box;
@@ -133,8 +137,15 @@ html, body {
 .sp-jump-tab {
   flex: none;
   font-size: 12px;
-  padding: 0 8px;
-  min-height: 26px;
+  padding: 0 9px;
+  min-height: 27px;
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+.sp-jump-tab:hover:not(:disabled) {
+  color: var(--fg);
+  background: var(--bg);
 }
 
 .sp-counter {
@@ -158,7 +169,7 @@ html, body {
 .sp-transport {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .sp-transport .round {
@@ -175,17 +186,18 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 2px;
-  border-radius: 9px;
+  padding: 2px 3px;
+  border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--bg);
+  box-shadow: var(--shadow-xs);
 }
 
 .sp-speed-btn {
   width: 26px;
   height: 26px;
   font-size: 15px;
-  border-radius: 6px;
+  border-radius: 50%;
 }
 
 .sp-rate {
@@ -202,36 +214,55 @@ html, body {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
-  padding: 8px 14px 0;
+  padding: 6px 12px 0;
   border-bottom: 1px solid var(--border);
   background: var(--bg);
 }
 
 .sp-tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 8px 6px;
+  padding: 9px 6px 10px;
   border: 0;
-  border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--muted);
   font-weight: 600;
   font-size: 12.5px;
   cursor: pointer;
-  border-radius: 6px 6px 0 0;
-  transition: color .15s, border-color .15s, background .15s;
+  border-radius: 8px 8px 0 0;
+  transition: color .14s ease, background .14s ease;
+}
+
+.sp-tab::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 2.5px;
+  border-radius: 999px 999px 0 0;
+  background: transparent;
+  transition: background .16s ease;
 }
 
 .sp-tab:hover {
   color: var(--fg);
-  background: var(--field);
+  background: color-mix(in srgb, var(--field) 70%, transparent);
 }
 
 .sp-tab[aria-selected="true"] {
   color: var(--fg);
-  border-bottom-color: var(--green);
+}
+
+.sp-tab[aria-selected="true"]::after {
+  background: var(--green);
+}
+
+.sp-tab[aria-selected="true"] .sp-tab-icon {
+  color: var(--green-text);
 }
 
 .sp-tab-icon {
@@ -282,15 +313,37 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 14px;
+  padding: 7px 14px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg);
+  background: color-mix(in srgb, var(--field) 65%, var(--bg));
 }
 
 .sp-follow-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 26px;
   font-size: 12px;
   padding: 0 10px;
+}
+
+.sp-follow-btn::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.sp-follow-btn[aria-pressed="true"] {
+  background: var(--info-bg);
+  color: var(--green-text);
+  border-color: color-mix(in srgb, var(--green) 48%, var(--border));
+  box-shadow: none;
+}
+
+.sp-follow-btn[aria-pressed="true"]::before {
+  background: var(--green);
 }
 
 .sp-back-btn {
@@ -312,19 +365,19 @@ html, body {
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
-  padding: 14px;
+  padding: 16px 16px 28px;
   scroll-behavior: smooth;
 }
 
 .sp-transcript-content {
   display: grid;
-  gap: 14px;
+  gap: 15px;
 }
 
 .sp-paragraph {
   margin: 0;
-  font-size: 14px;
-  line-height: 1.65;
+  font-size: 14.5px;
+  line-height: 1.72;
   color: var(--fg);
 }
 
@@ -334,23 +387,25 @@ html, body {
   margin: -2px -2px;
   border-radius: 5px;
   cursor: pointer;
-  transition: background .12s, color .12s;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  transition: background .14s ease, color .14s ease;
 }
 
 .sp-sentence:hover {
-  background: var(--field);
+  background: var(--field-hover);
 }
 
 .sp-sentence[aria-current="true"],
 .sp-sentence.is-active {
-  background: color-mix(in srgb, var(--green) 24%, transparent);
-  box-shadow: inset 0 -2px 0 var(--green);
+  background: color-mix(in srgb, var(--green) 20%, transparent);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--green) 78%, transparent);
   color: var(--fg);
   font-weight: 500;
 }
 
 .sp-sentence:focus-visible {
-  outline: 2px solid var(--green);
+  outline: 2px solid var(--green-text);
   outline-offset: 1px;
 }
 
@@ -367,8 +422,10 @@ html, body {
 }
 
 .sp-empty-title {
-  font-size: 15px;
-  font-weight: 650;
+  font-family: 'Geist', system-ui, -apple-system, sans-serif;
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   color: var(--fg);
 }
 
@@ -415,15 +472,19 @@ html, body {
 
 .sp-recent-item {
   display: grid;
-  gap: 6px;
-  padding: 10px 12px;
+  gap: 7px;
+  padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--bg);
+  box-shadow: var(--shadow-xs);
+  transition: border-color .14s ease, box-shadow .14s ease, transform .14s ease;
 }
 
 .sp-recent-item:hover {
   border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
 }
 
 .sp-recent-head {
@@ -510,7 +571,15 @@ html, body {
     background: Highlight;
     color: HighlightText;
   }
-  .sp-tab[aria-selected="true"] {
-    border-bottom-color: Highlight;
+  .sp-tab[aria-selected="true"]::after {
+    background: Highlight;
+  }
+  .sp-follow-btn[aria-pressed="true"] {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+  .sp-recent-item, .sp-speed {
+    border: 1px solid CanvasText;
   }
 }
