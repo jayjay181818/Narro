@@ -39,9 +39,44 @@ function isMeaningfulAlt(alt) {
   return true;
 }
 
+// Precomputes matching `[` -> `]`, `(` -> `)`, and next-`]` positions in a single linear pass so
+// pathological inputs with many unmatched delimiters never degrade to quadratic scanning.
+function indexDelimiters(input) {
+  const n = input.length;
+  const bracketMatch = new Int32Array(n);
+  const parenMatch = new Int32Array(n);
+  const nextCloseBracket = new Int32Array(n);
+  bracketMatch.fill(-1);
+  parenMatch.fill(-1);
+
+  const bStack = [];
+  const pStack = [];
+  for (let p = 0; p < n; p++) {
+    const ch = input[p];
+    if (ch === '\\' && p + 1 < n) {
+      p++;
+      continue;
+    }
+    if (ch === '[') bStack.push(p);
+    else if (ch === ']' && bStack.length) bracketMatch[bStack.pop()] = p;
+    else if (ch === '(') pStack.push(p);
+    else if (ch === ')' && pStack.length) parenMatch[pStack.pop()] = p;
+  }
+
+  let lastClose = -1;
+  for (let p = n - 1; p >= 0; p--) {
+    if (input[p] === ']') lastClose = p;
+    nextCloseBracket[p] = lastClose;
+  }
+
+  return { bracketMatch, parenMatch, nextCloseBracket };
+}
+
 // Replaces Markdown links [label](url) / [label][ref] and images ![alt](url) / ![alt][ref],
 // supporting balanced parentheses inside URLs (e.g. Wikipedia links) and nested images inside links.
 function replaceLinksAndImages(input, { imagesOnly = false } = {}) {
+  if (!input.includes('[')) return input;
+  const { bracketMatch, parenMatch, nextCloseBracket } = indexDelimiters(input);
   let out = '';
   let i = 0;
   while (i < input.length) {
@@ -51,49 +86,29 @@ function replaceLinksAndImages(input, { imagesOnly = false } = {}) {
       out += input[i++];
       continue;
     }
-    const labelStart = isImage ? i + 2 : i + 1;
-    let depth = 1;
-    let j = labelStart;
-    while (j < input.length && depth > 0) {
-      if (input[j] === '\\' && j + 1 < input.length) {
-        j += 2;
-        continue;
-      }
-      if (input[j] === '[') depth++;
-      else if (input[j] === ']') depth--;
-      j++;
-    }
-    if (depth !== 0) {
+    const openBracket = isImage ? i + 1 : i;
+    const labelEnd = bracketMatch[openBracket];
+    if (labelEnd < 0) {
       out += input[i++];
       continue;
     }
-    const labelEnd = j - 1;
-    const label = input.slice(labelStart, labelEnd);
+    const label = input.slice(openBracket + 1, labelEnd);
+    const j = labelEnd + 1;
     const next = input[j];
 
     // Inline destination: (url "title")
     if (next === '(') {
-      let pDepth = 1;
-      let k = j + 1;
-      while (k < input.length && pDepth > 0) {
-        if (input[k] === '\\' && k + 1 < input.length) {
-          k += 2;
-          continue;
-        }
-        if (input[k] === '(') pDepth++;
-        else if (input[k] === ')') pDepth--;
-        k++;
-      }
-      if (pDepth === 0) {
+      const closeParen = parenMatch[j];
+      if (closeParen >= 0) {
         out += isImage ? (isMeaningfulAlt(label) ? label.trim() : '') : label;
-        i = k;
+        i = closeParen + 1;
         continue;
       }
     }
 
     // Reference destination: [ref] or []
     if (next === '[') {
-      const closeRef = input.indexOf(']', j + 1);
+      const closeRef = j + 1 < input.length ? nextCloseBracket[j + 1] : -1;
       if (closeRef >= 0) {
         out += isImage ? (isMeaningfulAlt(label) ? label.trim() : '') : label;
         i = closeRef + 1;
@@ -352,11 +367,33 @@ export function extractMarkdown(raw, {
   let truncated = false;
   let paragraph = [];
 
+  function truncatePrefix(text, limit) {
+    if (limit <= 0) return '';
+    let cut = Math.min(text.length, limit);
+    if (cut > 0 && cut < text.length) {
+      const code = text.charCodeAt(cut - 1);
+      if (code >= 0xd800 && code <= 0xdbff) cut--;
+    }
+    let slice = text.slice(0, cut);
+    if (cut < text.length && !/\s/.test(text[cut])) {
+      const lastSpace = slice.lastIndexOf(' ');
+      if (lastSpace > 0 && cut - lastSpace <= 80) slice = slice.slice(0, lastSpace);
+    }
+    return slice.trim();
+  }
+
   function emit(kind, text) {
     if (truncated) return;
     const cleaned = stripInlineMarkdown(text);
     if (!LETTER.test(cleaned)) return;
     if (blocks.length >= maxBlocks || chars + cleaned.length > maxChars) {
+      if (blocks.length === 0 && maxBlocks > 0 && maxChars > 0) {
+        const prefix = truncatePrefix(cleaned, maxChars);
+        if (LETTER.test(prefix)) {
+          chars += prefix.length;
+          blocks.push({ kind, text: prefix });
+        }
+      }
       truncated = true;
       return;
     }

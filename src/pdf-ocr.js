@@ -28,7 +28,7 @@ export function pageRenderScale(
   const target = dpi / 72;
   const edgeCap = maxEdge / Math.max(width, height);
   const pixelCap = Math.sqrt(maxPixels / (width * height));
-  return Math.max(0.5, Math.min(target, edgeCap, pixelCap));
+  return Math.min(target, edgeCap, pixelCap);
 }
 
 function defaultCreateCanvas(width, height) {
@@ -73,6 +73,7 @@ export async function ocrPdfPages(
   const task = openDocument({
     data: bytes,
     ...configurePdf(base),
+    ...(base ? { wasmUrl: `${base}wasm/` } : {}),
     cMapPacked: true,
     isEvalSupported: false,
     enableXfa: false,
@@ -132,8 +133,11 @@ export async function ocrPdfPages(
         const baseViewport = page.getViewport({ scale: 1 });
         const scale = pageRenderScale(baseViewport, { dpi });
         const viewport = page.getViewport({ scale });
-        const width = Math.max(1, Math.round(viewport.width));
-        const height = Math.max(1, Math.round(viewport.height));
+        const width = Math.max(1, Math.min(MAX_PDF_OCR_EDGE, Math.floor(viewport.width)));
+        const height = Math.max(1, Math.min(MAX_PDF_OCR_EDGE, Math.floor(viewport.height)));
+        if (width > MAX_PDF_OCR_EDGE || height > MAX_PDF_OCR_EDGE || width * height > MAX_PDF_OCR_PIXELS) {
+          throw ocrError('too-large', 'This PDF page is too large to render for offline OCR.');
+        }
         canvas = createCanvas(width, height);
         const context = canvas.getContext('2d');
         // Paint opaque white first so transparent PDF pages never look dark and trigger inversion.

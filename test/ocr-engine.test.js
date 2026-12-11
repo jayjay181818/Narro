@@ -5,6 +5,7 @@ import {
   MAX_DATA_URL_LENGTH,
   MAX_IMAGE_PIXELS,
   createOcrEngine,
+  probeImageDimensions,
   scaleCropToImage,
   shouldInvertPixels,
   validateCrop,
@@ -288,6 +289,59 @@ test('timeout aborts hung OCR jobs and rejects oversized or invalid images', asy
 
   await assert.rejects(engine.recognizeImage({ dataUrl: PNG('slow'), tabId: 1, requestId: 'to' }), /timed out/);
   assert.equal(terminated, 1);
+});
+
+test('cropped OCR succeeds on 8K screenshots while rejecting oversized crops, and probeImageDimensions reads PNG/JPEG headers', async () => {
+  // Minimal PNG header declaring 7680 x 4320
+  const pngHdr = new Uint8Array(24);
+  pngHdr.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+  const pngView = new DataView(pngHdr.buffer);
+  pngView.setUint32(16, 7680, false);
+  pngView.setUint32(20, 4320, false);
+  assert.deepEqual(probeImageDimensions(pngHdr), { width: 7680, height: 4320 });
+
+  // Minimal JPEG header with SOF0 declaring 1920 x 1080
+  const jpgHdr = new Uint8Array([
+    0xff, 0xd8, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0x04, 0x38, 0x07, 0x80, 0x03, 0x01, 0x11, 0x00,
+    0, 0, 0, 0, 0, 0, 0, 0, 0,
+  ]);
+  assert.deepEqual(probeImageDimensions(jpgHdr), { width: 1920, height: 1080 });
+
+  const canvases = fakeCanvasFactory();
+  const engine = createOcrEngine({
+    idleDisposeMs: 50,
+    createCanvas: canvases.createCanvas,
+    decodeImage: async () => ({ width: 7680, height: 4320, close() {} }),
+    makeWorker: async () => ({
+      recognize: async () => fakeRecognizeData([{ text: 'Sharp', bbox: { x0: 10, y0: 10, x1: 90, y1: 40 } }]),
+      terminate: async () => {},
+    }),
+  });
+
+  // Small crop on 8K screenshot succeeds!
+  const res = await engine.recognizeImage({
+    dataUrl: PNG('8k-small-crop'),
+    crop: { left: 100, top: 100, width: 120, height: 50 },
+    viewport: { width: 3840, height: 2160 },
+    tabId: 1,
+    requestId: 'ok-8k',
+  });
+  assert.equal(res.text, 'Sharp');
+  assert.equal(res.width, 240);
+  assert.equal(res.height, 100);
+
+  // Full-frame crop exceeding MAX_IMAGE_PIXELS is still rejected!
+  await assert.rejects(
+    engine.recognizeImage({
+      dataUrl: PNG('8k-full-crop'),
+      crop: { left: 0, top: 0, width: 3840, height: 2160 },
+      viewport: { width: 3840, height: 2160 },
+      tabId: 1,
+      requestId: 'big-crop',
+    }),
+    /too large/,
+  );
+  engine.disposeWorker();
 });
 
 test('ocr-text rejoins hyphenated lines, keeps multi-column reading order, and falls back to plain text', () => {

@@ -6,7 +6,12 @@ import {
   normalizeSpeechRules,
   normalizeReplacements,
   applySpeechRules,
+  applySpeechRulesMapped,
   applySpeechRulesToChunk,
+  applySpeechRulesToChunkMapped,
+  locateInSpokenChunk,
+  spokenSentenceAtFraction,
+  spokenSentenceEndFraction,
 } from '../src/speech-rules.js';
 
 test('normalizeSpeechRules returns clean defaults for missing or malformed inputs', () => {
@@ -111,6 +116,57 @@ test('replacements can delete/skip words by replacing with empty string, and who
   };
   assert.equal(applySpeechRules('Um, A->B.', rules), ', A to B.'.replace(' to ', 'to'));
   assert.equal(applySpeechRules('um', rules), '');
+});
+
+test('applySpeechRules preserves spaces after closing quotes and trailing apostrophes', () => {
+  const rules = { ...SPEECH_RULES_DEFAULTS, skipUrls: true };
+  assert.equal(
+    applySpeechRules('He said "yes" and the dogs\' bowls were full.', rules),
+    'He said "yes" and the dogs\' bowls were full.',
+  );
+  assert.equal(
+    applySpeechRules('Check ( https://example.com ) and “ https://example.com ” now.', rules),
+    'Check () and “” now.',
+  );
+});
+
+test('applySpeechRulesToChunkMapped maps spoken words and progress back to exact original offsets', () => {
+  const rules = {
+    skipUrls: true,
+    skipCitations: true,
+    skipParentheses: false,
+    replacements: [{ id: '1', find: 'API', replace: 'A P I', matchCase: true, wholeWord: true, enabled: true }],
+  };
+  const sentences = [
+    { text: 'See https://example.com/very-long-guide here[1].' },
+    { text: 'The API works.' },
+  ];
+  const chunk = applySpeechRulesToChunkMapped(sentences, 0, 1, rules);
+  assert.equal(chunk.text, 'See here. The A P I works.');
+
+  // "here" in spoken text maps back to original "here" (not inside the stripped URL).
+  const hereIdx = chunk.text.indexOf('here');
+  const hereHit = locateInSpokenChunk(chunk, hereIdx, hereIdx + 4);
+  assert.equal(hereHit.sentence, 0);
+  assert.equal(sentences[0].text.slice(hereHit.start, hereHit.end), 'here');
+
+  // "A P I" (or any letter inside it) maps back to the original "API" span in sentence 1.
+  const pIdx = chunk.text.indexOf('P');
+  const apiHit = locateInSpokenChunk(chunk, pIdx, pIdx + 1);
+  assert.equal(apiHit.sentence, 1);
+  assert.equal(sentences[1].text.slice(apiHit.start, apiHit.end), 'API');
+
+  // "works" maps back to original "works" despite the expanded "A P I" before it.
+  const worksIdx = chunk.text.indexOf('works');
+  const worksHit = locateInSpokenChunk(chunk, worksIdx, worksIdx + 5);
+  assert.equal(worksHit.sentence, 1);
+  assert.equal(sentences[1].text.slice(worksHit.start, worksHit.end), 'works');
+
+  // Spoken progress fraction reflects the shorter spoken sentence 0 ("See here.", 9 chars) vs sentence 1 ("The A P I works.", 16 chars).
+  assert.equal(spokenSentenceAtFraction(chunk, 0.2), 0);
+  assert.equal(spokenSentenceAtFraction(chunk, 0.5), 1);
+  const endFrac0 = spokenSentenceEndFraction(chunk, 0);
+  assert.ok(endFrac0 > 0.35 && endFrac0 < 0.45, `expected ~10/26 (~0.385), got ${endFrac0}`);
 });
 
 test('ReDoS safety: pathological inputs and metacharacters run in linear time', () => {

@@ -78,11 +78,13 @@ test('positions: enriched metadata is optional, backwards-compatible, listable a
     updatedAt: 9000,
   });
 
-  // Backwards-compatible loadPosition still works
+  // Backwards-compatible loadPosition still works, and body text preview is never persisted to disk
   const loaded = await loadPosition(storage, 'gdoc:123:t.0');
   assert.equal(loaded.index, 2);
   assert.equal(loaded.title, 'Project Roadmap');
   assert.equal(loaded.sentenceCount, 4);
+  assert.equal(loaded.preview, undefined, 'page body text is never stored in positions');
+  assert.equal(JSON.stringify(storage.store).includes('Third line'), false);
 
   // listRecentPositions orders newest first, handles legacy entries, and respects limit
   const recent = await listRecentPositions(storage, 12);
@@ -376,7 +378,11 @@ test('side panel live transcript renders Google Docs safely (XSS-proof), highlig
     sp.$('#sp-faster').click();
     await wait(50);
     assert.equal(sp.$('#sp-rate').textContent, '1.1×');
-    assert.equal((await sp.profile.local.get('settings')).settings.rate, 1.1);
+    assert.deepEqual(
+      sp.record.messages.filter((m) => m.type === 'remote-control').at(-1),
+      { type: 'remote-control', action: 'faster' },
+      'speed controls while reading route through remote-control to honor per-site overrides',
+    );
   } finally {
     sp.close();
   }
@@ -460,11 +466,10 @@ test('side panel tabs support keyboard arrows, Queue embeds queue controls, and 
       index: 3,
       time: now - 120_000,
       updatedAt: now - 120_000,
-      title: 'Already Open Article',
+      title: '<b>Already Open Article</b>',
       url: 'https://example.com/open-article',
       sentenceIndex: 3,
       sentenceCount: 10,
-      preview: '<b>Bold preview</b>',
     },
     'https://example.com/closed-article': {
       sentence: 'fp2',
@@ -521,9 +526,9 @@ test('side panel tabs support keyboard arrows, Queue embeds queue controls, and 
 
     const rows = sp.$$('#sp-recent-list .sp-recent-item');
     assert.equal(rows.length, 2);
-    assert.equal(rows[0].querySelector('.sp-recent-title').textContent, 'Already Open Article');
-    assert.equal(rows[0].querySelector('.sp-recent-preview').textContent, '<b>Bold preview</b>');
-    assert.equal(rows[0].querySelector('.sp-recent-preview b'), null, 'preview uses textContent');
+    assert.equal(rows[0].querySelector('.sp-recent-title').textContent, '<b>Already Open Article</b>');
+    assert.equal(rows[0].querySelector('.sp-recent-title b'), null, 'title uses textContent');
+    assert.equal(rows[0].querySelector('.sp-recent-preview'), null, 'no body text preview rendered');
     assert.equal(rows[0].querySelector('[role="progressbar"]').getAttribute('aria-valuenow'), '40');
 
     // Resume on an already-open tab focuses it instead of creating a duplicate
@@ -578,4 +583,73 @@ test('popup entry point opens side panel when supported and handles absence grac
   await wait();
   assert.deepEqual(opened, [{ windowId: 5 }]);
   assert.equal(withApi.record.closed, 1);
+});
+
+test('side panel shows per-site override rate, focuses active reading tab on Resume without tabs.url, and guides activeTab clicks', async () => {
+  const settings = {
+    engine: 'kokoro',
+    rate: 1.0,
+    siteOverrides: [{ host: 'news.example.com', rate: 1.6 }],
+  };
+  const transcript = {
+    tabId: 44,
+    url: 'https://news.example.com/story',
+    title: 'Breaking News',
+    source: 'page',
+    sentences: [{ text: 'Lead sentence.', paragraphIndex: 0 }],
+    totalSentences: 1,
+    truncated: false,
+    updatedAt: 5000,
+  };
+  const readerState = {
+    tabId: 44,
+    status: 'playing',
+    title: 'Breaking News',
+    sentenceIndex: 0,
+    sentenceCount: 1,
+    paragraphIndex: 0,
+    paragraphCount: 1,
+  };
+  const positions = {
+    'https://news.example.com/story': {
+      sentence: 'fp',
+      index: 0,
+      time: Date.now(),
+      updatedAt: Date.now(),
+      title: 'Breaking News',
+      url: 'https://news.example.com/story',
+      sentenceIndex: 0,
+      sentenceCount: 1,
+    },
+  };
+  const sp = await openSidePanel({
+    settings,
+    readerState,
+    transcript,
+    positions,
+    // Simulate Chrome omitting `.url` on tabs without broad "tabs" permission.
+    openTabs: [{ id: 44, windowId: 9 }],
+    activeTab: { id: 90, windowId: 1 },
+    reply: (msg) => {
+      if (msg.type === 'start-reading') return { error: 'Cannot access contents of the page. Extension manifest must request permission to access the respective host.' };
+      return { ok: true };
+    },
+  });
+  try {
+    assert.equal(sp.$('#sp-rate').textContent, '1.6×', 'displays per-site speed override for reading host');
+
+    // Resume focuses the active reading tab via session transcript URL instead of creating a duplicate tab.
+    sp.$('#tab-recent').click();
+    sp.$('#sp-recent-list button[data-action="resume"]').click();
+    await wait();
+    assert.deepEqual(sp.record.tabsUpdated.at(-1), [44, { active: true }]);
+    assert.equal(sp.record.tabsCreated.length, 0);
+
+    // Clicking Read active tab without activeTab shows clear toolbar-icon guidance.
+    sp.$('#sp-read-active').click();
+    await wait();
+    assert.match(sp.$('#sp-feedback').textContent, /Click Tellry's toolbar icon once to read this tab/i);
+  } finally {
+    sp.close();
+  }
 });

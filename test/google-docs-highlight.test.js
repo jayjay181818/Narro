@@ -201,3 +201,98 @@ test('Google Docs highlight: mergeWordRects handles empty input and pads cleanly
   assert.equal(box.width, 1);
   assert.equal(box.height, 1);
 });
+
+test('Google Docs highlight: cached pages do not spend the scan budget and repeated 1-word sentences advance', async () => {
+  const dom = new JSDOM(`<!doctype html><body>
+    <div class="kix-appview-editor">
+      <div class="kix-page-paginated" data-page="1" style="position:relative;width:800px;height:1000px">
+        <canvas class="kix-canvas-tile-content" width="800" height="1000"></canvas>
+      </div>
+      <div class="kix-page-paginated" data-page="2" style="position:relative;width:800px;height:1000px">
+        <canvas class="kix-canvas-tile-content" width="800" height="1000"></canvas>
+      </div>
+      <div class="kix-page-paginated" data-page="3" style="position:relative;width:800px;height:1000px">
+        <canvas class="kix-canvas-tile-content" width="800" height="1000"></canvas>
+      </div>
+    </div>
+  </body>`);
+  const doc = dom.window.document;
+  const pages = [...doc.querySelectorAll('.kix-page-paginated')];
+  pages.forEach((p, idx) => {
+    p.getBoundingClientRect = () => ({ left: 100, top: idx * 1020, right: 900, bottom: idx * 1020 + 1000, width: 800, height: 1000 });
+    const canvas = p.querySelector('canvas');
+    canvas.toDataURL = () => `data:image/png;base64,PAGE_${idx + 1}`;
+  });
+  let thumbIdx = 0;
+  const origCreate = doc.createElement.bind(doc);
+  doc.createElement = (tag) => {
+    const el = origCreate(tag);
+    if (tag === 'canvas') {
+      let drawnCanvas = null;
+      el.getContext = () => ({ drawImage(src) { drawnCanvas = src; } });
+      el.toDataURL = () => `data:image/png;base64,THUMB_${drawnCanvas?.toDataURL?.() ?? (++thumbIdx)}`;
+    }
+    return el;
+  };
+
+  const ocrPages = [];
+  const highlighter = createDocsHighlighter({
+    doc,
+    send: async (msg) => {
+      if (msg.type !== 'ocr-page-image') return { ok: true };
+      ocrPages.push(msg.dataUrl);
+      if (msg.dataUrl.endsWith('PAGE_1')) {
+        return {
+          width: 800,
+          height: 1000,
+          paragraphs: [{
+            words: [
+              { text: 'Yes.', box: rect(80, 100, 120, 122), line: 0 },
+              { text: 'Yes.', box: rect(140, 100, 180, 122), line: 0 },
+            ],
+          }],
+        };
+      }
+      if (msg.dataUrl.endsWith('PAGE_2')) {
+        return {
+          width: 800,
+          height: 1000,
+          paragraphs: [{ words: [{ text: 'Middle', box: rect(80, 100, 160, 122), line: 0 }] }],
+        };
+      }
+      return {
+        width: 800,
+        height: 1000,
+        paragraphs: [{ words: [{ text: 'Finale', box: rect(80, 100, 160, 122), line: 0 }] }],
+      };
+    },
+    getDisplay: () => ({ sentence: 'yellow' }),
+    autoScroll: () => false,
+  });
+
+  // Repeated one-word sentences on page 1 must highlight occurrence 0 then occurrence 1.
+  const sentences = [{ text: 'Yes.' }, { text: 'Yes.' }, { text: 'Middle' }, { text: 'Finale' }];
+  // Override attachShadow so test can inspect the rendered rect left position.
+  const origAttach = dom.window.HTMLElement.prototype.attachShadow;
+  const roots = new WeakMap();
+  dom.window.HTMLElement.prototype.attachShadow = function (init) {
+    const root = origAttach.call(this, init);
+    roots.set(this, root);
+    return root;
+  };
+
+  assert.equal(await highlighter.highlight(0, sentences), true);
+  const hl0 = roots.get(pages[0].querySelector('[data-narro-docs-overlay]')).querySelector('.hl');
+  const left0 = parseFloat(hl0.style.left);
+
+  assert.equal(await highlighter.highlight(1, sentences), true);
+  const hl1 = roots.get(pages[0].querySelector('[data-narro-docs-overlay]')).querySelector('.hl');
+  const left1 = parseFloat(hl1.style.left);
+  assert.ok(left1 > left0 + 5, `second "Yes." (${left1}%) should advance past first (${left0}%)`);
+
+  // Highlighting page 2 caches page 2; jumping to page 3 must still OCR page 3 despite pages 1 & 2 being cached.
+  assert.equal(await highlighter.highlight(2, sentences), true);
+  assert.equal(await highlighter.highlight(3, sentences), true);
+  assert.ok(pages[2].querySelector('[data-narro-docs-overlay]'), 'page 3 was OCRd and highlighted');
+  assert.deepEqual(ocrPages, ['data:image/png;base64,PAGE_1', 'data:image/png;base64,PAGE_2', 'data:image/png;base64,PAGE_3']);
+});

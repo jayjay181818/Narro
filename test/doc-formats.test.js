@@ -688,3 +688,101 @@ test('Popup: Open file or text opens reader.html?open beside the active tab whil
   assert.deepEqual(structuredClone(page.record.tabsCreated), [{ url: 'chrome-extension://narro/reader.html?open', index: 4 }]);
   assert.equal(page.record.closed, 1);
 });
+
+test('DOCX: excludes hidden text (w:vanish) across direct runs and styles while respecting explicit false overrides', async () => {
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:style w:type="paragraph" w:styleId="HiddenPara">
+    <w:rPr><w:vanish/></w:rPr>
+  </w:style>
+  <w:style w:type="character" w:styleId="HiddenNote">
+    <w:rPr><w:vanish w:val="true"/></w:rPr>
+  </w:style>
+</w:styles>`;
+
+  const bodyXml = `
+    <w:p>
+      <w:r><w:t>Visible sentence.</w:t></w:r>
+      <w:r><w:rPr><w:vanish/></w:rPr><w:t> Secret reviewer note.</w:t></w:r>
+      <w:r><w:rPr><w:rStyle w:val="HiddenNote"/></w:rPr><w:t> Character style secret.</w:t></w:r>
+      <w:r><w:rPr><w:rStyle w:val="HiddenNote"/><w:vanish w:val="0"/></w:rPr><w:t> Shown override.</w:t></w:r>
+    </w:p>
+    <w:p>
+      <w:pPr><w:pStyle w:val="HiddenPara"/></w:pPr>
+      <w:r><w:t>Entirely hidden paragraph.</w:t></w:r>
+    </w:p>
+    <w:p>
+      <w:pPr><w:pStyle w:val="HiddenPara"/></w:pPr>
+      <w:r><w:t>Still hidden.</w:t></w:r>
+      <w:r><w:rPr><w:vanish w:val="false"/></w:rPr><w:t>Explicitly visible run.</w:t></w:r>
+    </w:p>`;
+
+  const docx = makeDocx({ bodyXml, stylesXml });
+  const doc = await extractDocx(docx, { DOMParser });
+  assert.deepEqual(doc.blocks, [
+    { kind: 'p', text: 'Visible sentence. Shown override.' },
+    { kind: 'p', text: 'Explicitly visible run.' },
+  ]);
+});
+
+test('HTML & EPUB: preserves scientific/math superscripts while skipping genuine footnote references', async () => {
+  const html = `<!doctype html><html lang="en"><body><main>
+    <p>Area is 10 m<sup>2</sup> and volume is 30 cm<sup>3</sup> while citations<sup><a href="#fn1">1</a></sup>, <sup class="reference">[2]</sup>, and <sup role="doc-noteref">3</sup> are skipped.</p>
+  </main></body></html>`;
+  const doc = extractHtmlDocument(html, { DOMParser });
+  assert.deepEqual(doc.blocks, [
+    { kind: 'p', text: 'Area is 10 m2 and volume is 30 cm3 while citations, , and are skipped.' },
+  ]);
+
+  const epub = makeEpub({
+    chapters: [{
+      id: 'c1',
+      href: 'c1.xhtml',
+      data: '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><p>Energy is mc<sup>2</sup><sup epub:type="noteref">1</sup>.</p></body></html>',
+    }],
+  });
+  const epubDoc = await extractEpub(epub, { DOMParser });
+  assert.deepEqual(epubDoc.blocks, [{ kind: 'p', text: 'Energy is mc2.' }]);
+});
+
+test('Markdown: unmatched link/paren delimiters parse in linear time without UI freeze', () => {
+  const t0 = performance.now();
+  const nastyBrackets = `${'['.repeat(50_000)}hello [world](https://example.com)`;
+  const out1 = stripInlineMarkdown(nastyBrackets);
+  const nastyParens = `[label]${'('.repeat(50_000)}end`;
+  const out2 = stripInlineMarkdown(nastyParens);
+  const elapsed = performance.now() - t0;
+  assert.ok(out1.endsWith('hello world'));
+  assert.ok(out2.startsWith('[label]'));
+  assert.ok(elapsed < 1000, `expected linear-time parse (<1s), took ${elapsed.toFixed(1)}ms`);
+});
+
+test('Plain text & unified extractor: decodes UTF-16LE/BE BOM files and truncates oversized single paragraphs cleanly', async () => {
+  // UTF-16LE with BOM (FF FE)
+  const msg = 'Hello UTF-16 world.';
+  const le = new Uint8Array(2 + msg.length * 2);
+  le[0] = 0xff; le[1] = 0xfe;
+  for (let i = 0; i < msg.length; i++) {
+    le[2 + i * 2] = msg.charCodeAt(i) & 0xff;
+    le[2 + i * 2 + 1] = msg.charCodeAt(i) >> 8;
+  }
+  const leDoc = await extractDocument({ bytes: le, name: 'le.txt' });
+  assert.deepEqual(leDoc.blocks, [{ kind: 'p', text: 'Hello UTF-16 world.' }]);
+
+  // UTF-16BE with BOM (FE FF)
+  const be = new Uint8Array(2 + msg.length * 2);
+  be[0] = 0xfe; be[1] = 0xff;
+  for (let i = 0; i < msg.length; i++) {
+    be[2 + i * 2] = msg.charCodeAt(i) >> 8;
+    be[2 + i * 2 + 1] = msg.charCodeAt(i) & 0xff;
+  }
+  const beDoc = await extractDocument({ bytes: be, name: 'be.txt' });
+  assert.deepEqual(beDoc.blocks, [{ kind: 'p', text: 'Hello UTF-16 world.' }]);
+
+  // Single paragraph exceeding maxChars truncates prefix instead of throwing no-text.
+  const huge = 'word '.repeat(500);
+  const cut = await extractDocument({ text: huge, format: 'text' }, { maxChars: 120 });
+  assert.equal(cut.truncated, true);
+  assert.equal(cut.blocks.length, 1);
+  assert.ok(cut.blocks[0].text.length <= 120 && cut.blocks[0].text.length >= 100);
+});

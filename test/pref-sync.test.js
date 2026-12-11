@@ -863,7 +863,7 @@ test('how a server writes voice blends syncs with it; a server sending voices as
   assert.equal(Object.hasOwn(two, 'blend'), false);
 });
 
-test('Listening controls: speechRules, siteOverrides, and sleepFadeOut sync cleanly without keys, and oversized arrays drop gracefully under quota', async () => {
+test('Listening controls: speechRules and sleepFadeOut sync cleanly without keys, siteOverrides stay local, and oversized arrays drop gracefully under quota', async () => {
   const sync = sharedSync();
   const a = await computer({
     speechRules: {
@@ -885,9 +885,9 @@ test('Listening controls: speechRules, siteOverrides, and sleepFadeOut sync clea
   assert.doesNotMatch(JSON.stringify(item), /CANARY|apiKey/);
   assert.equal(b.settings().speechRules.skipUrls, true);
   assert.equal(b.settings().speechRules.replacements[0].find, 'API');
-  assert.equal(b.settings().siteOverrides[0].host, 'docs.google.com');
-  assert.equal(b.settings().siteOverrides[0].rate, 1.5);
-  assert.equal(b.settings().siteOverrides[0].voice.options.voice, 'cedar');
+  // siteOverrides never syncs via Chrome sync so paid or localServer voices never auto-spend on another computer.
+  assert.equal(Object.hasOwn(item.prefs, 'siteOverrides'), false);
+  assert.deepEqual(b.settings().siteOverrides, []);
   assert.equal(b.settings().sleepFadeOut, false);
 
   // Oversized replacements array is dropped rather than failing the whole sync item on quota.

@@ -139,6 +139,7 @@ async function show(doc, { source = '', heading = true } = {}) {
   say(doc.truncated ? 'This is very long: reader view shows its first part.' : '');
   const where = $('#reader-source');
   if (doc.url) {
+    delete document.documentElement.dataset.narroDocKey;
     const from = new URL(doc.url);
     where.textContent = from.protocol === 'file:' ? decodeURIComponent(from.pathname.split('/').pop()) : from.host;
     where.title = doc.url;
@@ -149,6 +150,11 @@ async function show(doc, { source = '', heading = true } = {}) {
         .catch(() => say("Chrome didn't open the original page. Its address is in the bar above, under the mouse."));
     };
   } else {
+    // Derive a stable content-based position key so unrelated pasted or local files at ?open
+    // never collide on the same saved reading position.
+    const seed = `local-doc:${doc.title || ''}\0${doc.blocks.slice(0, 6).map((b) => b.text).join('\n').slice(0, 2000)}`;
+    const contentKey = await readerDocId(seed);
+    document.documentElement.dataset.narroDocKey = `reader:${contentKey}`;
     where.textContent = source;
     where.title = source;
   }

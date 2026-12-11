@@ -106,11 +106,21 @@ function parseCoreTitle(coreXml, Parser) {
   return '';
 }
 
+function readOnOff(rPr, name) {
+  const el = firstChild(rPr, name);
+  if (!el) return null;
+  const val = wAttr(el, 'val').trim().toLowerCase();
+  if (val === '0' || val === 'false' || val === 'off') return false;
+  return true;
+}
+
 function parseStyles(stylesXml, Parser) {
   const styles = new Map();
+  const charStyles = new Map();
   let defaultLang = '';
+  let defaultVanish = false;
   const doc = parseXml(stylesXml, Parser);
-  if (!doc) return { styles, defaultLang };
+  if (!doc) return { styles, charStyles, defaultLang, defaultVanish };
 
   const root = doc.documentElement;
   const defaults = firstChild(root, 'docDefaults');
@@ -118,14 +128,20 @@ function parseStyles(stylesXml, Parser) {
   const defaultRPr = firstChild(rPrDefault, 'rPr');
   const langEl = firstChild(defaultRPr, 'lang');
   if (langEl) defaultLang = cleanLang(wAttr(langEl, 'val'));
+  defaultVanish = readOnOff(defaultRPr, 'vanish') === true;
 
   for (const styleEl of directChildren(root, 'style')) {
     const type = wAttr(styleEl, 'type').toLowerCase();
-    if (type && type !== 'paragraph') continue;
     const id = wAttr(styleEl, 'styleId').trim();
     if (!id) continue;
-    const name = wAttr(firstChild(styleEl, 'name'), 'val').trim();
     const basedOn = wAttr(firstChild(styleEl, 'basedOn'), 'val').trim();
+    const vanish = readOnOff(firstChild(styleEl, 'rPr'), 'vanish');
+    if (type === 'character') {
+      charStyles.set(id, { id, basedOn, vanish });
+      continue;
+    }
+    if (type && type !== 'paragraph') continue;
+    const name = wAttr(firstChild(styleEl, 'name'), 'val').trim();
     const pPr = firstChild(styleEl, 'pPr');
     const outlineEl = firstChild(pPr, 'outlineLvl');
     const rawLvl = outlineEl ? Number(wAttr(outlineEl, 'val')) : NaN;
@@ -133,9 +149,18 @@ function parseStyles(stylesXml, Parser) {
     const numPr = firstChild(pPr, 'numPr');
     const numId = wAttr(firstChild(numPr, 'numId'), 'val');
     const hasNumPr = !!numPr && numId !== '0';
-    styles.set(id, { id, name, basedOn, outlineLvl, hasNumPr });
+    styles.set(id, { id, name, basedOn, outlineLvl, hasNumPr, vanish });
   }
-  return { styles, defaultLang };
+  return { styles, charStyles, defaultLang, defaultVanish };
+}
+
+function resolveStyleVanish(styleId, styleMap, visited = new Set()) {
+  if (!styleId || visited.has(styleId)) return null;
+  visited.add(styleId);
+  const style = styleMap.get(styleId);
+  if (!style) return null;
+  if (style.vanish !== null && style.vanish !== undefined) return style.vanish;
+  return style.basedOn ? resolveStyleVanish(style.basedOn, styleMap, visited) : null;
 }
 
 function kindFromStyleName(raw) {
@@ -204,12 +229,26 @@ function paragraphKind(pEl, styles) {
   return 'p';
 }
 
-function extractParagraph(pEl, langHolder) {
+function isRunHidden(runEl, paraVanish, charStyles) {
+  const rPr = firstChild(runEl, 'rPr');
+  const direct = readOnOff(rPr, 'vanish');
+  if (direct !== null) return direct;
+  const rStyleId = wAttr(firstChild(rPr, 'rStyle'), 'val').trim();
+  const charVanish = resolveStyleVanish(rStyleId, charStyles);
+  if (charVanish !== null) return charVanish;
+  return paraVanish;
+}
+
+function extractParagraph(pEl, langHolder, { styles, charStyles, defaultVanish }) {
+  const pStyleId = wAttr(firstChild(firstChild(pEl, 'pPr'), 'pStyle'), 'val').trim();
+  const styleVanish = resolveStyleVanish(pStyleId, styles);
+  const paraVanish = styleVanish !== null ? styleVanish : defaultVanish;
   let out = '';
 
   function walk(node) {
     if (!node || node.nodeType !== 1) return;
     const tag = localNameOf(node);
+    if (tag === 'r' && isRunHidden(node, paraVanish, charStyles)) return;
     if (SKIP_PARAGRAPH_NODES.has(tag)) {
       if (tag === 'rpr' && !langHolder.lang) {
         const langEl = firstChild(node, 'lang');
@@ -276,9 +315,10 @@ export async function extractDocx(input, {
     ? parseCoreTitle(await zip.readText('docProps/core.xml', { signal }), Parser)
     : '';
 
-  const { styles, defaultLang } = zip.has('word/styles.xml')
+  const styleInfo = zip.has('word/styles.xml')
     ? parseStyles(await zip.readText('word/styles.xml', { signal }), Parser)
-    : { styles: new Map(), defaultLang: '' };
+    : { styles: new Map(), charStyles: new Map(), defaultLang: '', defaultVanish: false };
+  const { styles, defaultLang } = styleInfo;
 
   if (signal?.aborted) throw docxError('cancelled', 'Reading the Word document was cancelled.');
 
@@ -294,9 +334,31 @@ export async function extractDocx(input, {
   let truncated = false;
   const langHolder = { lang: defaultLang };
 
+  function truncatePrefix(text, limit) {
+    if (limit <= 0) return '';
+    let cut = Math.min(text.length, limit);
+    if (cut > 0 && cut < text.length) {
+      const code = text.charCodeAt(cut - 1);
+      if (code >= 0xd800 && code <= 0xdbff) cut--;
+    }
+    let slice = text.slice(0, cut);
+    if (cut < text.length && !/\s/.test(text[cut])) {
+      const lastSpace = slice.lastIndexOf(' ');
+      if (lastSpace > 0 && cut - lastSpace <= 80) slice = slice.slice(0, lastSpace);
+    }
+    return slice.trim();
+  }
+
   function pushBlock(kind, text) {
     if (!LETTER.test(text)) return;
     if (blocks.length >= maxBlocks || chars + text.length > maxChars) {
+      if (blocks.length === 0 && maxBlocks > 0 && maxChars > 0) {
+        const prefix = truncatePrefix(text, maxChars);
+        if (LETTER.test(prefix)) {
+          chars += prefix.length;
+          blocks.push({ kind, text: prefix });
+        }
+      }
       truncated = true;
       return;
     }
@@ -309,7 +371,7 @@ export async function extractDocx(input, {
       if (child.nodeType !== 1) continue;
       const tag = localNameOf(child);
       if (tag === 'p') {
-        const text = extractParagraph(child, langHolder);
+        const text = extractParagraph(child, langHolder, styleInfo);
         if (text) pushBlock(paragraphKind(child, styles), text);
       } else if (tag === 'tbl') {
         for (const row of directChildren(child, 'tr')) {

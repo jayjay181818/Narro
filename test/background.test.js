@@ -496,3 +496,63 @@ test('Offscreen creation race: concurrent callers wait for createDocument even i
     await local.set({ settings: { engine: 'gemini' } });
   }
 });
+
+test('Incognito privacy, paused-tab navigation cleanup, pick-mode transcript protection, and sleep fade-cancel', async () => {
+  // 1. Incognito tab: title is masked in readerState and transcript is never stored.
+  const incogSender = { id: fake.chrome.runtime.id, url: 'https://secret.example/private', frameId: 0, tab: { id: 70, title: 'Secret Medical Record', url: 'https://secret.example/private', incognito: true } };
+  await send({ type: 'reader-state', status: 'playing', sentenceIndex: 0, sentenceCount: 2, paragraphIndex: 0, paragraphCount: 1 }, incogSender);
+  const incogState = (await fake.chrome.storage.session.get('readerState')).readerState;
+  assert.equal(incogState.title, 'Private page', 'incognito page title never leaks into session readerState');
+  const incogTx = await send({ type: 'reader-transcript', url: 'https://secret.example/private', title: 'Secret', source: 'page', sentences: [{ text: 'Private text.', paragraphIndex: 0 }] }, incogSender);
+  assert.equal(incogTx.ok, false);
+  assert.equal((await fake.chrome.storage.session.get('readerTranscript')).readerTranscript, undefined);
+  await send({ type: 'reader-state', status: 'idle' }, incogSender);
+
+  // 2. Active reading tab transcript cannot be overwritten by an idle tab; navigating a paused tab clears stale state & transcript.
+  const tabA = { ...senders.tab(80), tab: { id: 80, title: 'Article A', url: 'https://a.example/' }, url: 'https://a.example/' };
+  const tabB = { ...senders.tab(81), tab: { id: 81, title: 'Article B', url: 'https://b.example/' }, url: 'https://b.example/' };
+  await send({ type: 'reader-state', status: 'paused', sentenceIndex: 1, sentenceCount: 3, paragraphIndex: 0, paragraphCount: 1 }, tabA);
+  await send({ type: 'reader-transcript', url: 'https://a.example/', title: 'Article A', source: 'page', sentences: [{ text: 'One.', paragraphIndex: 0 }, { text: 'Two.', paragraphIndex: 0 }, { text: 'Three.', paragraphIndex: 0 }] }, tabA);
+  const ignored = await send({ type: 'reader-transcript', url: 'https://b.example/', title: 'Article B', source: 'page', sentences: [{ text: 'Clobber?', paragraphIndex: 0 }] }, tabB);
+  assert.equal(ignored.ignored, true);
+  assert.equal((await fake.chrome.storage.session.get('readerTranscript')).readerTranscript.tabId, 80);
+
+  // Navigating paused tab A (tabs.onUpdated status: 'loading') clears stale readerState & readerTranscript.
+  for (const fn of fake.chrome.tabs.onUpdated.listeners) fn(80, { status: 'loading' }, { id: 80 });
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.equal((await fake.chrome.storage.session.get('readerState')).readerState, undefined);
+  assert.equal((await fake.chrome.storage.session.get('readerTranscript')).readerTranscript, undefined);
+
+  // 3. Renewing a sleep timer during fade-out sends fade-cancel so audio resumes instead of staying paused.
+  const realSendMessage = fake.chrome.runtime.sendMessage;
+  const realGetContexts = fake.chrome.runtime.getContexts;
+  const cmds = [];
+  let resolveFade;
+  fake.chrome.runtime.getContexts = async () => [{ contextType: 'OFFSCREEN_DOCUMENT' }];
+  fake.chrome.runtime.sendMessage = async (msg) => {
+    if (msg?.target === 'offscreen') {
+      cmds.push(msg.cmd);
+      if (msg.cmd === 'fade-pause') {
+        return new Promise((resolve) => { resolveFade = resolve; });
+      }
+      return { ok: true };
+    }
+    return realSendMessage(msg);
+  };
+  try {
+    const popupSender = { id: fake.chrome.runtime.id, url: fake.chrome.runtime.getURL('popup.html') };
+    await send({ type: 'sleep-timer-set', mode: 'minutes', minutes: 1, fadeOut: true }, popupSender);
+    // Trigger alarm while fade-pause is pending, then extend timer mid-fade.
+    for (const fn of fake.chrome.alarms.onAlarm.listeners) fn({ name: 'tellry-sleep-timer' });
+    for (let k = 0; k < 20 && !resolveFade; k++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(resolveFade, 'sleep timer alarm initiated fade-pause');
+    await send({ type: 'sleep-timer-set', mode: 'minutes', minutes: 10, fadeOut: true }, popupSender);
+    resolveFade({ faded: true });
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.ok(cmds.includes('fade-cancel'), 'renewing timer during fade-out issues fade-cancel to restore audio');
+  } finally {
+    fake.chrome.runtime.sendMessage = realSendMessage;
+    fake.chrome.runtime.getContexts = realGetContexts;
+    await send({ type: 'sleep-timer-clear' }, { id: fake.chrome.runtime.id, url: fake.chrome.runtime.getURL('popup.html') });
+  }
+});

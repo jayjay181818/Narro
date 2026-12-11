@@ -11,7 +11,7 @@ export const MAX_SENTENCE_CHARS = 4000;
 export const MAX_TITLE_CHARS = 300;
 export const MAX_URL_CHARS = 2048;
 
-export const TRANSCRIPT_SOURCES = Object.freeze(['page', 'google-docs', 'reader', 'kindle', 'selection', 'pdf']);
+export const TRANSCRIPT_SOURCES = Object.freeze(['page', 'google-docs', 'reader', 'kindle', 'selection', 'pdf', 'ocr']);
 
 const SOURCE_LABELS = Object.freeze({
   page: 'Web page',
@@ -20,6 +20,7 @@ const SOURCE_LABELS = Object.freeze({
   kindle: 'Kindle',
   selection: 'Selection',
   pdf: 'PDF',
+  ocr: 'OCR',
 });
 
 const MAX_TOTAL_SENTENCES = 1_000_000;
@@ -33,7 +34,8 @@ export function sourceLabel(source) {
 }
 
 /** Identifies the canonical source tag for the page being read. */
-export function detectSource({ kindle = false, docs = false, reader = false, pdf = false, selectionOnly = false } = {}) {
+export function detectSource({ kindle = false, docs = false, reader = false, pdf = false, selectionOnly = false, ocr = false } = {}) {
+  if (ocr) return 'ocr';
   if (kindle) return 'kindle';
   if (docs) return 'google-docs';
   if (pdf) return 'pdf';

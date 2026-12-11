@@ -7,7 +7,7 @@
 export const READER_STATE_KEY = 'readerState';
 
 /** The controls Tellry's own pages (the popup, side panel, the offscreen player's media keys) may send a reading tab. */
-export const REMOTE_ACTIONS = ['toggle', 'stop', 'prev', 'next', 'seek-paragraph', 'seek-sentence'];
+export const REMOTE_ACTIONS = ['toggle', 'stop', 'prev', 'next', 'faster', 'slower', 'seek-paragraph', 'seek-sentence'];
 
 // Large enough for any page or book; a count past it is refused as nonsense.
 const MAX_COUNT = 1_000_000;

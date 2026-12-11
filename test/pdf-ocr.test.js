@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
+import { GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { extractPdfText } from '../src/pdf-extract.js';
 import { ocrPdfPages, pageRenderScale } from '../src/pdf-ocr.js';
 import { setUpPdf } from '../src/reader-pdf.js';
@@ -70,6 +71,51 @@ test('pageRenderScale targets ~180 DPI and caps large pages for memory safety', 
   assert.ok(2400 * giantScale <= 2400 + 1);
   assert.ok(3600 * giantScale <= 2400 + 1);
   assert.ok((2400 * giantScale) * (3600 * giantScale) <= 4_800_000 + 100);
+  // Extra-large poster (6000 x 4000 pt): must scale below 0.5 to enforce both edge and pixel budgets
+  const posterScale = pageRenderScale({ width: 6000, height: 4000 });
+  assert.ok(posterScale <= 0.4 + 1e-9);
+  assert.ok(Math.floor(6000 * posterScale) <= 2400);
+  assert.ok(Math.floor(4000 * posterScale) <= 2400);
+  assert.ok(Math.floor(6000 * posterScale) * Math.floor(4000 * posterScale) <= 4_800_000);
+});
+
+test('ocrPdfPages forwards pdf/wasm/ fallback decoder path and enforces canvas bounds on oversized pages', async () => {
+  const prevWorkerSrc = GlobalWorkerOptions.workerSrc;
+  const { createCanvas } = fakeRenderCanvasFactory();
+  const seenParams = [];
+  const canvasDims = [];
+  try {
+    const res = await ocrPdfPages(new Uint8Array([1, 2, 3]), {
+      base: 'chrome-extension://narro/pdf/',
+      createCanvas: (w, h) => {
+        canvasDims.push({ w, h });
+        return createCanvas(w, h);
+      },
+      openDocument: (params) => {
+        seenParams.push(params);
+        return {
+          promise: Promise.resolve({
+            numPages: 1,
+            getPageLabels: async () => null,
+            getPage: async () => ({
+              getViewport: ({ scale }) => ({ width: 6000 * scale, height: 4000 * scale }),
+              render: () => ({ promise: Promise.resolve() }),
+              cleanup() {},
+            }),
+          }),
+          destroy: async () => {},
+        };
+      },
+      send: async () => ({ paragraphs: [], text: 'Poster heading.' }),
+    });
+    assert.equal(seenParams[0].wasmUrl, 'chrome-extension://narro/pdf/wasm/');
+    assert.equal(seenParams[0].useWasm, false);
+    assert.ok(canvasDims[0].w <= 2400 && canvasDims[0].h <= 2400);
+    assert.ok(canvasDims[0].w * canvasDims[0].h <= 4_800_000);
+    assert.equal(res.blocks[0].text, 'Poster heading.');
+  } finally {
+    GlobalWorkerOptions.workerSrc = prevWorkerSrc;
+  }
 });
 
 test('extractPdfText flags mostly image-only PDFs while keeping text-only PDFs unflagged', async () => {
