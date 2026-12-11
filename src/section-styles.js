@@ -42,8 +42,8 @@ export const DATA_SECTIONS_CSS = `
 }
 .data-section .ds-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .data-section .ds-buttons button { min-height: 34px; }
-.data-section .ds-panel { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border-strong); border-radius: 10px; }
-.data-section .ds-panel-title { margin: 0; font-weight: 600; }
+.data-section .ds-panel { display: grid; gap: 11px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--field) 55%, var(--bg)); }
+.data-section .ds-panel-title { margin: 0; font-weight: 650; font-size: 13.5px; }
 .ds-sub-group { display: grid; gap: 8px; min-width: 0; padding-top: 10px; border-top: 1px dashed var(--border); }
 .ds-row, .ds-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .data-section .ds-name-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
@@ -65,13 +65,13 @@ export const DATA_SECTIONS_CSS = `
 .data-section .ds-reveal { flex: none; min-width: 64px; }
 
 /* Figures */
-.ds-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; margin: 0; }
-.ds-kpis > div { display: grid; align-content: start; gap: 1px; padding: 9px 10px; background: var(--field); border: 1px solid var(--border); border-radius: 8px; }
+.ds-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 0; }
+.ds-kpis > div { display: grid; align-content: start; gap: 2px; padding: 11px 12px; background: var(--field); border: 1px solid var(--border); border-radius: 11px; }
 .ds-kpis dt { font-size: 12px; color: var(--muted); }
 .ds-kpis dd { margin: 0; }
-.ds-value { font-weight: 600; font-size: 18px; line-height: 1.25; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.ds-value { font-family: 'Geist', system-ui, sans-serif; font-weight: 600; font-size: 19px; line-height: 1.25; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .ds-kpis .ds-sub { font-size: 11.5px; }
-.ds-empty { margin: 0; padding: 14px 12px; text-align: center; color: var(--muted); background: var(--field); border: 1px dashed var(--border-strong); border-radius: 8px; }
+.ds-empty { margin: 0; padding: 16px 14px; text-align: center; color: var(--muted); background: var(--field); border: 1px dashed var(--border-strong); border-radius: 11px; }
 .ds-results { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 
 /* The chart: generated and heard, side by side for each day (or month). Drawn at the width it's

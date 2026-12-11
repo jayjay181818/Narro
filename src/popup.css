@@ -2,61 +2,91 @@
    Chrome sizes a toolbar popup to its content, so its width is never tied to the window (no vw):
    that would shrink it as Chrome measures it. */
 body { background: var(--bg); }
-.popup { width: 360px; padding: 14px; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.popup { width: 360px; padding: 11px 13px 10px; display: grid; gap: 7px; grid-template-columns: minmax(0, 1fr); }
 /* Laid out but not shown until popup.js knows what decides where the buttons sit (see popup.js). */
 .popup[aria-busy="true"] { visibility: hidden; }
 .popup-top { display: flex; align-items: center; justify-content: space-between; }
-.popup-top-actions { display: flex; align-items: center; gap: 4px; }
+.popup-top .wordmark { font-size: 18px; }
+.popup-top-actions { display: flex; align-items: center; gap: 3px; }
+.popup-top-actions .icon-btn { width: 30px; height: 30px; }
+
+/* Now reading strip inside the compact popup */
+.popup .now { padding: 8px 10px; gap: 5px; }
+.popup .now .round { width: 32px; height: 32px; }
+.popup .now .round.play { width: 36px; height: 36px; }
+.popup .pbar, .popup .pseg { height: 18px; }
 
 /* Read the selection or the page */
-.read-actions { display: grid; gap: 6px; }
-.read-actions .row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.read-actions { display: grid; gap: 5px; }
+.read-actions .btn.big { min-height: 40px; }
+.read-actions .row { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .read-actions .row.single { grid-template-columns: 1fr; }
-.sel-note { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--muted); }
+.read-actions .row .btn { min-height: 30px; }
+.sel-note { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
 .sel-note svg { color: var(--green-text); }
 
 /* The page in other forms (reader view…): a row of small buttons, each its final size from the start. */
-.page-tools { display: flex; flex-wrap: wrap; gap: 6px; }
-.page-tools .btn { flex: 1 1 0; min-width: max-content; }
+.page-tools { display: flex; flex-wrap: wrap; gap: 4px; }
+.page-tools .btn {
+  flex: 1 1 calc(50% - 2px); min-width: max-content; min-height: 27px; padding: 0 8px;
+  font-size: 12px; font-weight: 550; border-radius: 8px;
+  background: var(--field); border-color: var(--border); box-shadow: none;
+}
+.page-tools .btn:hover:not(:disabled) { background: var(--field-hover); border-color: var(--border-strong); }
+.page-tools .btn svg.i { width: 13.5px; height: 13.5px; color: var(--muted); transition: color .14s ease; }
+.page-tools .btn:hover:not(:disabled) svg.i { color: var(--fg); }
 
 /* Voice and speed */
-.setting-row { display: grid; gap: 6px; }
+.setting-row { display: grid; gap: 3px; }
+.setting-row > .label { font-size: 11.5px; color: var(--muted); line-height: 1.25; }
 .voice-button {
-  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left;
-  background: var(--field); border: 1px solid var(--border-strong); border-radius: 10px; color: inherit; cursor: pointer;
+  display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; text-align: left;
+  background: var(--field); border: 1px solid var(--border); border-radius: 11px; color: inherit; cursor: pointer;
+  box-shadow: var(--shadow-xs);
+  transition: border-color .14s ease, background .14s ease, box-shadow .14s ease;
 }
-.voice-button:hover { border-color: var(--fg); }
-.vb-text { flex: 1; min-width: 0; display: grid; }
-.vb-name { font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.vb-sub { font-size: 12px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.voice-button:hover { border-color: var(--border-strong); background: var(--bg); box-shadow: var(--shadow-sm); }
+.vb-text { flex: 1; min-width: 0; display: grid; gap: 0; line-height: 1.32; }
+.vb-name { font-weight: 650; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vb-sub { font-size: 11.5px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* A line each, filled or not, so the button is one height from the start. */
 .vb-name:empty::before, .vb-sub:empty::before { content: '\a0'; }
-.vb-chevron { display: grid; color: var(--muted); }
-.speed { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
-.rate-out { margin-left: auto; font-weight: 650; font-variant-numeric: tabular-nums; }
+.vb-chevron { display: grid; color: var(--muted); transition: transform .14s ease, color .14s ease; }
+.voice-button:hover .vb-chevron { color: var(--fg); }
+.speed { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; }
+.speed .icon-btn { width: 26px; height: 26px; font-size: 16px; }
+.speed input[type=range] { height: 18px; }
+.popup .chips .chip { min-height: 25px; padding: 0 9px; font-size: 12px; }
+.rate-out { margin-left: auto; font-weight: 650; font-variant-numeric: tabular-nums; font-size: 12.5px; }
 
 /* Per-site override & sleep timer strips */
 .site-bar, .sleep-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 6px 10px; background: var(--field); border: 1px solid var(--border); border-radius: 10px;
+  padding: 5px 9px; background: var(--field); border: 1px solid var(--border); border-radius: 10px;
   font-size: 12px;
+}
+.site-bar.active, .sleep-bar.active {
+  background: color-mix(in srgb, var(--info-bg) 68%, var(--field));
+  border-color: color-mix(in srgb, var(--green) 36%, var(--border));
 }
 .site-label { color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
 .site-bar.active .site-label { color: var(--green-text); font-weight: 600; }
 .site-actions { display: flex; align-items: center; gap: 8px; flex: none; }
-.sleep-head { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 500; min-width: 0; font-variant-numeric: tabular-nums; }
+.sleep-head { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-weight: 500; min-width: 0; font-variant-numeric: tabular-nums; }
 .sleep-bar.active .sleep-head { color: var(--green-text); font-weight: 650; }
 .sleep-icon { display: grid; flex: none; }
-.sleep-icon svg { width: 15px; height: 15px; }
+.sleep-icon svg { width: 14px; height: 14px; }
 .sleep-controls { display: flex; align-items: center; gap: 4px; flex: none; }
-.sleep-controls .chip { padding: 3px 7px; font-size: 11.5px; }
+.sleep-controls .chip { min-height: 23px; padding: 0 7px; font-size: 11.5px; border-color: var(--border); }
+.sleep-controls .chip:hover { border-color: var(--border-strong); }
 
+.popup #reading-hint { font-size: 11.5px; line-height: 1.3; }
 .status { min-height: 0; }
 .status:empty { display: none; }
 .status.error { color: var(--error); font-weight: 600; }
 .popup-foot {
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
-  padding-top: 10px; border-top: 1px solid var(--border); font-size: 12.5px;
+  padding-top: 7px; border-top: 1px solid var(--border); font-size: 12px;
 }
 
 /* A newer release (update-check.js): one quiet line under the footer, a green dot for what's new. */
