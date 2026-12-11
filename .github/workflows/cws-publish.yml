@@ -64,11 +64,6 @@ on:
         required: false
         default: ''
         type: string
-      deploy_percentage:
-        description: 'Optional rollout percentage (1-100; leave empty to use dashboard default)'
-        required: false
-        default: ''
-        type: string
 
 permissions: {}
 
