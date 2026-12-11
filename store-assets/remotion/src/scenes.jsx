@@ -96,11 +96,11 @@ export const Voices = () => {
   const dialog = pop(frame, fps, 16, { damping: 20, stiffness: 120 });
   // The engine cards: the first two rows (cloud, then in-browser), at this scale.
   const k = 1.08;
-  const P = { x: 120, y: 268, width: shots.engines.width * k, height: 462 * k };
+  const P = { x: 120, y: 266, width: shots.engines.width * k, height: 470 * k };
   const card = (x, y, w, h) => ({ x: P.x + x * k, y: P.y + y * k, width: w * k, height: h * k });
   // The voice picker, without the popup dimmed around it.
   const d = shots.voiceDialog['#voice-dialog'];
-  const ds = 1.45;
+  const ds = 1.42;
   return (
     <Background>
       <div style={{ position: 'absolute', inset: 0, transform: `scale(${1 + frame * 0.00015})` }}>
@@ -110,8 +110,8 @@ export const Voices = () => {
         }}>
           <Img src={shot('engines')} style={{ width: P.width, display: 'block' }} />
         </div>
-        <Ring at={[34, 112]} {...card(0, 40, 940, 218)} radius={20} />
-        <Ring at={[112, VOICES]} {...card(318, 271, 304, 181)} radius={20} />
+        <Ring at={[34, 112]} {...card(0, 40, shots.engines.width, 222)} radius={20} />
+        <Ring at={[112, VOICES]} {...card(316, 274, 304, 186)} radius={20} />
         <div style={{
           position: 'absolute', left: 1300, top: 236, width: d.width * ds, height: d.height * ds,
           borderRadius: 20, overflow: 'hidden', boxShadow: '0 30px 70px rgba(26,25,23,.22), 0 0 0 1px rgba(26,25,23,.08)',
@@ -132,14 +132,14 @@ export const SPEED = 150;
 export const Speed = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const s = 1.5;
-  const at = { x: 250, y: 214 };
+  const s = 1.45;
+  const at = { x: 256, y: 196 };
   const chip = centre(shots.speedChip);
   const chipOnStage = { x: at.x + chip.x * s, y: at.y + chip.y * s };
   const enter = pop(frame, fps, 0, { damping: 200 });
   const bar = pop(frame, fps, 64, { damping: 16, stiffness: 120 });
   // The player in the capture after the change (CSS px of the page), shown enlarged.
-  const crop = { x: 321, y: 620.5, width: 638, height: 79 };
+  const crop = { x: 320, y: 618, width: 640, height: 83 };
   const k = 1.42;
   return (
     <Background>

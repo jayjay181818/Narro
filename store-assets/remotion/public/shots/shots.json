@@ -62,128 +62,128 @@
   ],
   "popup-idle": {
     "width": 360,
-    "height": 530
+    "height": 556
   },
   "popupIdleRects": {
     "#read": {
-      "x": 14,
-      "y": 58,
-      "width": 332,
-      "height": 44
+      "x": 13,
+      "y": 48,
+      "width": 334,
+      "height": 40
     },
     "#pick": {
-      "x": 14,
-      "y": 108,
-      "width": 332,
-      "height": 34
+      "x": 13,
+      "y": 93,
+      "width": 334,
+      "height": 30
     },
     "#voice": {
-      "x": 14,
-      "y": 318.25,
-      "width": 332,
-      "height": 54.234375
+      "x": 13,
+      "y": 307.3125,
+      "width": 334,
+      "height": 48.328125
     },
     "#rate": {
-      "x": 54,
-      "y": 413.609375,
-      "width": 252,
-      "height": 22
+      "x": 45,
+      "y": 384.015625,
+      "width": 270,
+      "height": 18
     },
     "#presets": {
-      "x": 14,
-      "y": 446.609375,
-      "width": 332,
-      "height": 28
+      "x": 13,
+      "y": 409.015625,
+      "width": 334,
+      "height": 25
     },
     "#rate-out": {
-      "x": 315.96875,
-      "y": 451.1875,
-      "width": 30.03125,
-      "height": 18.84375
+      "x": 320.390625,
+      "y": 412.453125,
+      "width": 26.609375,
+      "height": 18.125
     },
     "#open-reader": {
-      "x": 14,
-      "y": 154,
-      "width": 163.46875,
-      "height": 28
+      "x": 13,
+      "y": 130,
+      "width": 165,
+      "height": 27
     }
   },
   "popup-reading": {
     "width": 360,
-    "height": 568
+    "height": 581
   },
   "popupReadingRects": {
     "#now": {
-      "x": 14,
-      "y": 58,
-      "width": 332,
-      "height": 92
+      "x": 13,
+      "y": 48,
+      "width": 334,
+      "height": 78.515625
     },
     "#voice": {
-      "x": 14,
-      "y": 326.25,
-      "width": 332,
-      "height": 54.234375
+      "x": 13,
+      "y": 310.828125,
+      "width": 334,
+      "height": 48.328125
     },
     "#rate": {
-      "x": 54,
-      "y": 421.609375,
-      "width": 252,
-      "height": 22
+      "x": 45,
+      "y": 387.53125,
+      "width": 270,
+      "height": 18
     },
     "#presets": {
-      "x": 14,
-      "y": 454.609375,
-      "width": 332,
-      "height": 28
+      "x": 13,
+      "y": 412.53125,
+      "width": 334,
+      "height": 25
     },
     "#rate-out": {
-      "x": 315.96875,
-      "y": 459.1875,
-      "width": 30.03125,
-      "height": 18.84375
+      "x": 320.390625,
+      "y": 415.96875,
+      "width": 26.609375,
+      "height": 18.125
     }
   },
   "popup-voices": {
     "width": 360,
-    "height": 568
+    "height": 581
   },
   "voiceDialog": {
     "#voice-dialog": {
       "x": 12,
       "y": 12,
       "width": 336,
-      "height": 544
+      "height": 557
     }
   },
   "speedChip": {
-    "x": 110.140625,
-    "y": 454.609375,
-    "width": 47.796875,
-    "height": 28
+    "x": 100.890625,
+    "y": 412.53125,
+    "width": 42.71875,
+    "height": 25
   },
   "popup-speed": {
     "width": 360,
-    "height": 568
+    "height": 581
   },
   "popupSpeedRects": {
     "#rate": {
-      "x": 54,
-      "y": 421.609375,
-      "width": 252,
-      "height": 22
+      "x": 45,
+      "y": 387.53125,
+      "width": 270,
+      "height": 18
     },
     "#presets": {
-      "x": 14,
-      "y": 454.609375,
-      "width": 332,
-      "height": 28
+      "x": 13,
+      "y": 412.53125,
+      "width": 334,
+      "height": 25
     },
     "#rate-out": {
-      "x": 315.96875,
-      "y": 459.1875,
-      "width": 30.03125,
-      "height": 18.84375
+      "x": 320.390625,
+      "y": 415.96875,
+      "width": 26.609375,
+      "height": 18.125
     }
   },
   "pickPoint": {
@@ -195,7 +195,7 @@
     "paragraph": 6
   },
   "engines": {
-    "width": 940,
-    "height": 863.265625
+    "width": 936,
+    "height": 871.265625
   }
 }

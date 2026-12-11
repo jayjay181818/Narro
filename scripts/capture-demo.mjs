@@ -26,7 +26,7 @@ const server = http.createServer((req, res) => {
   res.end(article);
 }).listen(0, '127.0.0.1');
 await new Promise((done) => server.once('listening', done));
-const pageUrl = `http://127.0.0.1:${server.address().port}/walks/the-mill`;
+const pageUrl = `http://riverside.example:${server.address().port}/walks/the-mill`;
 
 const VIEW = { width: 1280, height: 720, deviceScaleFactor: 2 };
 const LIGHT = [{ name: 'prefers-color-scheme', value: 'light' }];
@@ -47,7 +47,7 @@ async function until(check, label, timeout = 180000) {
 const browser = await puppeteer.launch({
   executablePath, headless: true, pipe: true, enableExtensions: true, userDataDir: profile,
   defaultViewport: VIEW,
-  args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--no-first-run'],
+  args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--no-first-run', '--host-resolver-rules=MAP riverside.example 127.0.0.1'],
 });
 try {
   const id = await browser.installExtension(extensionPath);
@@ -55,7 +55,7 @@ try {
   // Loopback access as if allowed once before, so Read needn't ask (headless Chrome can't answer the prompt).
   const manager = await browser.newPage();
   await manager.goto('chrome://extensions/');
-  await manager.evaluate((x) => chrome.developerPrivate.addHostPermission(x, 'http://127.0.0.1/*'), id);
+  await manager.evaluate((x) => chrome.developerPrivate.addHostPermission(x, 'http://riverside.example/*'), id);
   await manager.close();
 
   const control = await browser.newPage();
