@@ -45,7 +45,7 @@ CLOUD VOICES, WITH YOUR OWN KEY
 MORE WAYS TO READ
 • Side panel listening hub: keep Now Playing, a live clickable sentence transcript (click any sentence to jump there), your reading queue, and Continue Listening open beside any tab.
 • Google Docs: press Read on an open Google Doc to hear it in place without saving a file, with in-editor sentence highlighting on the canvas.
-• Reader view and local documents: open articles, text-based or scanned PDFs (with on-device OCR), local EPUB, DOCX, Markdown, HTML, and plain text files, or pasted text in a clean layout with adjustable typeface, size, spacing and line length. Atkinson Hyperlegible and OpenDyslexic are included.
+• Reader view and local documents: open web articles, pasted text, or your own documents (including ebooks, Word documents, and text-based or scanned PDFs with on-device OCR) in a clean layout with adjustable typeface, size, spacing and line length. Atkinson Hyperlegible and OpenDyslexic are included.
 • Offline OCR beyond Kindle: right-click any image to read text inside it, or drag over any screen region to recognise and read it aloud completely offline.
 • Broader site support: reads content inside Shadow DOM trees and same-origin iframes while skipping cookie banners, newsletter widgets, and page chrome.
 • Listening controls: add pronunciation and skip rules (optionally skip URLs, citations or parentheticals), set a sleep timer (timed with optional fade-out, end of paragraph or end of page), and save per-site speed or voice overrides.
