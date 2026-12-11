@@ -122,3 +122,15 @@ jobs:
             gh release create "$GITHUB_REF_NAME" "${assets[@]}" "${kind[@]}" \
               --title "Tellry $VERSION" --notes-file release-notes.md --verify-tag
           fi
+
+  cws:
+    needs: [build, publish]
+    if: github.event_name == 'push' && github.ref_type == 'tag' && needs.build.outputs.experimental != 'true'
+    uses: ./.github/workflows/cws-publish.yml
+    with:
+      tag: ${{ github.ref_name }}
+      mode: publish
+    secrets: inherit
+    permissions:
+      contents: read
+      attestations: read
