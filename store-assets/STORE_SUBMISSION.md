@@ -72,8 +72,11 @@ Tellry is free and open source: its own code is MIT-licensed, and some bundled c
 ## Assets to upload
 
 - `tellry-promo-440x280.png` — required small promo tile (440×280).
-- `tellry-reading-1280x800.png` — product screenshot 1 (1280×800): reading with sentence highlighting.
-- `tellry-voices-1280x800.png` — product screenshot 2 (1280×800): the popup and voice choices.
+- `tellry-reading-1280x800.png` — product screenshot 1 (1280×800): reading with sentence highlighting and the floating player.
+- `tellry-voices-1280x800.png` — product screenshot 2 (1280×800): toolbar popup and voice choices.
+- `tellry-sidepanel-1280x800.png` — product screenshot 3 (1280×800): Side Panel listening hub with live clickable transcript, queue, and Continue Listening.
+- `tellry-reader-1280x800.png` — product screenshot 4 (1280×800): Reader view with Atkinson Hyperlegible, OpenDyslexic, paper tints, and local document support.
+- `tellry-listening-1280x800.png` — product screenshot 5 (1280×800): Settings → Listening with pronunciation and skip rules and live spoken-text preview.
 - `tellry-marquee-1400x560.png` — marquee promo tile (1400×560).
 - `../icons/icon-128.png` — store icon (128×128).
 
@@ -124,3 +127,37 @@ Tick three boxes: **Website content** (the page text Tellry reads, sent to a use
 - Upload `tellry-<version>.zip` from that version's GitHub release (https://github.com/jayjay181818/Tellry/releases), the file the release's checksum and attestation cover: check it with `gh attestation verify tellry-<version>.zip --repo jayjay181818/Tellry`. Upload it as it is, with no `key` in its manifest. (`npm run package` makes the same package from a checkout, but that copy isn't the one checked.)
 - Publish the `site/` changes to GitHub Pages before submission so the privacy URL (https://jayjay181818.github.io/Tellry/privacy.html) is live.
 - Confirm the package version and every listing claim match the uploaded ZIP.
+
+## Automated Chrome Web Store updates (API v2)
+
+Once the initial store item exists, every stable release can upload and submit to the Chrome Web Store hands-free via `.github/workflows/cws-publish.yml` and `scripts/cws-publish.mjs` (using the Chrome Web Store API v2 with Google Cloud Service Account auth, so credentials never expire like OAuth testing refresh tokens).
+
+### One-time setup
+
+Google's Chrome Web Store API cannot create a brand-new item from scratch; do these four steps once:
+
+1. **Create the initial listing:** In the Chrome Web Store Developer Dashboard, upload `tellry-3.1.0.zip` (downloaded from https://github.com/jayjay181818/Tellry/releases/tag/v3.1.0), fill in the listing copy, screenshots, and Privacy tab above, and note your **Publisher ID** (from the dashboard Account page) and 32-character **Extension ID** (from the item URL).
+2. **Create a Google Cloud Service Account:** In Google Cloud Console, enable the **Chrome Web Store API** (`chromewebstore.googleapis.com`), create a **Service Account** (no IAM roles needed), and create & download a JSON key for it.
+3. **Link the Service Account to your publisher account:** In Chrome Web Store Developer Dashboard → **Account** → API access / Service Accounts, add that Service Account's email address as an authorized publisher.
+4. **Save the three GitHub repository secrets** (then delete the local key file):
+
+   ```bash
+   gh secret set CWS_PUBLISHER_ID --repo jayjay181818/Tellry
+   gh secret set CWS_EXTENSION_ID --repo jayjay181818/Tellry
+   gh secret set CWS_SERVICE_ACCOUNT_JSON --repo jayjay181818/Tellry < service-account.json
+   ```
+
+   *(Legacy OAuth2 credentials `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, and `CWS_REFRESH_TOKEN` are also supported as a fallback if you prefer OAuth over a Service Account.)*
+
+### Hands-free publishing afterwards
+
+- **Automatic on every release:** Pushing a stable `v*` tag runs `.github/workflows/release.yml`, which builds and attests `tellry-<version>.zip`, creates the GitHub Release, and calls `.github/workflows/cws-publish.yml` to verify both `SHA256SUMS.txt` and the GitHub build provenance attestation before uploading and submitting to Chrome Web Store (`DEFAULT_PUBLISH`). If CWS secrets are not set yet, the CWS job skips cleanly without failing the release.
+- **On-demand via GitHub Actions:** Check live store status, upload a draft, publish an existing release tag, or run a staged percentage rollout anytime:
+
+  ```bash
+  gh workflow run cws-publish.yml --repo jayjay181818/Tellry -f mode=status
+  gh workflow run cws-publish.yml --repo jayjay181818/Tellry -f tag=v3.1.0 -f mode=publish
+  gh workflow run cws-publish.yml --repo jayjay181818/Tellry -f tag=v3.1.0 -f mode=upload-only
+  ```
+
+- **Local CLI:** Run `node scripts/cws-publish.mjs --help` for local dry-run, status, upload, cancel-pending, and publish options.

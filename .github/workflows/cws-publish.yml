@@ -1,0 +1,178 @@
+name: Chrome Web Store
+
+# Uploads and submits an attested GitHub Release package (tellry-<version>.zip) to the Chrome Web
+# Store via Chrome Web Store API v2 (scripts/cws-publish.mjs).
+#
+# Runs automatically after every non-experimental Release (called by release.yml) and on demand via
+# Actions -> Chrome Web Store -> Run workflow (or `gh workflow run cws-publish.yml`).
+#
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   CWS_PUBLISHER_ID          Publisher ID (UUID from Chrome Web Store Developer Dashboard)
+#   CWS_EXTENSION_ID          32-character extension ID (a-p) assigned when the item is created
+#   CWS_SERVICE_ACCOUNT_JSON  Google Cloud Service Account JSON key (recommended; never expires)
+#     (or legacy OAuth2 secrets: CWS_CLIENT_ID, CWS_CLIENT_SECRET, CWS_REFRESH_TOKEN)
+#
+# If CWS secrets are not configured yet, this workflow logs a notice and exits cleanly so GitHub
+# Releases keep succeeding.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v3.1.0)'
+        required: true
+        type: string
+      mode:
+        description: 'publish, staged, upload-only, or status'
+        required: false
+        default: publish
+        type: string
+      cancel_pending:
+        description: 'Cancel any PENDING_REVIEW submission before uploading'
+        required: false
+        default: false
+        type: boolean
+      deploy_percentage:
+        description: 'Optional rollout percentage (1-100; leave empty to use dashboard default)'
+        required: false
+        default: ''
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v3.1.0; ignored when mode=status)'
+        required: false
+        default: ''
+        type: string
+      mode:
+        description: 'Action to perform'
+        required: true
+        default: publish
+        type: choice
+        options:
+          - publish
+          - staged
+          - upload-only
+          - status
+      cancel_pending:
+        description: 'Cancel any PENDING_REVIEW submission before uploading'
+        required: false
+        default: false
+        type: boolean
+      deploy_percentage:
+        description: 'Optional rollout percentage (1-100; leave empty to use dashboard default)'
+        required: false
+        default: ''
+        type: string
+      deploy_percentage:
+        description: 'Optional rollout percentage (1-100; leave empty to use dashboard default)'
+        required: false
+        default: ''
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: chrome-web-store-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - name: Check Chrome Web Store credentials
+        id: creds
+        env:
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+          CWS_SERVICE_ACCOUNT_JSON: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: |
+          has_auth=false
+          if [ -n "$CWS_SERVICE_ACCOUNT_JSON" ]; then
+            has_auth=true
+          elif [ -n "$CWS_CLIENT_ID" ] && [ -n "$CWS_CLIENT_SECRET" ] && [ -n "$CWS_REFRESH_TOKEN" ]; then
+            has_auth=true
+          fi
+          if [ -n "$CWS_PUBLISHER_ID" ] && [ -n "$CWS_EXTENSION_ID" ] && [ "$has_auth" = true ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Chrome Web Store publish: CWS_PUBLISHER_ID, CWS_EXTENSION_ID, and CWS_SERVICE_ACCOUNT_JSON secrets are not configured yet." >> "$GITHUB_STEP_SUMMARY"
+            echo "See store-assets/STORE_SUBMISSION.md for the 5-minute one-time setup." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.creds.outputs.configured == 'true'
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.creds.outputs.configured == 'true'
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Download and verify attested release package
+        id: package
+        if: steps.creds.outputs.configured == 'true' && inputs.mode != 'status'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          TAG="$INPUT_TAG"
+          if [ -z "$TAG" ]; then
+            TAG="$(gh release view --json tagName -q .tagName)"
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid release tag: $TAG"
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          ZIP="tellry-${VERSION}.zip"
+          mkdir -p cws-release
+          gh release download "$TAG" --dir cws-release --pattern "$ZIP" --pattern "SHA256SUMS.txt"
+          (cd cws-release && grep -Fq "  $ZIP" SHA256SUMS.txt && sha256sum --check --ignore-missing SHA256SUMS.txt)
+          gh attestation verify "cws-release/$ZIP" --repo "$GH_REPO"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "zip=cws-release/$ZIP" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to Chrome Web Store (API v2)
+        if: steps.creds.outputs.configured == 'true'
+        env:
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+          CWS_SERVICE_ACCOUNT_JSON: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          MODE: ${{ inputs.mode }}
+          CANCEL_PENDING: ${{ inputs.cancel_pending }}
+          DEPLOY_PERCENTAGE: ${{ inputs.deploy_percentage }}
+          ZIP_PATH: ${{ steps.package.outputs.zip }}
+          RELEASE_TAG: ${{ steps.package.outputs.tag }}
+        run: |
+          args=(--mode "$MODE")
+          if [ "$MODE" != "status" ]; then
+            args+=(--zip "$ZIP_PATH")
+          fi
+          if [ "$CANCEL_PENDING" = "true" ]; then
+            args+=(--cancel-pending)
+          fi
+          if [ -n "$DEPLOY_PERCENTAGE" ]; then
+            args+=(--deploy-percentage "$DEPLOY_PERCENTAGE")
+          fi
+          node scripts/cws-publish.mjs "${args[@]}"
+          {
+            echo "### Chrome Web Store API v2"
+            echo "- **Mode:** \`$MODE\`"
+            if [ -n "$RELEASE_TAG" ]; then
+              echo "- **Release:** \`$RELEASE_TAG\` (\`$ZIP_PATH\`)"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
