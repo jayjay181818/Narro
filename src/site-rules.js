@@ -340,8 +340,8 @@ const RULES = [
     ].join(', '),
     roots(doc) {
       const titles = [
-        ...doc.querySelectorAll('.gh-header-title .js-issue-title, h1[data-testid="issue-title"], .gh-header-show h1 .markdown-title'),
-      ].filter((el) => !el.closest('.gh-header-sticky'));
+        ...doc.querySelectorAll('.gh-header-title .js-issue-title, [data-testid="issue-title"], .gh-header-show h1 .markdown-title'),
+      ].filter((el) => !el.closest('.gh-header-sticky, [data-testid="issue-metadata-sticky"]'));
       const bodies = [];
       for (const issueBody of doc.querySelectorAll('[data-testid="issue-body"], [data-testid="issue-body-viewer"]')) {
         bodies.push(...(issueBody.querySelector('.markdown-body') ? within(issueBody, '.markdown-body') : [issueBody]));
@@ -385,6 +385,8 @@ const RULES = [
       '.references',
       '.refbegin',
       '.mw-references-wrap',
+      '.mw-references-columns',
+      '.reference-accessdate',
       '.toc',
       '#toc',
       '.vector-toc',
@@ -539,6 +541,76 @@ const RULES = [
     ].join(', '),
     roots(doc) {
       return [...doc.querySelectorAll('article')];
+    },
+  },
+  {
+    name: 'guardian',
+    hosts: ['theguardian.com', 'www.theguardian.com'],
+    skipEditable: true,
+    exclude: [
+      'gu-island',
+      '[data-component="related-content"]',
+      '[data-component="rich-link"]',
+      '[data-component="share-modal"]',
+      '[data-gu-name="onward"]',
+      '[data-testid="most-viewed"]',
+    ].join(', '),
+    roots(doc) {
+      return [...doc.querySelectorAll('article')];
+    },
+  },
+  {
+    name: 'arstechnica',
+    hosts: ['arstechnica.com', 'www.arstechnica.com'],
+    skipEditable: true,
+    exclude: [
+      '#most-read',
+      '.most-read',
+      '.listing-most-read',
+      '.article-guts-footer',
+      '.comments-area',
+    ].join(', '),
+    roots(doc) {
+      return [...doc.querySelectorAll('article')];
+    },
+  },
+  {
+    name: 'devto',
+    hosts: ['dev.to', 'www.dev.to'],
+    skipEditable: true,
+    exclude: [
+      '.crayons-billboard',
+      '.crayons-bb',
+      '.body-billboard-container',
+      '.below-post-bb',
+      '.crayons-layout__comments-billboard',
+      '[data-testid="billboard"]',
+      '.crayons-article-actions',
+      '.crayons-article__actions',
+      '.multiple_reactions_aggregate',
+      '.article-recommendations',
+      '#comments',
+    ].join(', '),
+    roots(doc) {
+      return [...doc.querySelectorAll('article#article-show-container, #article-show-container article, article.crayons-article')];
+    },
+  },
+  {
+    name: 'techcrunch',
+    hosts: ['techcrunch.com', 'www.techcrunch.com'],
+    skipEditable: true,
+    exclude: [
+      '[class*="event-promo" i]',
+      '[class*="event-cta" i]',
+      '.article-sidebar',
+      '.rightrail-promo',
+      '.wp-block-tc23-event-promo',
+      '.wp-block-techcrunch-event-promo',
+      '.wp-block-tc23-newsletter-signup',
+      '.article-hero__share',
+    ].join(', '),
+    roots(doc) {
+      return [...doc.querySelectorAll('.entry-content, main article, article')];
     },
   },
 ];

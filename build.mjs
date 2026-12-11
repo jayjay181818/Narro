@@ -96,12 +96,23 @@ for (const f of ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep
   cpSync(`node_modules/@huggingface/transformers/dist/${f}`, `${out}/ort/${f}`);
 }
 
-// PDF.js (its legacy build, for Chrome 116): the character maps and standard font data it reads
-// text with. The library is bundled into pdf-extract.js and its worker into pdf/pdf.worker.min.mjs
-// (both below, with a polyfill), loaded only when a PDF is read.
-mkdirSync(`${out}/pdf`, { recursive: true });
+// PDF.js (its legacy build, for Chrome 116): the character maps, standard font data, and pure-JS
+// JPEG 2000 / JBIG2 image decoders (for offline OCR of scanned PDFs when useWasm is false). The
+// library is bundled into pdf-extract.js and pdf-ocr.js, and its worker into pdf/pdf.worker.min.mjs
+// (all below, with a polyfill), loaded only when a PDF is read.
+mkdirSync(`${out}/pdf/wasm`, { recursive: true });
 cpSync('node_modules/pdfjs-dist/cmaps', `${out}/pdf/cmaps`, { recursive: true });
 cpSync('node_modules/pdfjs-dist/standard_fonts', `${out}/pdf/standard_fonts`, { recursive: true });
+for (const f of [
+  'openjpeg_nowasm_fallback.js',
+  'jbig2_nowasm_fallback.js',
+  'LICENSE_OPENJPEG',
+  'LICENSE_PDFJS_OPENJPEG',
+  'LICENSE_JBIG2',
+  'LICENSE_PDFJS_JBIG2',
+]) {
+  cpSync(`node_modules/pdfjs-dist/wasm/${f}`, `${out}/pdf/wasm/${f}`);
+}
 cpSync('src/LGPL-3.0.txt', `${out}/LAMEJS-LGPL-3.0.txt`);
 cpSync('node_modules/@breezystack/lamejs/LICENSE', `${out}/LAMEJS-NOTICE.txt`);
 cpSync('node_modules/pdfjs-dist/LICENSE', `${out}/pdf/PDFJS-LICENSE`);

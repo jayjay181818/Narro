@@ -423,8 +423,21 @@ test('background registers image and screen-region context menus and enforces OC
     assert.equal(fake.runtimeMessages.at(-1).cmd, 'ocr-image');
     assert.equal(fake.runtimeMessages.at(-1).requestId, 'p2');
 
-    // Top-frame tab can call ocr-capture-region -> captures tab, sends ocr-captured, forwards crop to offscreen
+    // Top-frame tab WITHOUT a preceding OCR-action grant is rejected
     const tabSender = { id: fake.chrome.runtime.id, url: 'https://example.com/', tab: { id: 15, windowId: 1 }, frameId: 0 };
+    const ungranted = await fake.send({
+      type: 'ocr-capture-region',
+      requestId: 'r0',
+      rect: { left: 10, top: 20, width: 200, height: 100 },
+      viewport: { width: 1000, height: 800 },
+    }, tabSender);
+    assert.match(ungranted.error, /popup or context menu/i);
+
+    // Issue grant via popup start-ocr-region -> top-frame tab can call ocr-capture-region ONCE
+    fake.chrome.tabs.get = async (id) => ({ id, windowId: 1, url: 'https://example.com/', index: 0, title: 'Example' });
+    const popupSender = { id: fake.chrome.runtime.id, url: fake.chrome.runtime.getURL('popup.html') };
+    await fake.send({ type: 'start-ocr-region', tabId: 15 }, popupSender);
+
     await fake.send({
       type: 'ocr-capture-region',
       requestId: 'r1',
@@ -436,6 +449,27 @@ test('background registers image and screen-region context menus and enforces OC
     assert.equal(offscreenMsg.cmd, 'ocr-image');
     assert.equal(offscreenMsg.dataUrl, 'data:image/png;base64,tabshot');
     assert.deepEqual(offscreenMsg.crop, { left: 10, top: 20, width: 200, height: 100 });
+
+    // Replaying ocr-capture-region after single-use grant was consumed is rejected
+    const replayed = await fake.send({
+      type: 'ocr-capture-region',
+      requestId: 'r1-replay',
+      rect: { left: 10, top: 20, width: 200, height: 100 },
+      viewport: { width: 1000, height: 800 },
+    }, tabSender);
+    assert.match(replayed.error, /popup or context menu/i);
+
+    // Concurrent open-ocr-reader calls serialize keepReaderDoc so no orphan escapes eviction tracking
+    const [rA, rB] = await Promise.all([
+      fake.send({ type: 'open-ocr-reader', title: 'Doc A', blocks: [{ kind: 'p', text: 'Alpha OCR text.' }] }, tabSender),
+      fake.send({ type: 'open-ocr-reader', title: 'Doc B', blocks: [{ kind: 'p', text: 'Beta OCR text.' }] }, tabSender),
+    ]);
+    assert.equal(rA.ok, true);
+    assert.equal(rB.ok, true);
+    const sessionAll = await fake.chrome.storage.session.get(null);
+    const docKeys = Object.keys(sessionAll).filter((k) => k.startsWith('readerDoc:'));
+    assert.equal(docKeys.length, 2);
+    assert.equal(sessionAll.readerDocs.length, 2, 'both concurrent OCR reader docs are tracked in readerDocs index');
 
     // Subframe cannot call ocr-capture-region
     const subReply = await fake.send({

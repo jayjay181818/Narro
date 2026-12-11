@@ -133,28 +133,45 @@ function findEocd(bytes, view) {
   throw zipError('invalid', 'This file is not a valid ZIP archive.');
 }
 
-// Streams raw DEFLATE bytes through DecompressionStream('deflate-raw') with strict byte and ratio
-// caps so a lying header or zip bomb is aborted immediately rather than buffering unbounded memory.
+// Streams raw DEFLATE bytes through DecompressionStream('deflate-raw') in bounded input slices
+// under pull-based backpressure, with strict byte and ratio caps so a lying header or zip bomb is
+// aborted immediately rather than expanding unbounded memory in a single write.
+const INFLATE_SLICE_BYTES = 4 * 1024;
+
 async function inflateRaw(compressed, { expectedSize, maxBytes, maxCompressionRatio, minRatioCheckBytes, signal }) {
   if (typeof DecompressionStream !== 'function') {
     throw zipError('unsupported', 'This browser does not support in-browser ZIP decompression.');
   }
-  const ds = new DecompressionStream('deflate-raw');
-  const writer = ds.writable.getWriter();
-  const writeDone = (async () => {
-    try {
-      await writer.write(compressed);
-      await writer.close();
-    } catch {
-      // Aborted by reader on limit or stream error; surfaced from read loop.
-    }
-  })();
+  const hardCap = Math.min(maxBytes, expectedSize);
+  const sliceSize = Math.max(512, Math.min(INFLATE_SLICE_BYTES, Math.ceil(Math.max(1, hardCap) / 4)));
+  let offset = 0;
+  let stopped = false;
 
-  const reader = ds.readable.getReader();
+  const source = new ReadableStream({
+    pull(controller) {
+      if (stopped || signal?.aborted) {
+        controller.close();
+        return;
+      }
+      if (offset >= compressed.byteLength) {
+        controller.close();
+        return;
+      }
+      const end = Math.min(offset + sliceSize, compressed.byteLength);
+      controller.enqueue(compressed.subarray(offset, end));
+      offset = end;
+    },
+    cancel() {
+      stopped = true;
+    },
+  });
+
+  const ds = new DecompressionStream('deflate-raw');
+  const readable = source.pipeThrough(ds);
+  const reader = readable.getReader();
   const chunks = [];
   let total = 0;
   const compressedLen = Math.max(1, compressed.byteLength);
-  const hardCap = Math.min(maxBytes, expectedSize);
 
   try {
     for (;;) {
@@ -175,11 +192,13 @@ async function inflateRaw(compressed, { expectedSize, maxBytes, maxCompressionRa
       chunks.push(value);
     }
   } catch (error) {
+    stopped = true;
     await reader.cancel().catch(() => {});
     if (error?.code) throw error;
     throw zipError('invalid', 'This archive is damaged and could not be decompressed.');
   } finally {
-    await writeDone;
+    stopped = true;
+    reader.releaseLock();
   }
 
   if (total !== expectedSize) {

@@ -42,6 +42,49 @@ import { siteHostOf, resolveSettingsForHost, overrideForHost, setSiteOverride } 
 let creatingOffscreen = null;
 const kindleRequests = new Map();
 const ocrRequests = new Map();
+const OCR_GRANT_TTL_MS = 5 * 60 * 1000;
+const OCR_GRANTS_KEY = 'ocrCaptureGrants';
+const ocrGrants = new Map(); // tabId -> { url, expiresAt }
+const ocrGrantUrl = (url) => (typeof url === 'string' && url ? url.split('#')[0] : '');
+
+async function issueOcrGrant(tabId, url = '') {
+  const grant = { url: ocrGrantUrl(url), expiresAt: Date.now() + OCR_GRANT_TTL_MS };
+  ocrGrants.set(tabId, grant);
+  await withLock('narro-ocr-grants', async () => {
+    const saved = (await chrome.storage.session.get(OCR_GRANTS_KEY))[OCR_GRANTS_KEY];
+    const next = { ...(saved && typeof saved === 'object' ? saved : {}), [String(tabId)]: grant };
+    await chrome.storage.session.set({ [OCR_GRANTS_KEY]: next });
+  }).catch(() => {});
+}
+
+async function clearOcrGrant(tabId) {
+  ocrGrants.delete(tabId);
+  await withLock('narro-ocr-grants', async () => {
+    const saved = (await chrome.storage.session.get(OCR_GRANTS_KEY))[OCR_GRANTS_KEY];
+    if (!saved || typeof saved !== 'object' || !(String(tabId) in saved)) return;
+    const next = { ...saved };
+    delete next[String(tabId)];
+    await chrome.storage.session.set({ [OCR_GRANTS_KEY]: next });
+  }).catch(() => {});
+}
+
+async function consumeOcrGrant(tabId, senderUrl = '') {
+  return withLock('narro-ocr-grants', async () => {
+    const saved = (await chrome.storage.session.get(OCR_GRANTS_KEY))[OCR_GRANTS_KEY];
+    const fromStorage = saved && typeof saved === 'object' ? saved[String(tabId)] : null;
+    const grant = ocrGrants.get(tabId) || fromStorage || null;
+    ocrGrants.delete(tabId);
+    if (saved && typeof saved === 'object' && String(tabId) in saved) {
+      const next = { ...saved };
+      delete next[String(tabId)];
+      await chrome.storage.session.set({ [OCR_GRANTS_KEY]: next }).catch(() => {});
+    }
+    if (!grant || !Number.isFinite(grant.expiresAt) || Date.now() > grant.expiresAt) return false;
+    const normalizedSender = ocrGrantUrl(senderUrl);
+    if (grant.url && normalizedSender && grant.url !== normalizedSender) return false;
+    return true;
+  });
+}
 
 // Keys in chrome.storage.session are for Tellry's pages and this worker only (Chrome's default); make
 // sure nothing has opened them to content scripts. Then move any keys an older Tellry left in the
@@ -298,8 +341,9 @@ function reportState(tab, { status, sentenceIndex, sentenceCount, paragraphIndex
   if (!STATUSES.includes(status)) return Promise.reject(new Error('Unknown reading status.'));
   return enqueueStateChange(async () => {
     const current = (await chrome.storage.session.get(READER_STATE_KEY))[READER_STATE_KEY] ?? null;
+    const title = tab.incognito ? 'Private page' : tab.title;
     const next = nextReaderState(current, {
-      tabId: tab.id, status, title: tab.title, sentenceIndex, sentenceCount, paragraphIndex, paragraphCount,
+      tabId: tab.id, status, title, sentenceIndex, sentenceCount, paragraphIndex, paragraphCount,
     });
     if (next !== current) await setReaderState(next);
     if (status === 'idle') await clearTranscriptIfTab(tab.id);
@@ -307,6 +351,7 @@ function reportState(tab, { status, sentenceIndex, sentenceCount, paragraphIndex
 }
 
 function reportTranscript(tab, msg) {
+  if (tab?.incognito) return Promise.resolve({ ok: false, error: 'Transcript not stored for private tabs.' });
   const transcript = normalizeTranscript({
     tabId: tab.id,
     url: typeof msg.url === 'string' && msg.url ? msg.url : (tab.url ?? ''),
@@ -317,6 +362,11 @@ function reportTranscript(tab, msg) {
   });
   if (!transcript) return Promise.resolve({ ok: false, error: 'Invalid transcript.' });
   return enqueueStateChange(async () => {
+    const current = (await chrome.storage.session.get(READER_STATE_KEY))[READER_STATE_KEY] ?? null;
+    // Never let an idle tab (e.g. pick mode preview) clobber another actively reading tab's transcript.
+    if (current && current.tabId !== tab.id && current.status !== 'idle') {
+      return { ok: false, ignored: true };
+    }
     try {
       await chrome.storage.session.set({ [READER_TRANSCRIPT_KEY]: transcript });
     } catch {
@@ -362,6 +412,7 @@ async function remoteControl(msg) {
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   clearReaderState(tabId);
+  clearOcrGrant(tabId).catch(() => {});
   queue.tabRemoved(tabId).catch(queueFailed);
   for (const [key, request] of ocrRequests) {
     if (request.tabId !== tabId) continue;
@@ -800,6 +851,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   // Screen-region and image OCR from a tab's top frame (ocr-overlay.js -> content.js).
+  // Requires a short-lived, single-use grant issued by a popup or context-menu OCR action.
   if (msg.type === 'ocr-capture-region') {
     if (!sender.tab || sender.frameId !== 0 || typeof msg.requestId !== 'string' || !msg.requestId || msg.requestId.length > 80) {
       sendResponse({ error: 'Invalid screen region OCR request.' });
@@ -809,7 +861,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     const key = `${tabId}:${msg.requestId}`;
     const request = { cancelled: false, tabId, requestId: msg.requestId };
     ocrRequests.set(key, request);
-    captureOcrRegion(msg, sender).then(async (capture) => {
+    consumeOcrGrant(tabId, sender.url || sender.tab.url || '').then(async (granted) => {
+      if (!granted) throw new Error('Start screen-region OCR from Tellry’s popup or context menu first.');
+      if (request.cancelled) throw new Error('OCR cancelled.');
+      const capture = await captureOcrRegion(msg, sender);
       await toTab(tabId, { type: 'ocr-captured', requestId: msg.requestId });
       if (request.cancelled) throw new Error('OCR cancelled.');
       await ensureOffscreen();
@@ -1003,13 +1058,17 @@ async function startReading(tabId, mode = 'toggle') {
 
 async function startRegionOcr(tabId) {
   if (!Number.isInteger(tabId)) return { error: 'No active tab.' };
-  await ensureContent(tabId);
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  const page = await ensureContent(tabId);
+  await issueOcrGrant(tabId, page?.url || tab?.url || '');
   return chrome.tabs.sendMessage(tabId, { type: 'control', action: 'ocr-region' });
 }
 
 async function startImageOcr(tabId, srcUrl) {
   if (!Number.isInteger(tabId)) return { error: 'No active tab.' };
-  await ensureContent(tabId);
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  const page = await ensureContent(tabId);
+  await issueOcrGrant(tabId, page?.url || tab?.url || '');
   return chrome.tabs.sendMessage(tabId, { type: 'control', action: 'ocr-image', srcUrl: typeof srcUrl === 'string' ? srcUrl : '' });
 }
 
@@ -1046,35 +1105,37 @@ const READER_PAGE = chrome.runtime.getURL('reader.html');
 const READER_SHARE = 0.4;
 
 async function keepReaderDoc(doc) {
-  const store = chrome.storage.session;
-  const room = (store.QUOTA_BYTES ?? 10 * 1024 * 1024) * READER_SHARE;
-  const bytes = new TextEncoder().encode(JSON.stringify(doc)).length;
-  if (bytes > room) return { code: 'too-long' };
-  const { [READER_DOCS_KEY]: kept } = await store.get(READER_DOCS_KEY);
-  const list = (Array.isArray(kept) ? kept : []).filter((d) => isReaderDocId(d?.id) && d.id !== doc.id && Number.isFinite(d.bytes));
-  // The oldest go, to make room and keep only a few.
-  let total = bytes;
-  const keep = [];
-  for (const d of list) {
-    if (keep.length + 1 >= MAX_READER_DOCS || total + d.bytes > room) continue;
-    keep.push(d);
-    total += d.bytes;
-  }
-  const gone = list.filter((d) => !keep.includes(d)).map((d) => `${READER_DOC_PREFIX}${d.id}`);
-  if (gone.length) await store.remove(gone);
-  const entry = { [`${READER_DOC_PREFIX}${doc.id}`]: doc };
-  try {
-    await store.set({ ...entry, [READER_DOCS_KEY]: [{ id: doc.id, bytes }, ...keep] });
-  } catch {
-    // Full all the same: this page's text alone, or nothing.
-    await store.remove([READER_DOCS_KEY, ...keep.map((d) => `${READER_DOC_PREFIX}${d.id}`)]);
-    try {
-      await store.set({ ...entry, [READER_DOCS_KEY]: [{ id: doc.id, bytes }] });
-    } catch {
-      return { code: 'too-long' };
+  return withLock('narro-reader-docs', async () => {
+    const store = chrome.storage.session;
+    const room = (store.QUOTA_BYTES ?? 10 * 1024 * 1024) * READER_SHARE;
+    const bytes = new TextEncoder().encode(JSON.stringify(doc)).length;
+    if (bytes > room) return { code: 'too-long' };
+    const { [READER_DOCS_KEY]: kept } = await store.get(READER_DOCS_KEY);
+    const list = (Array.isArray(kept) ? kept : []).filter((d) => isReaderDocId(d?.id) && d.id !== doc.id && Number.isFinite(d.bytes));
+    // The oldest go, to make room and keep only a few.
+    let total = bytes;
+    const keep = [];
+    for (const d of list) {
+      if (keep.length + 1 >= MAX_READER_DOCS || total + d.bytes > room) continue;
+      keep.push(d);
+      total += d.bytes;
     }
-  }
-  return { ok: true };
+    const gone = list.filter((d) => !keep.includes(d)).map((d) => `${READER_DOC_PREFIX}${d.id}`);
+    if (gone.length) await store.remove(gone);
+    const entry = { [`${READER_DOC_PREFIX}${doc.id}`]: doc };
+    try {
+      await store.set({ ...entry, [READER_DOCS_KEY]: [{ id: doc.id, bytes }, ...keep] });
+    } catch {
+      // Full all the same: this page's text alone, or nothing.
+      await store.remove([READER_DOCS_KEY, ...keep.map((d) => `${READER_DOC_PREFIX}${d.id}`)]);
+      try {
+        await store.set({ ...entry, [READER_DOCS_KEY]: [{ id: doc.id, bytes }] });
+      } catch {
+        return { code: 'too-long' };
+      }
+    }
+    return { ok: true };
+  });
 }
 
 // Chrome refused to run Tellry's script on the page: it has no access to that site.
@@ -1311,6 +1372,17 @@ async function queueMessage(msg) {
 
 // (Chrome's tabs.onUpdated takes no filter, unlike Firefox's: other changes are dropped here.)
 chrome.tabs.onUpdated.addListener((tabId, change) => {
+  if (change.status === 'loading' || change.url) {
+    clearOcrGrant(tabId).catch(() => {});
+  }
+  if (change.status === 'loading') {
+    // Navigating or reloading a paused reading tab tears down its content script (which no longer
+    // holds the lifeline port while paused), so clear any stale session state & transcript now.
+    clearReaderState(tabId);
+    chrome.storage.session.get('readerTab').then(({ readerTab }) => {
+      if (readerTab === tabId) return chrome.storage.session.remove('readerTab');
+    }).catch(() => {});
+  }
   if (change.status) queue.tabUpdated(tabId, change).catch(queueFailed);
 });
 chrome.permissions.onAdded.addListener(() => queue.accessChanged().catch(queueFailed));
@@ -1465,6 +1537,8 @@ chrome.storage.local.get(SHARE_STATE_KEY).then((items) => {
 // Kept in chrome.storage.session so it survives service-worker restarts and clears when Chrome
 // closes. Timed timers use chrome.alarms so they fire reliably even if the worker slept.
 
+let sleepFading = false;
+
 async function notifySleepTimer(timer) {
   const { readerTab, [READER_STATE_KEY]: readerState } = await chrome.storage.session.get(['readerTab', READER_STATE_KEY]);
   const tabs = new Set([readerTab, readerState?.tabId].filter((id) => Number.isInteger(id)));
@@ -1475,6 +1549,11 @@ async function clearSleepTimer() {
   await chrome.storage.session.remove(SLEEP_TIMER_KEY);
   await Promise.resolve(chrome.alarms?.clear(SLEEP_TIMER_ALARM)).catch(() => {});
   await notifySleepTimer(null);
+}
+
+async function cancelSleepFadeIfActive() {
+  if (!sleepFading) return;
+  await toOffscreen({ cmd: 'fade-cancel' }, { create: false }).catch(() => {});
 }
 
 async function handleSleepTimer(msg) {
@@ -1498,6 +1577,7 @@ async function handleSleepTimer(msg) {
       } else {
         await Promise.resolve(chrome.alarms?.clear(SLEEP_TIMER_ALARM)).catch(() => {});
       }
+      await cancelSleepFadeIfActive();
       await notifySleepTimer(timer);
       return { ok: true, timer };
     }
@@ -1508,11 +1588,13 @@ async function handleSleepTimer(msg) {
       if (!timer) return { error: 'Invalid sleep timer.' };
       await chrome.storage.session.set({ [SLEEP_TIMER_KEY]: timer });
       chrome.alarms?.create(SLEEP_TIMER_ALARM, { when: timer.endsAt });
+      await cancelSleepFadeIfActive();
       await notifySleepTimer(timer);
       return { ok: true, timer };
     }
     case 'sleep-timer-clear':
       await clearSleepTimer();
+      await cancelSleepFadeIfActive();
       return { ok: true, timer: null };
   }
   return { error: 'Unknown sleep timer action.' };
@@ -1527,10 +1609,19 @@ async function onSleepTimerAlarm() {
   await clearSleepTimer();
   const targetTabId = readerState?.tabId ?? readerTab;
   if (timer.fadeOut) {
-    await toOffscreen({ cmd: 'fade-pause', durationMs: SLEEP_FADE_MS }, { create: false }).catch(() => null);
-    // If the user set a new timer while fading out, let reading continue under the new timer.
+    sleepFading = true;
+    let fadeResult = null;
+    try {
+      fadeResult = await toOffscreen({ cmd: 'fade-pause', durationMs: SLEEP_FADE_MS }, { create: false }).catch(() => null);
+    } finally {
+      sleepFading = false;
+    }
+    // If the user set/extended a timer while fading out, restore volume & resume playback cleanly.
     const renewed = normalizeSleepTimer((await chrome.storage.session.get(SLEEP_TIMER_KEY))[SLEEP_TIMER_KEY]);
-    if (renewed) return;
+    if (fadeResult?.cancelled || renewed) {
+      await toOffscreen({ cmd: 'fade-cancel' }, { create: false }).catch(() => {});
+      return;
+    }
   }
   if (Number.isInteger(targetTabId)) {
     await toTab(targetTabId, { type: 'control', action: 'pause', reason: 'sleep-timer' });

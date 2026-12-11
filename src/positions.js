@@ -7,7 +7,6 @@ const STORAGE_KEY = POSITIONS_KEY;
 const MAX_PAGES = 200;
 const MAX_TITLE_CHARS = 200;
 const MAX_URL_CHARS = 2048;
-const MAX_PREVIEW_CHARS = 160;
 
 const defaultStorage = () => globalThis.chrome?.storage?.local ?? null;
 const isStorage = (value) => !!value && typeof value === 'object' && typeof value.get === 'function';
@@ -63,7 +62,8 @@ export async function loadPosition(storage, key) {
 
 /**
  * Saves where reading stopped on `key`. When optional `meta` is supplied, also records
- * `{ title, url, sentenceIndex, sentenceCount, preview, updatedAt }` for Continue Listening.
+ * `{ title, url, sentenceIndex, sentenceCount, updatedAt }` for Continue Listening (never storing
+ * page body text on disk).
  */
 export async function savePosition(storage, key, sentences, index, meta = null) {
   const all = await readAll(storage);
@@ -82,8 +82,6 @@ export async function savePosition(storage, key, sentences, index, meta = null) 
     if (title) entry.title = title;
     const url = safeHttpUrl(meta.url);
     if (url) entry.url = url;
-    const preview = typeof meta.preview === 'string' ? meta.preview.replace(/\s+/g, ' ').trim().slice(0, MAX_PREVIEW_CHARS) : '';
-    if (preview) entry.preview = preview;
   }
   all[key] = entry;
   // Keep the most recently read pages.
@@ -121,11 +119,10 @@ export async function listRecentPositions(storageOrLimit = 12, maybeLimit = 12) 
     const updatedAt = Number.isFinite(entry.updatedAt) ? entry.updatedAt : (Number.isFinite(entry.time) ? entry.time : 0);
     const url = safeHttpUrl(entry.url) || safeHttpUrl(key);
     const title = typeof entry.title === 'string' ? entry.title.trim() : '';
-    const preview = typeof entry.preview === 'string' ? entry.preview.trim() : '';
     const progress = sentenceCount
       ? Math.min(100, Math.max(0, Math.round(((Math.min(sentenceIndex, sentenceCount - 1) + 1) / sentenceCount) * 100)))
       : null;
-    items.push({ key, title, url, sentenceIndex, sentenceCount, preview, updatedAt, time: updatedAt, progress });
+    items.push({ key, title, url, sentenceIndex, sentenceCount, updatedAt, time: updatedAt, progress });
   }
   items.sort((a, b) => b.updatedAt - a.updatedAt);
   return items.slice(0, limit);

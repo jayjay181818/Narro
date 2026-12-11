@@ -16,7 +16,13 @@ import { pageKey, loadPosition, savePosition, clearPosition, findPosition } from
 import { PAGE_SHORTCUTS } from './shortcuts.js';
 import { charOffsets, paragraphIndexAt, paragraphStart, paragraphsOf, readingPosition } from './paragraphs.js';
 import { buildTranscriptSentences, detectSource } from './transcript-store.js';
-import { applySpeechRulesToChunk } from './speech-rules.js';
+import {
+  applySpeechRulesToChunk,
+  applySpeechRulesToChunkMapped,
+  locateInSpokenChunk,
+  spokenSentenceAtFraction,
+  spokenSentenceEndFraction,
+} from './speech-rules.js';
 import { siteHostOf, resolveSettingsForHost } from './site-prefs.js';
 import { normalizeSleepTimer } from './sleep-timer.js';
 import { browserFacts, classifyError, diagnosticFacts, diagnosticsText, httpStatus } from './diagnostics.js';
@@ -77,10 +83,14 @@ function main() {
     ocrMode: false, // reading offline OCR text from a screen region or image (no DOM Ranges)
     ocrBlocks: [], // recognised paragraphs, available to open in reader view
     sleepTimer: null, // active sleep timer (sleep-timer.js), mirrored from background.js
+    transcriptPublished: false, // whether current sentence list was published to session transcript
+    transcriptTruncated: false,
   };
+  const isIncognito = () => !!chrome.extension?.inIncognitoContext;
   const pageHost = siteHostOf(location.href);
   const forThisPage = (raw) => (pageHost && raw ? resolveSettingsForHost(raw, pageHost) : raw);
   const spokenChunk = (sentences, start, end) => applySpeechRulesToChunk(sentences, start, end, state.settings?.speechRules);
+  const spokenChunkMapped = (sentences, start, end) => applySpeechRulesToChunkMapped(sentences, start, end, state.settings?.speechRules);
   function syncSleepTimer() {
     send({ type: 'sleep-timer-status' }).then((res) => {
       if (res?.ok) {
@@ -147,23 +157,80 @@ function main() {
   // --- Highlighting -----------------------------------------------------------------------------
 
   // How the marks look (settings.display, see reading-display.js): the defaults until the settings
-  // are read, then whatever they say, followed as they change.
+  // are read, then whatever they say, followed as they change. Same-origin iframe documents that
+  // hold sentences receive their own <style> and CSS.highlights registrations, cleaned up together.
   const style = document.createElement('style');
+  const docStyles = new Map([[document, style]]); // Document -> HTMLStyleElement
+  let currentCss = '';
   let display = displayOf();
   let showWords = false; // settings.highlightWords: the word being spoken is marked too
-  // The other sentences, faded (display.dim): grouped by the colours they're faded from, one
-  // highlight 'ai-reader-dim-N' a group; the sentence being read is taken out of its group.
-  let fade = null; // { sentences, groups: [Highlight], groupOf: [group by sentence], colours, shown }
+  // The other sentences, faded (display.dim): grouped by (document, colours), one highlight
+  // 'ai-reader-dim-N' a group on that document; the sentence being read is taken out of its group.
+  let fade = null; // { sentences, groups: [{ doc, hl }], groupOf: [group by sentence], colours, shown }
   let ruler = null; // the reading ruler (display.ruler; display-page.js), made when first shown
   // A contrast theme: Chrome paints every highlight in the system's colours, so the paragraph's
   // tint and the fading would look just like the sentence. They're left out while one is on.
   const forcedColours = globalThis.matchMedia?.(FORCED_COLOURS);
-  const reading = () => isRanged() && !!globalThis.CSS?.highlights?.has('ai-reader-sentence');
+
+  const highlightsFor = (doc) => (doc === document ? globalThis.CSS?.highlights : doc?.defaultView?.CSS?.highlights) ?? null;
+  const highlightCtorFor = (doc) => (doc === document ? globalThis.Highlight : doc?.defaultView?.Highlight) ?? globalThis.Highlight;
+
+  function ensureDocStyle(doc) {
+    if (!doc) return;
+    if (docStyles.has(doc)) return;
+    try {
+      const target = doc.head || doc.documentElement;
+      if (!target) return;
+      const el = doc.createElement('style');
+      el.textContent = currentCss;
+      target.append(el);
+      docStyles.set(doc, el);
+    } catch {}
+  }
+
+  function setDocHighlight(doc, name, highlightObj) {
+    const targetDoc = doc || document;
+    for (const [tracked] of docStyles) {
+      if (tracked !== targetDoc) highlightsFor(tracked)?.delete(name);
+    }
+    const registry = highlightsFor(targetDoc);
+    if (!registry) return false;
+    ensureDocStyle(targetDoc);
+    registry.set(name, highlightObj);
+    return true;
+  }
+
+  function deleteAllHighlights(name) {
+    for (const [tracked] of [...docStyles]) {
+      if (tracked !== document && !tracked.defaultView) {
+        docStyles.delete(tracked);
+        continue;
+      }
+      highlightsFor(tracked)?.delete(name);
+    }
+  }
+
+  function hasAnyHighlight(name) {
+    for (const [tracked] of docStyles) {
+      if (highlightsFor(tracked)?.has(name)) return true;
+    }
+    return false;
+  }
+
+  const reading = () => isRanged() && hasAnyHighlight('ai-reader-sentence');
 
   let docsHighlighter = null;
   function writeCss() {
     const css = pageCss(display, { fade: fade?.colours, words: showWords });
-    if (style.textContent !== css) style.textContent = css;
+    if (css === currentCss && style.textContent === css) return;
+    currentCss = css;
+    for (const [tracked, el] of [...docStyles]) {
+      if (tracked !== document && !tracked.defaultView) {
+        docStyles.delete(tracked);
+        continue;
+      }
+      if (el.textContent !== css) el.textContent = css;
+    }
   }
 
   function applyDisplay(settings) {
@@ -200,33 +267,52 @@ function main() {
     const groups = [];
     const colours = [];
     const groupOf = [];
-    const keys = new Map();
+    const colorKeys = new Map();
+    const docGroups = new Map(); // `${docId}|${colorIdx}` -> groupIndex
+    const docIds = new WeakMap();
+    let nextDocId = 0;
     const byBlock = new Map();
     state.sentences.forEach((s, i) => {
       // A sentence the page has since drawn again (rebind.js) is left as it is: its Range may now
       // cover other text.
       if (!s?.range || !s.el || !anchored(s)) return;
+      const doc = s.range.startContainer?.ownerDocument ?? document;
+      const registry = highlightsFor(doc);
+      const Ctor = highlightCtorFor(doc);
+      if (!registry || !Ctor) return;
       if (!byBlock.has(s.el)) byBlock.set(s.el, fadeColours(s.el));
       const found = byBlock.get(s.el);
       if (!found) return;
-      const key = `${found.text}|${found.background}`;
-      if (!keys.has(key)) {
-        if (groups.length >= MAX_FADE_GROUPS) return;
-        keys.set(key, groups.length);
-        groups.push(new Highlight());
+      const colorKey = `${found.text}|${found.background}`;
+      if (!colorKeys.has(colorKey)) {
+        if (colours.length >= MAX_FADE_GROUPS) return;
+        colorKeys.set(colorKey, colours.length);
         colours.push(found);
       }
-      groupOf[i] = keys.get(key);
-      groups[groupOf[i]].add(s.range);
+      const colorIdx = colorKeys.get(colorKey);
+      if (!docIds.has(doc)) docIds.set(doc, ++nextDocId);
+      const dgKey = `${docIds.get(doc)}|${colorIdx}`;
+      if (!docGroups.has(dgKey)) {
+        docGroups.set(dgKey, groups.length);
+        groups.push({ doc, colorIdx, hl: new Ctor() });
+      }
+      const gIdx = docGroups.get(dgKey);
+      groupOf[i] = gIdx;
+      groups[gIdx].hl.add(s.range);
     });
-    groups.forEach((group, n) => CSS.highlights.set(`ai-reader-dim-${n}`, group));
+    for (const { doc, colorIdx, hl } of groups) {
+      ensureDocStyle(doc);
+      highlightsFor(doc)?.set(`ai-reader-dim-${colorIdx}`, hl);
+    }
     fade = { sentences: state.sentences, groups, groupOf, colours, shown: -1 };
     writeCss();
   }
 
   function clearFade() {
     if (!fade) return;
-    fade.groups.forEach((_, n) => CSS.highlights?.delete(`ai-reader-dim-${n}`));
+    for (const { doc, colorIdx } of fade.groups) {
+      highlightsFor(doc)?.delete(`ai-reader-dim-${colorIdx}`);
+    }
     fade = null;
     writeCss();
   }
@@ -237,9 +323,9 @@ function main() {
     if (fade?.sentences !== state.sentences) buildFade();
     const { groups, groupOf } = fade;
     const prevRange = fade.shown >= 0 && fade.shown !== i ? state.sentences[fade.shown]?.range : null;
-    if (prevRange) groups[groupOf[fade.shown]]?.add(prevRange);
+    if (prevRange && groupOf[fade.shown] !== undefined) groups[groupOf[fade.shown]]?.hl.add(prevRange);
     const nextRange = state.sentences[i]?.range;
-    if (nextRange && groupOf[i] !== undefined) groups[groupOf[i]]?.delete(nextRange);
+    if (nextRange && groupOf[i] !== undefined) groups[groupOf[i]]?.hl.delete(nextRange);
     fade.shown = i;
   }
 
@@ -249,7 +335,7 @@ function main() {
     if (!s) return;
     if (!anchored(s)) {
       // Not where it was on the page (rebind.js): no marks until it's found again.
-      CSS.highlights.delete('ai-reader-block');
+      deleteAllHighlights('ai-reader-block');
       ruler?.hide();
       return;
     }
@@ -263,15 +349,17 @@ function main() {
 
   function markBlock(s) {
     if (!s || forcedColours?.matches || !paragraphFill(display)) {
-      CSS.highlights.delete('ai-reader-block');
+      deleteAllHighlights('ai-reader-block');
       return;
     }
     try {
-      const block = (s.el.ownerDocument ?? document).createRange();
+      const doc = s.el.ownerDocument ?? document;
+      const Ctor = highlightCtorFor(doc);
+      const block = doc.createRange();
       block.selectNodeContents(s.el);
-      CSS.highlights.set('ai-reader-block', new Highlight(block));
+      setDocHighlight(doc, 'ai-reader-block', new Ctor(block));
     } catch {
-      CSS.highlights.delete('ai-reader-block');
+      deleteAllHighlights('ai-reader-block');
     }
   }
 
@@ -294,21 +382,24 @@ function main() {
       docsHighlighter?.highlight(i, state.sentences, { scroll });
       return;
     }
-    if (!isRanged() || !s || !globalThis.CSS?.highlights) return;
+    if (!isRanged() || !s) return;
+    const rangeDoc = s.range?.startContainer?.ownerDocument ?? document;
+    if (!highlightsFor(rangeDoc)) return;
     if (!anchored(s)) {
       // Its Range may now cover other text: no marks rather than wrong ones (see checkMarks).
-      CSS.highlights.delete('ai-reader-sentence');
+      deleteAllHighlights('ai-reader-sentence');
       clearWord();
       markRest(i);
       scheduleCheck();
       return;
     }
     try {
-      const sentenceHl = new Highlight(s.range);
+      const Ctor = highlightCtorFor(rangeDoc);
+      const sentenceHl = new Ctor(s.range);
       sentenceHl.priority = 1;
-      CSS.highlights.set('ai-reader-sentence', sentenceHl);
+      setDocHighlight(rangeDoc, 'ai-reader-sentence', sentenceHl);
     } catch {
-      CSS.highlights.delete('ai-reader-sentence');
+      deleteAllHighlights('ai-reader-sentence');
       return;
     }
     // A word shown in the sentence before isn't the ruler's line any more.
@@ -322,7 +413,7 @@ function main() {
     markRest(i);
     if (scroll && state.settings?.autoScroll) keepInView(s.range, s.el, {
       gentle, reduced: reducedMotion(),
-      stillReading: () => state.settings?.autoScroll && state.sentences[state.idx] === s && CSS.highlights.has('ai-reader-sentence'),
+      stillReading: () => state.settings?.autoScroll && state.sentences[state.idx] === s && hasAnyHighlight('ai-reader-sentence'),
     });
   }
 
@@ -340,8 +431,8 @@ function main() {
   function clearHighlight() {
     kindle?.clear();
     docsHighlighter?.clear();
-    CSS.highlights?.delete('ai-reader-sentence');
-    CSS.highlights?.delete('ai-reader-block');
+    deleteAllHighlights('ai-reader-sentence');
+    deleteAllHighlights('ai-reader-block');
     clearFade();
     ruler?.hide();
     clearWord();
@@ -383,26 +474,37 @@ function main() {
     wordFrame = 0;
     shownWord = -1;
     shownWordRange = null;
-    CSS.highlights?.delete('ai-reader-word');
+    deleteAllHighlights('ai-reader-word');
   }
 
-  // Characters start..end of the clip's text, marked on the page; the sentence holding them is
-  // returned (-1 if none).
+  // Characters start..end of the clip's spoken text, mapped back to original page offsets and
+  // marked on the page; the sentence holding them is returned (-1 if none).
   function showWord(start, end) {
     const { chunk } = state;
-    if (!chunk || !showWords || !globalThis.CSS?.highlights) return -1;
-    const at = locateInChunk(state.sentences, chunk.start, chunk.end, start);
+    if (!chunk || !showWords) return -1;
+    const mapped = chunk.map ? locateInSpokenChunk(chunk.map, start, end) : null;
+    const at = mapped
+      ? { sentence: mapped.sentence, start: mapped.start, end: mapped.end }
+      : (() => {
+        const hit = locateInChunk(state.sentences, chunk.start, chunk.end, start);
+        if (!hit) return null;
+        const len = state.sentences[hit.sentence]?.text?.length ?? 0;
+        return { sentence: hit.sentence, start: hit.offset, end: Math.min(len, hit.offset + end - start) };
+      })();
     if (!at) return -1;
     const sentence = state.sentences[at.sentence];
-    const range = anchored(sentence) ? wordRange(sentence, at.offset, Math.min(sentence.text.length, at.offset + end - start)) : null;
+    const rangeDoc = sentence?.range?.startContainer?.ownerDocument ?? document;
+    if (!highlightsFor(rangeDoc)) return -1;
+    const range = anchored(sentence) && at.end > at.start ? wordRange(sentence, at.start, at.end) : null;
     shownWordRange = range;
     if (range) {
       try {
-        const word = new Highlight(range);
+        const Ctor = highlightCtorFor(rangeDoc);
+        const word = new Ctor(range);
         word.priority = 2;
-        CSS.highlights.set('ai-reader-word', word);
+        setDocHighlight(rangeDoc, 'ai-reader-word', word);
       } catch {
-        CSS.highlights.delete('ai-reader-word');
+        deleteAllHighlights('ai-reader-word');
         shownWordRange = null;
         return at.sentence;
       }
@@ -414,7 +516,7 @@ function main() {
         keepInView(range, sentence.el, { sentence: sentence.range, reduced: reducedMotion() });
       }
     } else {
-      CSS.highlights.delete('ai-reader-word');
+      deleteAllHighlights('ai-reader-word');
     }
     return at.sentence;
   }
@@ -556,18 +658,24 @@ function main() {
 
   // --- Where reading left off on this page ---
   // A Google Doc's by the document and its tab, whichever of its addresses (/edit, /view…) it's open at.
-  const positionKey = () => (docsRead ? docKey(docsRead) : pageKey(location, kindle ? new URL(location.href).searchParams.get('asin') : null));
+  // Pasted and local Reader view files expose a content-derived data-narro-doc-key on extension pages.
+  const positionKey = () => {
+    if (docsRead) return docKey(docsRead);
+    const docKeyAttr = document.documentElement?.dataset?.narroDocKey;
+    if (docKeyAttr && location.protocol === 'chrome-extension:') return docKeyAttr;
+    return pageKey(location, kindle ? new URL(location.href).searchParams.get('asin') : null);
+  };
 
   function rememberPosition() {
+    // Never persist incognito reading history/positions to chrome.storage.local.
     // On Kindle the page may already have turned under the old page's last sentence; the new
     // page's first sentence is saved when it starts.
-    if (!state.sentences[state.idx] || (kindle && upcoming) || state.selectionOnly || state.ocrMode) return;
+    if (isIncognito() || !state.sentences[state.idx] || (kindle && upcoming) || state.selectionOnly || state.ocrMode) return;
     savePosition(chrome.storage.local, positionKey(), state.sentences, state.idx, {
       title: transcriptTitle(),
       url: location.href,
       sentenceIndex: state.idx,
       sentenceCount: state.sentences.length,
-      preview: state.sentences[state.idx]?.text ?? '',
     }).catch(() => {});
   }
 
@@ -654,16 +762,18 @@ function main() {
     let end = chunkEnd(state.sentences, i, { first: quick, single: singleSentence(), limits: limits() });
     // If pronunciation/skip rules leave a sentence or chunk empty, advance cleanly without sending
     // empty TTS requests.
-    let spoken = spokenChunk(state.sentences, i, end);
+    let chunkMap = spokenChunkMapped(state.sentences, i, end);
+    let spoken = chunkMap.text;
     if (!spoken) {
       let cursor = direction < 0 ? i - 1 : end + 1;
       while (cursor >= 0 && cursor < state.sentences.length) {
         const nextEnd = chunkEnd(state.sentences, cursor, { first: quick, single: singleSentence(), limits: limits() });
-        const candidate = spokenChunk(state.sentences, cursor, nextEnd);
-        if (candidate) {
+        const candidate = spokenChunkMapped(state.sentences, cursor, nextEnd);
+        if (candidate.text) {
           i = cursor;
           end = nextEnd;
-          spoken = candidate;
+          chunkMap = candidate;
+          spoken = candidate.text;
           break;
         }
         cursor = direction < 0 ? cursor - 1 : nextEnd + 1;
@@ -694,7 +804,7 @@ function main() {
     rememberPosition();
     state.quick = first ? QUICK_START_CLIPS - 1 : Math.max(0, state.quick - 1);
     let start = i;
-    state.chunk = { start, end };
+    state.chunk = { start, end, map: chunkMap };
     const seq = ++state.seq;
     state.words = null;
     state.word = null;
@@ -703,22 +813,28 @@ function main() {
     ui.newClip();
     if (first) ui.setBuffer({ total: 1 }); // empty until the offscreen document reports
     setStatus('loading');
+    if (!state.transcriptPublished && state.sentences.length) {
+      reportTranscript({ truncated: state.transcriptTruncated });
+    }
     highlight(i, { gentle: first });
     if (first && !singleSentence()) {
       // Jumping into a clip that's still cached (going back, say): play it from this sentence.
       const clip = await cachedClip(i);
       if (seq !== state.seq) return;
       if (clip) {
-        const cachedSpoken = spokenChunk(state.sentences, clip[0], clip[1]);
-        if (cachedSpoken) {
+        const cachedMap = spokenChunkMapped(state.sentences, clip[0], clip[1]);
+        if (cachedMap.text) {
           [start, end] = clip;
-          spoken = cachedSpoken;
+          chunkMap = cachedMap;
+          spoken = cachedMap.text;
           state.quick = 0; // the clips after a cached one are likely cached too
         }
       }
-      state.chunk = { start, end };
+      state.chunk = { start, end, map: chunkMap };
     }
-    const startAt = start < i ? sentenceEndFraction(state.sentences, start, end, i - 1) : 0;
+    const startAt = start < i
+      ? (chunkMap.parts.length ? spokenSentenceEndFraction(chunkMap, i - 1) : sentenceEndFraction(state.sentences, start, end, i - 1))
+      : 0;
     const prefetch = chunksFrom(state.sentences, end + 1, PREFETCH_CHUNKS, state.quick);
     const main = state.toMain;
     state.toMain = false;
@@ -858,14 +974,21 @@ function main() {
     const { chunk } = state;
     if (!chunk || chunk.start === chunk.end || !(duration > 0)) return;
     // Following the words, the sentence moves with them (followWords); otherwise by how far
-    // through the clip the voice is.
-    const i = timedWords() ? state.idx : sentenceAtFraction(state.sentences, chunk.start, chunk.end, time / duration);
-    if (i !== state.idx) moveTo(i);
+    // through the spoken clip the voice is.
+    const i = timedWords()
+      ? state.idx
+      : (chunk.map?.parts?.length
+        ? spokenSentenceAtFraction(chunk.map, time / duration)
+        : sentenceAtFraction(state.sentences, chunk.start, chunk.end, time / duration));
+    if (i >= 0 && i !== state.idx) moveTo(i);
     // When the page's last two sentences share this clip there is no clip boundary between them:
     // turn the page when the second-to-last sentence has about EARLY_TURN_LEAD seconds left.
     const last = state.sentences.length - 1;
     if (kindle && chunk.end === last && chunk.start < last) {
-      const secondLastEnds = sentenceEndFraction(state.sentences, chunk.start, chunk.end, last - 1) * duration;
+      const frac = chunk.map?.parts?.length
+        ? spokenSentenceEndFraction(chunk.map, last - 1)
+        : sentenceEndFraction(state.sentences, chunk.start, chunk.end, last - 1);
+      const secondLastEnds = frac * duration;
       if ((secondLastEnds - time) / (state.rate || 1) <= EARLY_TURN_LEAD) turnEarly();
     }
   }
@@ -1229,13 +1352,21 @@ function main() {
   }
 
   function transcriptSource() {
-    return detectSource({ kindle: !!kindle, docs, reader: isReaderPage, pdf: isReaderPdf, selectionOnly: state.selectionOnly });
+    return detectSource({
+      ocr: state.ocrMode,
+      kindle: !!kindle,
+      docs,
+      reader: isReaderPage,
+      pdf: isReaderPdf,
+      selectionOnly: state.selectionOnly,
+    });
   }
 
   function reportTranscript({ truncated = false } = {}) {
-    if (!state.sentences.length) return;
+    if (isIncognito() || !state.sentences.length) return;
     const sentences = buildTranscriptSentences(state.sentences, layout().paragraphs);
     if (!sentences.length) return;
+    state.transcriptPublished = true;
     send({
       type: 'reader-transcript',
       url: location.href,
@@ -1292,18 +1423,21 @@ function main() {
     return { url: location.href, title: document.title, lang: document.documentElement.lang || '', blocks, truncated };
   }
 
-  // `selection`: read just this Range instead of the page.
-  async function prepare({ selection = null } = {}) {
+  // `selection`: read just this Range instead of the page. `forPick`: preparing only to let the
+  // user hover/click a sentence without disturbing another tab's active reading state/transcript.
+  async function prepare({ selection = null, forPick = false } = {}) {
     preparation?.abort();
     overlayController?.abort();
     overlayController = null;
     state.ocrMode = false;
     state.ocrBlocks = [];
+    state.transcriptPublished = false;
+    state.transcriptTruncated = false;
     lastOcrRetry = null;
     const controller = new AbortController();
     preparation = controller;
     state.preparing = true;
-    reportStatus();
+    if (!forPick) reportStatus();
     let prepared = false;
     let docsTruncated = false;
     try {
@@ -1341,7 +1475,8 @@ function main() {
       if (state.sentences.length) {
         newPageRetries = 0;
         prepared = true;
-        reportTranscript({ truncated: docsTruncated });
+        state.transcriptTruncated = docsTruncated;
+        if (!forPick) reportTranscript({ truncated: docsTruncated });
         return true;
       }
       // The reading queue moves on (before "idle", which would pause it).
@@ -1365,7 +1500,7 @@ function main() {
         state.preparing = false;
         preparation = null;
         ui.render();
-        if (!prepared) reportStatus(); // on success, playing starts next: no "stopped" in between
+        if (!prepared && !forPick) reportStatus(); // on success, playing starts next: no "stopped" in between
       }
     }
   }
@@ -1409,9 +1544,10 @@ function main() {
     reportStatus();
     let startedPlayback = false;
     try {
-      state.settings = await getSettings();
+      state.settings = forThisPage(await getSettings());
       controller.signal.throwIfAborted();
       state.rate = state.settings.rate;
+      syncSleepTimer();
       const wasVisible = ui.visible;
       ui.captureHidden(true);
       ui.show();
@@ -1457,11 +1593,14 @@ function main() {
       state.scope = null;
       state.heldBack = [];
       state.selectionOnly = false;
+      state.transcriptPublished = false;
+      state.transcriptTruncated = false;
       state.sourceInfo = kind === 'image' ? 'Image: local OCR' : 'Screen selection: local OCR';
       if (preparation === controller) {
         state.preparing = false;
         preparation = null;
       }
+      reportTranscript();
       startedPlayback = true;
       ui.show();
       ui.setInfo('');
@@ -1575,6 +1714,7 @@ function main() {
     state.seq++;
     state.chunk = null;
     state.stale = false;
+    state.transcriptPublished = false;
     endAbsence();
     state.fallback = null; // the next reading starts with the main voice (unless one is kept)
     voidDecision();
@@ -1705,7 +1845,7 @@ function main() {
     if (state.preparing) return;
     if (state.picking) return cancelPick();
     // Keep the current reading list while reading so the position stays valid.
-    if (state.status === 'idle' && !(await prepare())) return;
+    if (state.status === 'idle' && !(await prepare({ forPick: true }))) return;
     if (docs || state.ocrMode) {
       // Where a Google Doc's or OCR text's sentences are on the page can't be seen: its paragraphs
       // are on the player's position bar instead, ready to start from.
@@ -1725,7 +1865,7 @@ function main() {
     cancelAnimationFrame(hoverFrame);
     hoverFrame = 0;
     document.documentElement.classList.remove('ai-reader-picking');
-    CSS.highlights?.delete('ai-reader-pick');
+    deleteAllHighlights('ai-reader-pick');
     kindle?.picking(false);
     ui.setInfo('');
     ui.render();
@@ -1763,9 +1903,14 @@ function main() {
       const i = onPlayer(e) ? -1 : sentenceAtPoint(e.clientX, e.clientY);
       if (kindle) kindle.preview(state.sentences[i]);
       else if (i >= 0 && state.sentences[i]?.range) {
-        try { CSS.highlights.set('ai-reader-pick', new Highlight(state.sentences[i].range)); }
-        catch { CSS.highlights.delete('ai-reader-pick'); }
-      } else CSS.highlights.delete('ai-reader-pick');
+        try {
+          const rangeDoc = state.sentences[i].range.startContainer?.ownerDocument ?? document;
+          const Ctor = highlightCtorFor(rangeDoc);
+          setDocHighlight(rangeDoc, 'ai-reader-pick', new Ctor(state.sentences[i].range));
+        } catch {
+          deleteAllHighlights('ai-reader-pick');
+        }
+      } else deleteAllHighlights('ai-reader-pick');
     });
   }, { passive: true });
 

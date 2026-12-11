@@ -107,11 +107,47 @@ function isOleMagic(bytes) {
   return hasMagic(bytes, [0xd0, 0xcf, 0x11, 0xe0]);
 }
 
+/** Decodes text bytes honoring UTF-16LE, UTF-16BE, and UTF-8 BOMs. */
+export function decodeTextBytes(bytes) {
+  if (!bytes || !bytes.byteLength) return '';
+  if (bytes.byteLength >= 2) {
+    if (bytes[0] === 0xff && bytes[1] === 0xfe) {
+      return new TextDecoder('utf-16le').decode(bytes.subarray(2));
+    }
+    if (bytes[0] === 0xfe && bytes[1] === 0xff) {
+      return new TextDecoder('utf-16be').decode(bytes.subarray(2));
+    }
+  }
+  if (bytes.byteLength >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    return UTF8_DECODER.decode(bytes.subarray(3));
+  }
+  return UTF8_DECODER.decode(bytes);
+}
+
+function truncatePrefix(text, limit) {
+  if (limit <= 0) return '';
+  let cut = Math.min(text.length, limit);
+  if (cut > 0 && cut < text.length) {
+    const code = text.charCodeAt(cut - 1);
+    if (code >= 0xd800 && code <= 0xdbff) cut--;
+  }
+  let slice = text.slice(0, cut);
+  if (cut < text.length && !/\s/.test(text[cut])) {
+    const lastSpace = slice.lastIndexOf(' ');
+    if (lastSpace > 0 && cut - lastSpace <= 80) slice = slice.slice(0, lastSpace);
+  }
+  return slice.trim();
+}
+
 function looksLikeHtmlBytes(bytes) {
   if (!bytes || !bytes.byteLength) return false;
   const sample = bytes.subarray(0, Math.min(bytes.byteLength, 512));
-  for (let i = 0; i < sample.length; i++) if (sample[i] === 0) return false;
-  const head = UTF8_DECODER.decode(sample).replace(/^\uFEFF/, '').trimStart();
+  const hasUtf16Bom = sample.byteLength >= 2
+    && ((sample[0] === 0xff && sample[1] === 0xfe) || (sample[0] === 0xfe && sample[1] === 0xff));
+  if (!hasUtf16Bom) {
+    for (let i = 0; i < sample.length; i++) if (sample[i] === 0) return false;
+  }
+  const head = decodeTextBytes(sample).replace(/^\uFEFF/, '').trimStart();
   return /^<!doctype\s+html\b|^<html\b/i.test(head);
 }
 
@@ -192,6 +228,13 @@ export function extractPlainText(raw, {
   for (const text of rawParagraphs) {
     if (!LETTER.test(text)) continue;
     if (blocks.length >= maxBlocks || chars + text.length > maxChars) {
+      if (blocks.length === 0 && maxBlocks > 0 && maxChars > 0) {
+        const prefix = truncatePrefix(text, maxChars);
+        if (LETTER.test(prefix)) {
+          chars += prefix.length;
+          blocks.push({ kind: 'p', text: prefix });
+        }
+      }
       truncated = true;
       break;
     }
@@ -310,7 +353,7 @@ export async function extractDocument(input, options = {}) {
     return { format: 'docx', ...doc };
   }
 
-  const text = textInput !== null ? textInput : (bytes ? UTF8_DECODER.decode(bytes) : '');
+  const text = textInput !== null ? textInput : (bytes ? decodeTextBytes(bytes) : '');
 
   if (format === 'markdown') {
     const doc = extractMarkdown(text, { title, maxChars, maxBlocks });

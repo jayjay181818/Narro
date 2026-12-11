@@ -66,6 +66,7 @@ const LOOSER_WORDS = {
   'previews.autoUnknown': () => 'servers of unknown cost playing previews by themselves',
   'fallbackPrefs.askPaid': () => 'backup voices that cost money reading without asking first',
   fallbacks: () => 'new backup voices that may cost money, reading without asking first',
+  siteOverrides: () => 'per-site voice overrides that may cost money',
   'budget.monthlyLimit': (value) => (value === 0 ? 'no monthly spending limit' : `a higher monthly spending limit ($${value.toFixed(2)})`),
   'budget.whenReached': () => 'only a warning when the spending limit is reached',
 };

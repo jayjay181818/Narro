@@ -73,6 +73,22 @@ const CMP_COOKIE_SELECTOR = [
   '#gdpr-banner',
 ].join(', ');
 
+// Documentation-platform chrome (Google DevSite, MDN, Docsy/Kubernetes) commonly embedded inside <main>.
+const DOCS_CHROME_SELECTOR = [
+  'devsite-banner',
+  '.devsite-banner-announcement',
+  'devsite-content-footer',
+  'devsite-feedback',
+  'devsite-page-rating',
+  'devsite-thumb-rating',
+  'devsite-toc',
+  'section.article-footer',
+  '.article-footer',
+  '#pre-footer',
+  '.feedback--prompt',
+  '.td-page-meta',
+].join(', ');
+
 // Tags that hold primary document structure and must never be dropped by heuristic boilerplate rules.
 const BOILERPLATE_PROTECTED_TAGS = new Set(['HTML', 'BODY', 'MAIN', 'ARTICLE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
 
@@ -294,6 +310,7 @@ export function isBoilerplateElement(el) {
   if (isCookieBanner(el)) return true;
   if (BOILERPLATE_PROTECTED_TAGS.has(el.tagName.toUpperCase())) return false;
   if (looksLikeArticleProse(el)) return false;
+  if (el.matches?.(DOCS_CHROME_SELECTOR)) return true;
 
   const tokens = attrTokens(el);
   if (tokens.some((token) => !STATE_CLASS_PREFIX_RE.test(token) && BOILERPLATE_WIDGET_TOKEN_RE.test(token))) return true;

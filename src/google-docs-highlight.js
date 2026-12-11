@@ -364,7 +364,14 @@ export function createDocsHighlighter({
   let activeOverlay = null; // { host, pageEl, styleEl, layerEl }
   let activeRequestId = '';
   let highlightSeq = 0;
-  let lastMatch = null; // { pageEl, sentenceIndex, endWord }
+  let lastMatch = null; // { pageEl, sentenceIndex, startWord, endWord }
+
+  function matchStartFor(pageEl, sentenceIndex) {
+    if (!lastMatch || lastMatch.pageEl !== pageEl) return 0;
+    if (sentenceIndex > lastMatch.sentenceIndex) return lastMatch.endWord + 1;
+    if (sentenceIndex === lastMatch.sentenceIndex) return lastMatch.startWord;
+    return 0;
+  }
 
   function ensureOverlay(pageEl) {
     if (activeOverlay && activeOverlay.pageEl === pageEl && activeOverlay.host.isConnected) {
@@ -437,10 +444,10 @@ export function createDocsHighlighter({
     send?.({ type: 'ocr-cancel', requestId: id })?.catch?.(() => {});
   }
 
-  async function indexCanvasPage(pageEl) {
-    const canvas = pageEl.querySelector('canvas.kix-canvas-tile-content') || pageEl.querySelector('canvas');
+  async function indexCanvasPage(pageEl, precomputed = null) {
+    const canvas = precomputed?.canvas ?? (pageEl.querySelector('canvas.kix-canvas-tile-content') || pageEl.querySelector('canvas'));
     if (!canvas || !send) return [];
-    const sig = canvasThumbnail(canvas);
+    const sig = precomputed?.sig ?? canvasThumbnail(canvas);
     if (!sig) return [];
     const cached = ocrCache.get(canvas);
     if (cached && cached.signature === sig) return cached.words;
@@ -470,9 +477,7 @@ export function createDocsHighlighter({
 
   function tryCachedOrSvg(pages, sentenceText, sentenceIndex) {
     for (const pageEl of pages) {
-      const startFrom = lastMatch && lastMatch.pageEl === pageEl && sentenceIndex >= lastMatch.sentenceIndex
-        ? lastMatch.endWord
-        : 0;
+      const startFrom = matchStartFor(pageEl, sentenceIndex);
       // Tier 1: instant SVG annotated canvas rects when present.
       const svgWords = svgWordsFromPage(pageEl);
       if (svgWords.length) {
@@ -510,7 +515,12 @@ export function createDocsHighlighter({
     // Fast path: SVG annotated canvas or already-cached OCR tile (0 ms).
     const immediate = tryCachedOrSvg(pages, sentence.text, sentenceIndex);
     if (immediate) {
-      lastMatch = { pageEl: immediate.pageEl, sentenceIndex, endWord: immediate.hit.end };
+      lastMatch = {
+        pageEl: immediate.pageEl,
+        sentenceIndex,
+        startWord: immediate.hit.start,
+        endWord: immediate.hit.end,
+      };
       paint(immediate.pageEl, immediate.hit.rects, { scroll });
       return true;
     }
@@ -522,17 +532,22 @@ export function createDocsHighlighter({
     for (const pageEl of pages) {
       if (seq !== highlightSeq) return false;
       if (svgWordsFromPage(pageEl).length) continue;
+      const canvas = pageEl.querySelector('canvas.kix-canvas-tile-content') || pageEl.querySelector('canvas');
+      if (!canvas) continue;
+      const sig = canvasThumbnail(canvas);
+      if (!sig) continue;
+      // Already-cached tiles were checked in tryCachedOrSvg above; never spend the new-OCR budget on them.
+      const cached = ocrCache.get(canvas);
+      if (cached && cached.signature === sig) continue;
       if (scanned >= MAX_TILES_PER_SCAN) break;
       scanned++;
-      const words = await indexCanvasPage(pageEl);
+      const words = await indexCanvasPage(pageEl, { canvas, sig });
       if (seq !== highlightSeq) return false;
       if (!words.length) continue;
-      const startFrom = lastMatch && lastMatch.pageEl === pageEl && sentenceIndex >= lastMatch.sentenceIndex
-        ? lastMatch.endWord
-        : 0;
+      const startFrom = matchStartFor(pageEl, sentenceIndex);
       const hit = matchSentenceWords(sentence.text, words, { startFrom });
       if (hit) {
-        lastMatch = { pageEl, sentenceIndex, endWord: hit.end };
+        lastMatch = { pageEl, sentenceIndex, startWord: hit.start, endWord: hit.end };
         paint(pageEl, hit.rects, { scroll });
         return true;
       }

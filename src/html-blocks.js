@@ -35,6 +35,7 @@ const BLOCK_TAGS = new Set([
 const HEADING_RE = /^h[1-6]$/;
 const HIDDEN_STYLE_RE = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b/i;
 const FOOTNOTE_SUP_RE = /^[\[\]()*†‡§\d\s,.-]{1,8}$/;
+const FOOTNOTE_CLASS_RE = /\b(footnote|endnote|noteref|fnref|reference|cite)\b/i;
 
 /** Validates and normalizes a BCP-47 language tag, returning '' when malformed. */
 export function cleanLang(lang) {
@@ -56,17 +57,27 @@ function isHiddenStyle(el) {
   return !!style && HIDDEN_STYLE_RE.test(style);
 }
 
-function isFootnoteSup(el) {
+function isFootnoteSup(el, { epub = false } = {}) {
   const text = (el.textContent || '').trim();
   if (!text) return true;
-  if (el.querySelector?.('a')) return FOOTNOTE_SUP_RE.test(text);
-  return FOOTNOTE_SUP_RE.test(text) && !/^\d+(st|nd|rd|th)$/i.test(text);
+  if ((el.getAttribute?.('role') || '').trim().toLowerCase() === 'doc-noteref') return true;
+  if (epub && epubTypesOf(el).includes('noteref')) return true;
+  const link = el.querySelector?.('a');
+  if (link) {
+    if ((link.getAttribute?.('role') || '').trim().toLowerCase() === 'doc-noteref') return true;
+    if (epub && epubTypesOf(link).includes('noteref')) return true;
+    const href = (link.getAttribute?.('href') || '').trim();
+    if ((href.startsWith('#') || (epub && href.includes('#'))) && FOOTNOTE_SUP_RE.test(text)) return true;
+  }
+  const cls = `${el.getAttribute?.('class') || ''} ${el.getAttribute?.('id') || ''}`;
+  if (FOOTNOTE_CLASS_RE.test(cls) && FOOTNOTE_SUP_RE.test(text)) return true;
+  return false;
 }
 
 function isSkippedElement(el, { epub = false } = {}) {
   const tag = tagOf(el);
   if (SKIP_TAGS.has(tag)) return true;
-  if (tag === 'sup' && isFootnoteSup(el)) return true;
+  if (tag === 'sup' && isFootnoteSup(el, { epub })) return true;
   if (el.hasAttribute?.('hidden')) return true;
   if (el.getAttribute?.('aria-hidden') === 'true') return true;
   if (isHiddenStyle(el)) return true;
@@ -97,12 +108,34 @@ export function extractHtmlBlocks(root, {
   let buffer = '';
   let bufferKind = 'p';
 
+  function truncatePrefix(text, limit) {
+    if (limit <= 0) return '';
+    let cut = Math.min(text.length, limit);
+    if (cut > 0 && cut < text.length) {
+      const code = text.charCodeAt(cut - 1);
+      if (code >= 0xd800 && code <= 0xdbff) cut--;
+    }
+    let slice = text.slice(0, cut);
+    if (cut < text.length && !/\s/.test(text[cut])) {
+      const lastSpace = slice.lastIndexOf(' ');
+      if (lastSpace > 0 && cut - lastSpace <= 80) slice = slice.slice(0, lastSpace);
+    }
+    return slice.trim();
+  }
+
   function flush() {
     if (!buffer) return;
     const text = buffer.replace(/\s+/g, ' ').trim();
     buffer = '';
     if (!LETTER.test(text)) return;
     if (state.blocks.length >= maxBlocks || state.chars + text.length > maxChars) {
+      if (state.blocks.length === 0 && maxBlocks > 0 && maxChars > 0) {
+        const prefix = truncatePrefix(text, maxChars);
+        if (LETTER.test(prefix)) {
+          state.chars += prefix.length;
+          state.blocks.push({ kind: bufferKind, text: prefix });
+        }
+      }
       state.truncated = true;
       return;
     }

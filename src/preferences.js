@@ -113,6 +113,7 @@ function replacementList(value) {
 }
 
 const rateCheck = number(0.5, 3, 0.1);
+const isSpendingVoice = (voice) => !!voice && (voice.engine === 'localServer' || costTier(voice) !== 'free');
 
 /** Per-site voice & speed overrides, checked as a list, never keeping API keys. */
 function siteOverrideList(value) {
@@ -139,6 +140,15 @@ function siteOverrideList(value) {
     out.push(entry);
   }
   return out;
+}
+
+function siteOverridesLooser(now, incoming) {
+  if (!Array.isArray(incoming) || !incoming.length) return false;
+  const existing = new Map();
+  for (const entry of siteOverrideList(now?.siteOverrides) ?? []) {
+    if (entry.voice) existing.set(entry.host, targetText(entry.voice));
+  }
+  return incoming.some((entry) => isSpendingVoice(entry.voice) && existing.get(entry.host) !== targetText(entry.voice));
 }
 
 // --- The list -----------------------------------------------------------------------------------
@@ -231,8 +241,10 @@ export const PREFERENCES = Object.freeze({
   'speechRules.skipCitations': { check: bool(), sync: true },
   'speechRules.skipParentheses': { check: bool(), sync: true },
   'speechRules.replacements': { check: replacementList, sync: true },
-  // Per-site voice & speed overrides (site-prefs.js): validated key-free voice targets and rates.
-  siteOverrides: { check: siteOverrideList, sync: true },
+  // Per-site voice & speed overrides (site-prefs.js): kept per-computer (never synced via Chrome
+  // sync, matching engine & fallbacks, because entries can select paid voices or local servers);
+  // restoring paid/localServer overrides from a backup waits for explicit consent on this computer.
+  siteOverrides: { check: siteOverrideList, sync: false, looser: siteOverridesLooser },
   // Sleep timer fade-out default (sleep-timer.js).
   sleepFadeOut: { check: bool(), sync: true },
 });

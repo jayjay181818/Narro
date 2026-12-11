@@ -185,15 +185,15 @@ test('every setting is decided: on the list, a saved server\'s (only if chosen),
     assert.doesNotMatch(path, /apiKey|key$/i, 'never a key');
   }
   // What stays on this computer: the engine (its keys and access), hardware, download and system
-  // choices, the spending limit (each computer counts its own spending), agreements to spend, and the
-  // backup voices (they may name a saved server).
+  // choices, the spending limit (each computer counts its own spending), agreements to spend, the
+  // backup voices, and per-site overrides (they may name a paid voice or a saved server).
   assert.deepEqual(preferencePaths('backup').filter((path) => !preferencePaths('sync').includes(path)).sort(), [
     'budget.monthlyLimit', 'budget.warnAt', 'budget.whenReached', 'engine', 'fallbackPrefs.askPaid', 'fallbacks', 'kitten.weights', 'kokoro.device',
-    'modelIdleMinutes', 'previews.autoPaid', 'previews.autoUnknown', 'supertonic.device', 'system.voiceName',
+    'modelIdleMinutes', 'previews.autoPaid', 'previews.autoUnknown', 'siteOverrides', 'supertonic.device', 'system.voiceName',
   ]);
   // Every agreement to spend has its own test before a restore may loosen it.
   const looser = Object.keys(PREFERENCES).filter((path) => PREFERENCES[path].looser).sort();
-  assert.deepEqual(looser, ['budget.monthlyLimit', 'budget.whenReached', 'fallbackPrefs.askPaid', 'previews.autoPaid', 'previews.autoUnknown']);
+  assert.deepEqual(looser, ['budget.monthlyLimit', 'budget.whenReached', 'fallbackPrefs.askPaid', 'previews.autoPaid', 'previews.autoUnknown', 'siteOverrides']);
   for (const path of looser) assert.equal(PREFERENCES[path].sync, false, `${path} never syncs`);
 });
 
@@ -780,4 +780,27 @@ test('servers restored onto the same servers, saved before Voice blends existed,
   assert.equal(settings.localServer.blend, 'comma');
   assert.equal(applyServers(settings, checkServers({ profiles: [server], active: 'default' })), true);
   assert.equal(settings.localServer.blend, '');
+});
+
+test('per-site overrides introducing a paid or localServer voice wait for explicit consent on restore', async () => {
+  await env.reset({ engine: 'kokoro', siteOverrides: [] });
+  const paidOverride = [{ host: 'news.example.com', rate: 1.4, voice: { engine: 'openai', options: { model: 'gpt-4o-mini-tts', voice: 'marin' } } }];
+  const preview = parseBackup(file({ preferences: { siteOverrides: paidOverride } }));
+  const held = await restoreBackup(preview, { hasAccess: granted });
+  assert.deepEqual(held.held, ['siteOverrides']);
+  assert.deepEqual(env.settings().siteOverrides, []);
+
+  // With explicit approval, the paid site override is restored.
+  const approved = await restoreBackup(preview, { hasAccess: granted, allowLooser: ['siteOverrides'] });
+  assert.deepEqual(approved.held, []);
+  assert.equal(env.settings().siteOverrides[0].host, 'news.example.com');
+  assert.equal(env.settings().siteOverrides[0].voice.engine, 'openai');
+
+  // Restoring rate-only or free on-device voice overrides needs no consent.
+  await env.reset({ engine: 'kokoro', siteOverrides: [] });
+  const freeOverride = [{ host: 'blog.example.com', rate: 1.3, voice: { engine: 'kokoro', options: { voice: 'af_heart' } } }];
+  const freeRes = await restoreBackup(parseBackup(file({ preferences: { siteOverrides: freeOverride } })), { hasAccess: granted });
+  assert.deepEqual(freeRes.held, []);
+  assert.equal(env.settings().siteOverrides[0].host, 'blog.example.com');
+  assert.equal(env.settings().siteOverrides[0].voice.engine, 'kokoro');
 });

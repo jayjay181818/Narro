@@ -370,6 +370,7 @@ function fadePause(durationMs = 5000) {
         clearInterval(timer);
         activeFade = null;
         token.paused = true;
+        token.fadedPause = true;
         token.startAttempt = null;
         audio.pause();
         keysHolder.pause();
@@ -762,10 +763,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     case 'fade-pause':
       fadePause(msg.durationMs).then(sendResponse, () => sendResponse({ faded: false }));
       return true;
+    case 'fade-cancel':
+      cancelFade();
+      audio.volume = 1;
+      if (current && current.fadedPause) {
+        current.fadedPause = false;
+        if (current.paused) {
+          current.paused = false;
+          if (current.ready && !current.failed) void startPlayback(current);
+        }
+      }
+      break;
     case 'pause':
       cancelFade();
       if (current) {
         current.paused = true;
+        current.fadedPause = false;
         current.startAttempt = null;
       }
       audio.pause();
@@ -778,6 +791,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       // If the document was recreated (or the sentence is gone), the caller must re-speak.
       if (current && current.seq === msg.seq) {
         const c = current;
+        c.fadedPause = false;
         if (c.paused) {
           c.paused = false;
           if (c.ready && !c.failed) void startPlayback(c);

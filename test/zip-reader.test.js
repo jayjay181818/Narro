@@ -98,3 +98,40 @@ test('ZIP reader: rejects encrypted entries, unsupported methods, and malformed/
   corrupt[39] ^= 0xff;
   await assert.rejects(openZip(corrupt).readText('bad.txt'), (err) => err.code === 'invalid');
 });
+
+test('ZIP reader: inflates in bounded backpressured slices and stops feeding once output limit is hit', async () => {
+  const OriginalDS = globalThis.DecompressionStream;
+  const writtenSliceLengths = [];
+  // Build a multi-chunk compressed entry (> 16 KB compressed) with a lying declared size of 4096 bytes.
+  const pseudoRandom = new Uint8Array(64 * 1024);
+  for (let i = 0; i < pseudoRandom.length; i++) pseudoRandom[i] = (i * 131 + (i >> 3)) & 0xff;
+  const archive = makeZip([{ name: 'stream.bin', data: pseudoRandom, method: 8, declaredUncompressed: 4096 }]);
+
+  globalThis.DecompressionStream = class SpyDecompressionStream extends OriginalDS {
+    constructor(format) {
+      super(format);
+      const origWritable = this.writable;
+      const writer = origWritable.getWriter();
+      Object.defineProperty(this, 'writable', {
+        value: new WritableStream({
+          write(chunk) {
+            writtenSliceLengths.push(chunk.byteLength);
+            return writer.write(chunk);
+          },
+          close() { return writer.close(); },
+          abort(reason) { return writer.abort(reason); },
+        }),
+      });
+    }
+  };
+  try {
+    const zip = openZip(archive);
+    await assert.rejects(zip.readBytes('stream.bin'), (err) => err.code === 'zip-bomb' || err.code === 'too-large');
+    assert.ok(writtenSliceLengths.length >= 1, 'wrote at least one slice');
+    assert.ok(writtenSliceLengths.every((len) => len <= 4096), `all slices bounded <= 4096 bytes, saw ${writtenSliceLengths}`);
+    const totalFed = writtenSliceLengths.reduce((sum, n) => sum + n, 0);
+    assert.ok(totalFed < pseudoRandom.byteLength / 2, `stopped feeding early after ${totalFed} bytes`);
+  } finally {
+    globalThis.DecompressionStream = OriginalDS;
+  }
+});

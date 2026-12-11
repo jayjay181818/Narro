@@ -318,7 +318,7 @@ The one list of what may leave this computer. Preferences travel flat, as
 | `notifyUpdates` | boolean | yes | yes |
 | `speechRules.skipUrls`, `speechRules.skipCitations`, `speechRules.skipParentheticals`, `sleepFadeOut` | boolean | yes | yes |
 | `speechRules.replacements` | up to 200 `{ find, replace, matchCase, wholeWord }` literal rules | yes | yes (dropped if over Chrome's 8 KB sync item quota) |
-| `siteOverrides` | up to 200 `{ host, rate?, voice? }` per-host overrides (validated via `voice-targets.js`, never keys or paid-consent flags) | yes (`localServer` voice overrides only with saved servers) | yes (dropped if over Chrome's 8 KB sync item quota) |
+| `siteOverrides` | up to 200 `{ host, rate?, voice? }` per-host overrides (validated via `voice-targets.js`, never keys or paid-consent flags) | yes (`localServer` voice overrides only with saved servers; introducing paid/server voices waits for a yes) | no: may name a paid voice or saved server |
 
 Never listed, so never in a backup or in sync: any `apiKey`, `localServer`, `kitten.remembered`
 (each Kitten model's last voice, kept on this computer), a saved server's `cost`, reading positions,
@@ -491,7 +491,7 @@ all, servers wait (`held: 'unreadable'`, the agreed list doesn't move on, nothin
 the synced list) and preferences still sync.
 
 If the copy would be larger than `QUOTA_BYTES_PER_ITEM` (8 KB), the servers are left out first, then
-the longest text or array preferences (such as large `speechRules.replacements` or `siteOverrides`); `left` names them and they stay as they are on each computer. If
+the longest text or array preferences (such as large `speechRules.replacements`); `left` names them and they stay as they are on each computer. If
 Chrome refuses a write (quota, rate limit), `error: 'quota'` (or `'unavailable'`) is kept and the
 agreed values don't move on. If the synced values can't be saved on this computer, `error:
 'settings'` is kept, nothing is sent and nothing taken. Either way the state counts the failures in a

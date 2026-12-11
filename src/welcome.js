@@ -39,6 +39,20 @@ export function initWelcome(doc = document, env = { chrome: globalThis.chrome, g
 
   let currentSettings = null;
   let previewing = false;
+  let currentWindowId = null;
+
+  // Cache the window id at load time so chrome.sidePanel.open() can run synchronously inside the
+  // button's click handler without losing Chrome's user-gesture requirement.
+  try {
+    if (typeof env.chrome?.windows?.getCurrent === 'function') {
+      const maybePromise = env.chrome.windows.getCurrent((win) => {
+        if (win?.id != null) currentWindowId = win.id;
+      });
+      if (maybePromise && typeof maybePromise.then === 'function') {
+        maybePromise.then((win) => { if (win?.id != null) currentWindowId = win.id; }).catch(() => {});
+      }
+    }
+  } catch {}
 
   const reflectEngine = (engine) => {
     const value = DIRECT_ENGINES.has(engine) ? engine : 'cloud';
@@ -133,11 +147,33 @@ export function initWelcome(doc = document, env = { chrome: globalThis.chrome, g
       setStatus('Your browser does not support Chrome Side Panel here.', true);
       return;
     }
-    env.chrome?.windows?.getCurrent?.((win) => {
-      if (win?.id != null) {
-        Promise.resolve(env.chrome.sidePanel.open({ windowId: win.id })).catch(() => {});
+    const openFor = (windowId) => {
+      Promise.resolve(env.chrome.sidePanel.open({ windowId })).catch((error) => {
+        setStatus(error?.message || "Tellry couldn't open the side panel here.", true);
+      });
+    };
+    if (currentWindowId != null) {
+      openFor(currentWindowId);
+      return;
+    }
+    try {
+      const maybePromise = env.chrome?.windows?.getCurrent?.((win) => {
+        if (win?.id != null) {
+          currentWindowId = win.id;
+          openFor(win.id);
+        }
+      });
+      if (maybePromise && typeof maybePromise.then === 'function') {
+        maybePromise.then((win) => {
+          if (win?.id != null) {
+            currentWindowId = win.id;
+            openFor(win.id);
+          }
+        }, (error) => setStatus(error?.message || "Tellry couldn't open the side panel here.", true));
       }
-    });
+    } catch (error) {
+      setStatus(error?.message || "Tellry couldn't open the side panel here.", true);
+    }
   });
 
   return {

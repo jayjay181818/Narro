@@ -958,3 +958,156 @@ test('End-to-end content script: transitions cleanly across Shadow DOM and light
     dom.window.close();
   }
 });
+
+test('Live-site hardening: GitHub React issue title, DevSite/MDN/Docsy docs chrome, and publisher widgets', () => {
+  // 1. GitHub React issue view (<bdi data-testid="issue-title"> inside <h1>, excluding sticky duplicate).
+  const gh = page('https://github.com/org/repo/issues/42', `
+    <div data-testid="issue-header">
+      <h1><bdi data-testid="issue-title">Configurable local server settings</bdi></h1>
+    </div>
+    <div data-testid="issue-metadata-sticky">
+      <bdi data-testid="issue-title-sticky">Configurable local server settings</bdi>
+    </div>
+    <div data-testid="issue-body"><div class="markdown-body"><p>Detailed issue body.</p></div></div>
+  `);
+  assert.deepEqual(blockTexts(gh), ['Configurable local server settings', 'Detailed issue body.']);
+
+  // 2. Google DevSite (web.dev / developer.chrome.com) skips top banner and legal footer.
+  const devsite = page('https://web.dev/articles/shadowdom', `
+    <main role="main">
+      <devsite-banner><p>Register for Chrome Dev Summit!</p></devsite-banner>
+      <article><h1>Shadow DOM v1</h1><p>Encapsulation for web components.</p></article>
+      <devsite-content-footer class="nocontent"><p>Google Developers Site Policies.</p></devsite-content-footer>
+    </main>
+  `);
+  assert.deepEqual(blockTexts(devsite), ['Shadow DOM v1', 'Encapsulation for web components.']);
+
+  // 3. MDN skips section.article-footer ("Help improve MDN").
+  const mdn = page('https://developer.mozilla.org/en-US/docs/Web/API/ShadowRoot', `
+    <main>
+      <h1>ShadowRoot</h1>
+      <p>The ShadowRoot interface represents the root node of a DOM subtree.</p>
+      <section class="content-section article-footer"><h2>Help improve MDN</h2><p>This page was last modified on Dec 1.</p></section>
+    </main>
+  `);
+  assert.deepEqual(blockTexts(mdn), ['ShadowRoot', 'The ShadowRoot interface represents the root node of a DOM subtree.']);
+
+  // 4. Docsy / Kubernetes skips #pre-footer / .feedback--prompt.
+  const k8s = page('https://kubernetes.io/docs/concepts/overview/', `
+    <main>
+      <div class="td-content">
+        <h1>Overview</h1>
+        <p>Kubernetes is a portable, extensible platform.</p>
+        <div id="pre-footer"><p class="feedback--prompt">Was this page helpful?</p></div>
+      </div>
+    </main>
+  `);
+  assert.deepEqual(blockTexts(k8s), ['Overview', 'Kubernetes is a portable, extensible platform.']);
+
+  // 5. The Guardian, Ars Technica, DEV.to, and TechCrunch skip promotional/most-read chrome.
+  const guardian = page('https://www.theguardian.com/technology/story', `
+    <article><h1>Main headline</h1><p>Real reporting paragraph.</p><gu-island><a href="#share">Share</a></gu-island></article>
+  `);
+  assert.deepEqual(blockTexts(guardian), ['Main headline', 'Real reporting paragraph.']);
+
+  const ars = page('https://arstechnica.com/cars/2026/12/test/', `
+    <article><h1>Rivian R2 review</h1><p>The SUV handles well.</p><div id="most-read"><ol><li>Other headline</li></ol></div></article>
+  `);
+  assert.deepEqual(blockTexts(ars), ['Rivian R2 review', 'The SUV handles well.']);
+
+  const devto = page('https://dev.to/devteam/hiring-123', `
+    <article id="article-show-container">
+      <h1>Hiring a Community Manager</h1>
+      <p>Join our team today.</p>
+      <div class="crayons-billboard"><p>Promoted sponsor message.</p></div>
+    </article>
+  `);
+  assert.deepEqual(blockTexts(devto), ['Hiring a Community Manager', 'Join our team today.']);
+
+  const tc = page('https://techcrunch.com/2026/12/10/ai-news/', `
+    <main><article>
+      <h1>AI news story</h1>
+      <p>Engineers published an open letter.</p>
+      <div class="wp-block-tc23-event-promo"><p>Get an Early Peek at TechCrunch Disrupt.</p></div>
+    </article></main>
+  `);
+  assert.deepEqual(blockTexts(tc), ['AI news story', 'Engineers published an open letter.']);
+});
+
+test('Same-origin iframe highlighting registers CSS.highlights and <style> inside the iframe document and cleans up on stop', async () => {
+  const bundle = (await build({
+    entryPoints: ['src/content.js'],
+    bundle: true,
+    format: 'iife',
+    target: 'chrome116',
+    write: false,
+  })).outputFiles[0].text;
+
+  const dom = new JSDOM('<!doctype html><html><head></head><body><main><iframe id="doc-frame" width="600" height="400"></iframe></main></body></html>', {
+    url: 'https://example.test/embed',
+    runScripts: 'outside-only',
+    pretendToBeVisual: true,
+  });
+  const { window } = dom;
+  const iframe = window.document.getElementById('doc-frame');
+  iframe.getBoundingClientRect = () => ({ width: 600, height: 400, top: 0, left: 0, right: 600, bottom: 400 });
+  const frameWin = iframe.contentWindow;
+  const frameDoc = iframe.contentDocument;
+  frameDoc.open();
+  frameDoc.write('<!doctype html><html><head></head><body><p>Inside iframe sentence.</p></body></html>');
+  frameDoc.close();
+
+  const makeHighlightClass = () => class {
+    constructor(...ranges) { this.ranges = ranges; }
+    add(range) { if (!this.ranges.includes(range)) this.ranges.push(range); return this; }
+    delete(range) { const at = this.ranges.indexOf(range); if (at >= 0) this.ranges.splice(at, 1); return at >= 0; }
+  };
+  window.structuredClone = structuredClone;
+  window.CSS = { highlights: new Map() };
+  window.Highlight = makeHighlightClass();
+  frameWin.CSS = { highlights: new Map() };
+  frameWin.Highlight = makeHighlightClass();
+  frameWin.Range.prototype.getBoundingClientRect = () => ({ top: 10, bottom: 30, left: 10, right: 200, width: 190, height: 20 });
+  frameWin.Range.prototype.getClientRects = () => [frameWin.Range.prototype.getBoundingClientRect()];
+
+  const listeners = new Set();
+  const messages = [];
+  window.chrome = {
+    runtime: {
+      id: 'narro',
+      onMessage: { addListener: (l) => listeners.add(l), removeListener: (l) => listeners.delete(l) },
+      sendMessage: async (m) => { messages.push(m); return m.type === 'cached' ? { index: -1 } : { ok: true }; },
+      connect: () => ({ onDisconnect: { addListener() {} } }),
+    },
+    storage: {
+      local: { get: async () => ({ settings: { engine: 'openai', openai: { model: 'gpt-4o-mini-tts' }, highlightWords: true, autoScroll: false } }), set: async () => {} },
+      onChanged: { addListener() {} },
+    },
+  };
+  window.eval(bundle);
+
+  const control = (action) => { for (const l of listeners) l({ type: 'control', action }, {}, () => {}); };
+  const spoken = () => messages.filter((m) => m.type === 'speak');
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (check, what) => {
+    for (const end = Date.now() + 5000; !check();) {
+      if (Date.now() > end) assert.fail(`timed out waiting for ${what}`);
+      await wait(10);
+    }
+  };
+
+  try {
+    control('toggle');
+    await until(() => spoken().length === 1, 'iframe clip');
+    assert.equal(spoken()[0].text, 'Inside iframe sentence.');
+    assert.equal(frameWin.CSS.highlights.get('ai-reader-sentence')?.ranges[0]?.toString(), 'Inside iframe sentence.');
+    assert.equal(window.CSS.highlights.has('ai-reader-sentence'), false, 'top document registry does not receive iframe range');
+    assert.ok([...frameDoc.head.querySelectorAll('style')].some((s) => s.textContent.includes('::highlight(ai-reader-sentence)')), 'iframe document receives highlight stylesheet');
+
+    control('stop');
+    assert.equal(frameWin.CSS.highlights.has('ai-reader-sentence'), false, 'iframe highlights cleared on stop');
+  } finally {
+    control('stop');
+    dom.window.close();
+  }
+});

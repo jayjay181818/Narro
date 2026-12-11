@@ -4,6 +4,7 @@
 // Strict XSS safety: every piece of page/transcript/history text is inserted via `textContent`.
 
 import { getSettings, updateSettings } from './settings.js';
+import { siteHostOf, resolveSettingsForHost } from './site-prefs.js';
 import { READER_STATE_KEY, readerPosition } from './reader-state.js';
 import {
   READER_TRANSCRIPT_KEY,
@@ -42,6 +43,7 @@ const READER_PAGE = chrome.runtime.getURL('reader.html');
 let readerState = null;
 let transcript = null;
 let recentItems = [];
+let latestSettings = null;
 let currentRate = 1;
 let activeTabName = 'transcript';
 
@@ -92,6 +94,14 @@ async function sendControl(message) {
   }
 }
 
+function effectiveRateForReading() {
+  if (!latestSettings) return currentRate;
+  const activeTranscript = transcriptMatchesState(transcript, readerState) ? transcript : null;
+  const host = activeTranscript?.url ? siteHostOf(activeTranscript.url) : '';
+  const resolved = host ? resolveSettingsForHost(latestSettings, host) : latestSettings;
+  return clampRate(resolved?.rate ?? latestSettings.rate);
+}
+
 function renderRate() {
   const out = $('#sp-rate');
   if (out) out.textContent = rateText(currentRate);
@@ -101,6 +111,12 @@ async function adjustRate(delta) {
   const next = clampRate(currentRate + delta);
   currentRate = next;
   renderRate();
+  if (statusBadgeFor(readerState).active) {
+    // Route through the reading tab so per-site speed overrides update live audio and persist to
+    // the right scope (site override or global speed).
+    const reply = await sendControl({ action: delta > 0 ? 'faster' : 'slower' });
+    if (!reply?.error) return;
+  }
   try {
     await updateSettings((s) => { s.rate = next; });
   } catch (error) {
@@ -166,9 +182,11 @@ function scrollToSentence(index, { force = false } = {}) {
   programmaticScroll = true;
   clearTimeout(scrollGuardTimer);
   node.scrollIntoView?.({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
+  // Smooth scrolling in Chromium typically lasts 200-400 ms; scrollend clears this early when
+  // supported, and the fallback timer avoids stranding programmaticScroll in older engines/tests.
   scrollGuardTimer = setTimeout(() => {
     programmaticScroll = false;
-  }, 150);
+  }, reducedMotion() ? 150 : 800);
 }
 
 function applyActiveSentenceHighlight() {
@@ -283,6 +301,12 @@ function handleManualScrollAway() {
   }
 }
 
+function handleUserScrollIntent() {
+  programmaticScroll = false;
+  clearTimeout(scrollGuardTimer);
+  handleManualScrollAway();
+}
+
 // --- Continue Listening (Recent) ----------------------------------------------------------------
 
 function renderRecent() {
@@ -324,14 +348,6 @@ function renderRecent() {
       meta.className = 'sp-recent-meta';
       meta.textContent = metaParts.join(' · ');
       li.append(meta);
-    }
-
-    if (item.preview) {
-      const preview = document.createElement('p');
-      preview.className = 'sp-recent-preview';
-      preview.dir = 'auto';
-      preview.textContent = item.preview;
-      li.append(preview);
     }
 
     const progress = formatProgress(item.sentenceIndex, item.sentenceCount);
@@ -409,6 +425,16 @@ async function resumeRecentItem(item) {
     return;
   }
   try {
+    // Without the broad "tabs" permission, tabs.query({}) omits .url on non-granted tabs.
+    // Check the active reading tab via its session transcript first before querying open tabs.
+    const activeTranscript = transcriptMatchesState(transcript, readerState) ? transcript : null;
+    if (readerState?.tabId != null && activeTranscript?.url && findMatchingTab([{ id: readerState.tabId, url: activeTranscript.url }], url)) {
+      const updated = await chrome.tabs.update(readerState.tabId, { active: true }).catch(() => null);
+      if (updated) {
+        if (updated.windowId != null) await chrome.windows?.update?.(updated.windowId, { focused: true }).catch(() => {});
+        return;
+      }
+    }
     const tabs = await chrome.tabs.query({}).catch(() => []);
     const match = findMatchingTab(tabs, url);
     if (match) {
@@ -458,8 +484,13 @@ async function readActiveTab() {
   }
   const reply = await chrome.runtime.sendMessage({ type: 'start-reading', tabId: tab.id, mode: 'toggle' }).catch((error) => ({ error: error.message }));
   if (reply?.error) {
-    const blocked = /cannot access|cannot be scripted|extensions gallery/i.test(reply.error);
-    setFeedback(blocked ? "Chrome doesn't let extensions read this page. Open an ordinary web page and try again." : reply.error, true);
+    if (/cannot access a |extensions gallery|cannot be scripted/i.test(reply.error)) {
+      setFeedback("Chrome doesn't let extensions read this page. Open an ordinary web page and try again.", true);
+    } else if (/cannot access|permission|host/i.test(reply.error)) {
+      setFeedback("Click Tellry's toolbar icon once to read this tab.", true);
+    } else {
+      setFeedback(reply.error, true);
+    }
   }
 }
 
@@ -534,8 +565,18 @@ async function init() {
   });
 
   const scrollEl = $('#sp-transcript-scroll');
-  scrollEl.addEventListener('wheel', handleManualScrollAway, { passive: true });
-  scrollEl.addEventListener('touchmove', handleManualScrollAway, { passive: true });
+  scrollEl.addEventListener('wheel', handleUserScrollIntent, { passive: true });
+  scrollEl.addEventListener('touchmove', handleUserScrollIntent, { passive: true });
+  scrollEl.addEventListener('pointerdown', handleUserScrollIntent, { passive: true });
+  scrollEl.addEventListener('keydown', (event) => {
+    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) {
+      handleUserScrollIntent();
+    }
+  }, { passive: true });
+  scrollEl.addEventListener('scrollend', () => {
+    programmaticScroll = false;
+    clearTimeout(scrollGuardTimer);
+  }, { passive: true });
   scrollEl.addEventListener('scroll', handleManualScrollAway, { passive: true });
 
   $('#sp-follow-toggle').addEventListener('click', () => {
@@ -592,13 +633,16 @@ async function init() {
         needsRender = true;
       }
       if (needsRender) {
+        currentRate = effectiveRateForReading();
+        renderRate();
         renderHeaderAndNow();
         renderTranscript();
       }
     } else if (area === 'local') {
       if ('settings' in changes) {
         getSettings().then((s) => {
-          currentRate = clampRate(s.rate);
+          latestSettings = s;
+          currentRate = effectiveRateForReading();
           renderRate();
         }, () => {});
       }
@@ -613,10 +657,11 @@ async function init() {
     getSettings().catch(() => ({ rate: 1 })),
     chrome.storage.session.get([READER_STATE_KEY, READER_TRANSCRIPT_KEY]).catch(() => ({})),
   ]);
-  currentRate = clampRate(settings?.rate);
-  renderRate();
+  latestSettings = settings;
   if (!stateChanged) readerState = session?.[READER_STATE_KEY] ?? null;
   if (!transcriptChanged) transcript = session?.[READER_TRANSCRIPT_KEY] ?? null;
+  currentRate = effectiveRateForReading();
+  renderRate();
   renderHeaderAndNow();
   renderTranscript();
 

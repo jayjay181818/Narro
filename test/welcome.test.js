@@ -82,11 +82,17 @@ test('Welcome onboarding: selects engine, saves setting, previews voice, and ope
   assert.equal(stored.engine, 'kokoro');
   assert.equal(previewBtn.disabled, true);
 
-  // Action buttons open Settings, Reader, Shortcuts, and Side Panel.
+  // Action buttons open Settings, Reader, Shortcuts, and Side Panel (synchronously on click).
+  let openCallsOnClick = 0;
+  let getCurrentCallsOnClick = 0;
+  fakeChrome.windows.getCurrent = () => { getCurrentCallsOnClick++; };
+  fakeChrome.sidePanel.open = async ({ windowId }) => { openCallsOnClick++; openedPanelWindow = windowId; };
   doc.querySelector('#welcome-open-settings').click();
   doc.querySelector('#welcome-open-reader').click();
   doc.querySelector('#welcome-open-shortcuts').click();
   doc.querySelector('#welcome-open-sidepanel').click();
+  assert.equal(openCallsOnClick, 1, 'sidePanel.open runs synchronously in click handler to preserve user gesture');
+  assert.equal(getCurrentCallsOnClick, 0, 'uses cached windowId instead of async getCurrent callback');
   await settle();
   assert.deepEqual(createdTabs.map((t) => t.url), [
     'chrome-extension://test/options.html#voices',
@@ -94,6 +100,13 @@ test('Welcome onboarding: selects engine, saves setting, previews voice, and ope
     'chrome-extension://test/options.html#shortcuts',
   ]);
   assert.equal(openedPanelWindow, 7);
+
+  // Side panel failure surfaces visibly instead of failing silently.
+  fakeChrome.sidePanel.open = async () => { throw new Error('User gesture required'); };
+  doc.querySelector('#welcome-open-sidepanel').click();
+  await settle();
+  assert.match(doc.querySelector('#welcome-status').textContent, /User gesture required/);
+  assert.equal(doc.querySelector('#welcome-status').classList.contains('error'), true);
 
   controller.destroy();
   assert.equal(listeners.size, 0);
