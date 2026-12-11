@@ -4,6 +4,26 @@ What changed in each version of Tellry, a fork of [Narro](https://github.com/swr
 to 1.3.1 are the original project's; see its releases for those. [FORK_CHANGES.md](FORK_CHANGES.md)
 explains the fork's changes in more depth.
 
+## 3.1.0 (11 December 2026)
+
+- **UI visual refresh across every surface**:
+  - Refined shared surface tokens, borders, tactile shadows, `Geist` display headings, and cohesive green live-status indicators in both light and dark themes (keeping all six theme accent colours, WCAG 2.1 AA contrast, and `forced-colors` support).
+  - Compacted the **toolbar popup** so every action, utility tool, reading queue, voice, speed, per-site bar, and sleep timer fits comfortably inside Chrome's 600 px popup height with zero scrolling — both idle and while reading — with zero layout shift.
+  - Upgraded the **floating player** with a translucent frosted-glass surface, layered elevation, and a calmer tonal **Start from…** button so Play/Pause stays the unmistakable primary focal point.
+  - Polished the **Side panel listening hub** (elevated Now Playing header, pill speed controls, subtle green **Following** indicator, smoother multi-line active transcript highlight, and elevated Continue Listening cards), **Settings** (sidebar hairline divider, elevated engine cards, cohesive green checkboxes and calmer row Delete controls under Listening), **Reader view** (frosted bar and dashed file dropzone), and **Welcome onboarding**.
+- **Refreshed store assets & demo media**: Regenerated the silent demo video (`docs/demo.mp4`), posters, README screenshots, Open Graph preview, and Chrome Web Store artwork using the refreshed Tellry 3.1 UI.
+- **Parser, OCR & document hardening**:
+  - Inflates EPUB and DOCX ZIP entries through bounded backpressured 4 KB slices so oversized entries stop immediately before exceeding memory caps.
+  - Bundled PDF.js's OpenJPEG and JBIG2 non-WASM decoder fallbacks (with licences) so JPEG 2000 and CCITT Group 4 scanned PDFs render reliably for offline OCR, and enforced canvas edge and pixel limits strictly before allocation.
+  - Added PNG/JPEG header dimension probing and browser-side region cropping for high-DPI/8K screen OCR captures, single-use tab+URL-bound grants for screen-region OCR requests, and serialized Reader document session storage eviction.
+  - Made Markdown link/image parsing linear-time, filtered Word hidden text (`w:vanish`) in DOCX files, preserved scientific/numeric superscripts (such as `10 m²`) in HTML and EPUB extraction, honoured UTF-16/UTF-8 BOMs for plain text files, added content-derived resume keys for pasted/local Reader documents, and fixed Google Docs canvas tile-budget accounting and repeated one-word sentence advancement.
+- **Privacy, sync, speech rules & playback fixes**:
+  - Kept per-site overrides local-only (never synced to Chrome sync) and gated backup restores that add paid or unknown-cost per-site voices behind explicit opt-in.
+  - Stopped storing page sentence preview snippets in saved reading positions, suppressed position and session transcript persistence in Incognito tabs, and masked Incognito page titles as `"Private page"`.
+  - Eliminated word-highlighting and progress drift when pronunciation or skip rules alter spoken text, and fixed whitespace handling next to closing quotes and apostrophes.
+  - Added live speed controls and OCR source support in the Side panel, same-origin iframe `CSS.highlights` and injected styles, mid-fade sleep-timer renewal volume recovery, synchronous `chrome.sidePanel.open()` in Welcome onboarding, and protected an active reading tab's transcript/state from being overwritten by idle or pick-mode tabs.
+- **Live multi-site extraction improvements**: Refined site rules and content filtering for cleaner reading across GitHub Issues/PRs, MDN, web.dev, Kubernetes docs, Ars Technica, DEV.to, TechCrunch, The Guardian, and Wikipedia references.
+
 ## 3.0.0 (10 December 2026)
 
 - **Google Docs reading with in-editor highlighting**: Press **Read this document** while a Google Doc is open to hear it in the same tab without saving a file. Pause, resume, speed, and paragraph jumps work as usual, comments and list markers are skipped, and Google's download restrictions apply. Tellry now highlights the current sentence directly on the visible Docs canvas (using annotated SVG runs when present, or local offline OCR on the visible canvas tile with zero extra permissions) and scrolls smoothly with the editor. You can also follow along in the **Side panel** live transcript or open the document in **Reader view**.
